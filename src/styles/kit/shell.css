@@ -1,0 +1,31 @@
+/* ЭБ · Оболочка: страница под сцену, строка низа, кнопки-ярлыки вместо `a`/`span` макета. Строка низа — из docs/mockups/map-yard/map.css (302, 462, 511, 637). */
+html {
+  scrollbar-gutter: auto; /* в tokens.css место под полосу прокрутки — сцене не нужно */
+}
+html,
+body {
+  margin: 0;
+  background: #000;
+  overflow: hidden;
+}
+.cnote {
+  position: absolute;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.cnote.light {
+  color: #e8ecff;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}
+/* ярлык-кнопка вместо `a` макета */
+button.kb-chip {
+  border: 0;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.kb-top nav a[href] {
+  cursor: pointer;
+  text-decoration: none;
+}

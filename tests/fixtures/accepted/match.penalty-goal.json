@@ -1,0 +1,212 @@
+{
+ "id": "match.penalty-goal",
+ "codes": {
+  "1920": "Э1.19"
+ },
+ "screen": "match",
+ "route": "/match",
+ "state": "Пенальти забито: «+1 к Знатоку»",
+ "clock": {
+  "now": 1794996000000,
+  "day": "2026-11-18"
+ },
+ "seed": 67303,
+ "player": {
+  "pid": "p1",
+  "name": "Саша"
+ },
+ "sections": {
+  "course:ru": {
+   "current": "ru.yard.longer-words",
+   "lessons": {
+    "ru.yard.ao": {
+     "stars": 3,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-10",
+     "fails": 0
+    },
+    "ru.yard.ao-pairs": {
+     "stars": 3,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-11",
+     "fails": 0
+    },
+    "ru.yard.vl": {
+     "stars": 2,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-11",
+     "fails": 0
+    },
+    "ru.yard.vl-combos": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-12",
+     "fails": 0
+    },
+    "ru.yard.first-words": {
+     "stars": 2,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-12",
+     "fails": 0
+    },
+    "ru.yard.yd": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-13",
+     "fails": 0
+    },
+    "ru.yard.yd-combos": {
+     "stars": 2,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-13",
+     "fails": 0
+    },
+    "ru.yard.six-keys-words": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-14",
+     "fails": 0
+    },
+    "ru.yard.six-keys-review": {
+     "stars": 0,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-14",
+     "fails": 0
+    },
+    "ru.yard.fzh": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-15",
+     "fails": 0
+    },
+    "ru.yard.fzh-words": {
+     "stars": 2,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-15",
+     "fails": 0
+    },
+    "ru.yard.fzh-again": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-16",
+     "fails": 0
+    },
+    "ru.yard.eight-keys-words": {
+     "stars": 0,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-16",
+     "fails": 0
+    },
+    "ru.yard.test-eight": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-17",
+     "fails": 0
+    },
+    "ru.yard.pr": {
+     "stars": 2,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-17",
+     "fails": 0
+    },
+    "ru.yard.pr-words": {
+     "stars": 1,
+     "best": 0,
+     "tries": 1,
+     "done": "2026-11-18",
+     "fails": 0
+    }
+   },
+   "archive": {},
+   "leaguesDone": {}
+  },
+  "wallet": {
+   "coins": 18,
+   "rest": 0,
+   "paid": []
+  },
+  "day": {
+   "played": 31,
+   "days": 9,
+   "today": "2026-11-18",
+   "todayN": 1,
+   "last": 1794992400000,
+   "typedMs": 0,
+   "todayMs": 0,
+   "msDay": null,
+   "warmFrom": 0,
+   "acc": {},
+   "series": null
+  },
+  "stadium": {
+   "fans": 10360,
+   "goals": 0
+  },
+  "club": {
+   "name": "Прогресс",
+   "city": "Тверь",
+   "coach": "",
+   "backName": "САША",
+   "backNumber": 7,
+   "kit": {
+    "pattern": "plain",
+    "body": "#2f9a27",
+    "sleeves": "#ffffff",
+    "trim": "#ffffff"
+   }
+  }
+ },
+ "match": {
+  "seed": 67303,
+  "lesson": 3,
+  "started": true,
+  "spec": {
+   "outcomes": "kkggcsg",
+   "penalty": "hit"
+  },
+  "shout": "goal",
+  "show": {
+   "street": "Водопроводной",
+   "task": {
+    "id": "t-frame-half",
+    "no": 6000,
+    "level": 1,
+    "verified": true,
+    "solution": "В рисунке 16 клеток, половина — 8; только у Б закрашено 8.",
+    "text": "На каком рисунке закрашена ровно половина клеток?",
+    "answer": {
+     "kind": "choice",
+     "options": [
+      "6 из 16",
+      "8 из 16",
+      "4 из 16",
+      "12 из 16"
+     ],
+     "correct": 1,
+     "pictures": [
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\"><rect x=\"0\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/></svg>",
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\"><rect x=\"0\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/></svg>",
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\"><rect x=\"0\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/></svg>",
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 120 120\"><rect x=\"0\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"0\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"0\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"30\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"30\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"60\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"60\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"0\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"30\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/><rect x=\"60\" y=\"90\" width=\"30\" height=\"30\" fill=\"#ffffff\" stroke=\"#2a2840\"/><rect x=\"90\" y=\"90\" width=\"30\" height=\"30\" fill=\"#2a2840\" stroke=\"#2a2840\"/></svg>"
+     ]
+    }
+   },
+   "verdict": "goal"
+  }
+ }
+}

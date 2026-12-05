@@ -1,0 +1,38 @@
+{
+  "name": "keykick",
+  "private": true,
+  "version": "0.10.1",
+  "type": "module",
+  "description": "keykick — клавиатурный тренажёр с футбольной обёрткой",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint --max-warnings 0",
+    "test": "vitest run",
+    "check": "node tools/check.mjs",
+    "check:fast": "node tools/check.mjs --fast",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "e2e": "playwright test",
+    "shots": "node tools/shots.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.44",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "eslint": "^10.14.0",
+    "eslint-plugin-vue": "^10.12.0",
+    "jscpd": "5.4.2",
+    "knip": "5.88.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0",
+    "vue-tsc": "^3.3.14"
+  }
+}
