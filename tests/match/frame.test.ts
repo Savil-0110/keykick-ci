@@ -230,4 +230,20 @@ describe('4.18: одноимённый соперник на вступлени�
     const regular = await render(scene, { ...base, cup: undefined });
     expect(regular).not.toContain('keeper-ready.webp');
   });
+
+  it('К13 (06.12 п. 4) MatchScene: честный регистр строки набора — строчные «а о» и заглавные «А О» без принудительного верхнего регистра', async () => {
+    // Ловит: `.toUpperCase()` в ячейках строки набора текущей и следующих атак.
+    const keys = at(3, { outcomes: '' }).keymap;
+    const view = withShow(viewOf(at(3, { outcomes: '' })), { text: 'а о А О', pos: 0, next: ['о а О А'] }, keys);
+    const kit = clubDef.empty().kit;
+    const html = await render(scene, {
+      view, kit, rivalKit: kit, us: { name: 'Прогресс', backName: 'САША', backNumber: 7 },
+      rival: { name: 'Стриж', city: '' }, width: 1024, layout: 'jcuken-win', shout: null, bump: null, intro: false,
+    });
+    const curMatch = html.match(/<div class="row cur"[^>]*>(.*?)<\/div>/s);
+    const nextMatch = html.match(/<div class="row next"[^>]*>(.*?)<\/div>/s);
+    const chars = (chunk: string): string[] => [...chunk.matchAll(/<span[^>]*class="[^"]*\bc\b[^"]*"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1] ?? '');
+    expect(chars(curMatch?.[1] ?? '')).toEqual(['а', '', 'о', '', 'А', '', 'О']);
+    expect(chars(nextMatch?.[1] ?? '')).toEqual(['о', '', 'а', '', 'О', '', 'А']);
+  });
 });
