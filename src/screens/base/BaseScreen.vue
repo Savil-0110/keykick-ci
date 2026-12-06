@@ -13,6 +13,9 @@ import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { breakCtx } from '../../app/learn/entry';
 import { artUrl } from '../../art/assets';
+import { insetOf } from '../../components/home/geometry';
+import SceneFill from '../../components/home/SceneFill.vue';
+import { useStageWidth } from '../../components/home/useStageWidth';
 import CoachBubble from '../../components/panel/CoachBubble.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
 import LearnWindow from '../../components/learn/LearnWindow.vue';
@@ -32,6 +35,10 @@ import LearnList from './LearnList.vue';
 import RecordsBoard from './RecordsBoard.vue';
 
 const t = ru.base;
+const width = useStageWidth();
+/** Картинка Базы (1920×1080) по высоте 125 % сцены — 1422 базовых px; шире (2560×1080) по бокам — размытое продолжение (4.20/4.22, 071 М1.1). */
+const BG_W = (640 * 1.25 * 1920) / 1080;
+const off = computed(() => insetOf(width.value, BG_W));
 const router = useRouter();
 const route = useRoute();
 const { session, pack, input, data, today } = useHomeInput();
@@ -122,7 +129,16 @@ const chip = computed(() => `${board.value ? ru.learn.end.base : ru.frame.menu.h
 
 <template>
   <main class="base">
-    <div class="bg" />
+    <SceneFill
+      :active="off > 0"
+      :src="artUrl('baseBgBase')"
+    />
+    <div
+      class="bg"
+      :class="{ 'scene-soft-edge': off > 0 }"
+      :style="{ left: `${off}px`, right: `${off}px` }"
+    />
+    <div class="band" />
     <ScreenHead
       :title="board ? `${ru.home.houses.base} · ${t.recordsSuffix}` : ru.home.houses.base"
       :chips="[chip]"
@@ -219,9 +235,9 @@ const chip = computed(() => `${board.value ? ru.learn.end.base : ru.frame.menu.h
   .base :deep(.kb-head h1) { font-size: 19px; }
   .base :deep(.kb-stats) { gap: 6px; margin-left: 8px; }
 }
-.bg { position: absolute; inset: 0; background: #1a1f2a v-bind("`url('${artUrl('baseBgBase')}')`") center bottom / auto 125% no-repeat; }
-/* строка экрана — интерфейс, а не сцена: под ней тёмная полоса, чтобы текст читался на любом фоне */
-.bg::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 86px; background: linear-gradient(rgb(21 20 58 / 0.94) 0 80%, rgb(21 20 58 / 0)); }
+.bg { position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: #1a1f2a v-bind("`url('${artUrl('baseBgBase')}')`") center bottom / auto 125% no-repeat; }
+/* строка экрана — интерфейс, а не сцена: под ней тёмная полоса на всю ширину окна, чтобы текст читался на любом фоне */
+.band { position: absolute; left: 0; right: 0; top: 0; height: 86px; pointer-events: none; background: linear-gradient(rgb(21 20 58 / 0.94) 0 80%, rgb(21 20 58 / 0)); }
 .body { position: absolute; left: 16px; right: 16px; top: 96px; bottom: 28px; display: flex; flex-direction: column; gap: 6px; }
 .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .hd h2 { margin: 0; font-size: 20px; line-height: 1.2; text-shadow: 0 1px 5px rgb(8 8 24 / 0.85); }

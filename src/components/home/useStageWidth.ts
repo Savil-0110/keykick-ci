@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type ComputedRef } from 'vue';
 import { stageScale } from '../shell/stageScale';
 import { sceneInsetOf } from './geometry';
+import { cupOffOf } from '../cup/cupGeo';
 import { offOf as yardOffOf } from './yardGeometry';
 
 export function useStageWidth(): ComputedRef<number> {
@@ -17,7 +18,8 @@ export function useStageWidth(): ComputedRef<number> {
 
 /** Только сцены с размытым продолжением; матч, листы ЭБ, phone и первый запуск сохраняют прежнюю геометрию. */
 export function headerInsetOf(routeName: string, width: number): number {
-  if (routeName === 'home' || routeName === 'museum') return sceneInsetOf(width);
+  if (routeName === 'home' || routeName === 'museum' || routeName === 'locker') return sceneInsetOf(width);
+  if (routeName === 'cup') return cupOffOf(width);
   if (routeName === 'map' || routeName === 'path') return Math.max(0, yardOffOf(width));
   return 0;
 }

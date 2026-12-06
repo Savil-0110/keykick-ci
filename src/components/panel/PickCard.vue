@@ -52,7 +52,8 @@ const sumParts = computed(() => (props.sum ?? '').split(/(★+)/).filter((p) => 
         <span class="line">{{ row.name }} <i
           v-if="row.state === 'ring'"
           class="ring-ic"
-        /></span>
+          aria-hidden="true"
+        >★</i></span>
         <span class="line"><span class="ln-sub">{{ row.sub }} <KitTag
           v-if="row.tag"
           kind="nt"

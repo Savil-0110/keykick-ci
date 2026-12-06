@@ -5,7 +5,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { putFinished, takeFinished, takeMeta } from '../../src/app/match/handoff';
 import { cardOf, goalLine, kindOf } from '../../src/app/result/card';
-import { CONFETTI_COLORS, confetti, confettiDelay, confettiFall } from '../../src/app/result/confetti';
+import {
+  CONFETTI_COLORS,
+  CONFETTI_COUNT,
+  CONFETTI_EMIT_MS,
+  CONFETTI_SHAPES,
+  confetti,
+  confettiCycleEnd,
+  confettiDelay,
+  confettiFall,
+  confettiParticles,
+  sampleConfettiPiece,
+} from '../../src/app/result/confetti';
 import type { ResultView } from '../../src/engine/match';
 import { chainNext, cupPackShown, escChain, nextStep, READY_STEPS, rememberCupPack, STEP_PATH } from '../../src/app/result/chain';
 import { routes } from '../../src/app/router/routes';
@@ -110,9 +121,10 @@ describe('вид итога', () => {
     expect(takeMeta().lesson).toBe('');
   });
 
-  it('К13 Т9: 76 обрывков, первые 38 байт-в-байт прежние, раскладка детерминирована и без запретных цветов', () => {
+  it('К13 Т10: 160 обрывков, первые 38 байт-в-байт прежние, раскладка детерминирована и без запретных цветов', () => {
     const a = confetti();
-    expect(a).toHaveLength(76);
+    expect(a).toHaveLength(CONFETTI_COUNT);
+    expect(CONFETTI_COUNT).toBe(160);
     expect(a.slice(0, 38)).toEqual(confetti(38));
     expect(confetti()).toEqual(a);
     expect(a[0]).toEqual({ left: 353, top: 83, color: '#f4c24a', rot: 21 });
@@ -124,24 +136,90 @@ describe('вид итога', () => {
     }
   });
 
-  it('К13 Т9: волны нарастают к середине и спадают, весь цикл — 2,8 с без новой случайности', () => {
-    // Ловит: прежние одинаковые волны, одновременный выброс всех обрывков и зависший конечный кадр.
-    const delays = confetti().map((_, i) => confettiDelay(i));
+  it('К13 Т10: непрерывная интенсивность sin² около 4,0–4,2 с без 10 жёстких волн', () => {
+    // Ловит: возврат 10 дискретных волн, резкий старт и выход цикла за 4,0–4,2 с.
+    const particles = confettiParticles();
+    const delays = particles.map((p) => p.delay);
+    expect(delays).toEqual(particles.map((_, i) => confettiDelay(i)));
     expect(delays).toEqual([...delays].sort((a, b) => a - b));
-    expect(delays.filter((d) => d === delays[0])).toHaveLength(2);
-    expect(Math.max(...delays) + 520).toBe(2800);
-    const waves = [...new Set(delays)];
-    const counts = waves.map((delay) => delays.filter((d) => d === delay).length);
-    expect(counts).toEqual([2, 4, 6, 10, 16, 16, 10, 6, 4, 2]);
-    expect(confetti().map((_, i) => confettiDelay(i))).toEqual(delays);
+    expect(delays[0]).toBe(0);
+    expect(delays.at(-1)).toBe(CONFETTI_EMIT_MS);
+    expect(new Set(delays).size).toBeGreaterThanOrEqual(140); // непрерывный поток, не 10 ступенек
+    const buckets = [0, 0, 0, 0, 0];
+    for (const d of delays) {
+      const idx = Math.min(4, Math.floor((d / CONFETTI_EMIT_MS) * 5));
+      buckets[idx] = (buckets[idx] ?? 0) + 1;
+    }
+    expect(buckets[2]!).toBeGreaterThan(buckets[0]! * 3); // пик в середине плотнее спокойного начала
+    expect(buckets[2]!).toBeGreaterThan(buckets[4]! * 3); // и плотнее мягкого затухания
+    expect(Math.abs(buckets[0]! - buckets[4]!)).toBeLessThanOrEqual(2); // симметрия sin²
+    const total = confettiCycleEnd(particles);
+    expect(total).toBeGreaterThanOrEqual(4000);
+    expect(total).toBeLessThanOrEqual(4200);
+    for (const seed of [1, 7, 42, 999]) {
+      expect(confettiCycleEnd(confettiParticles(undefined, seed))).toBeLessThanOrEqual(4200);
+    }
+    expect(confettiParticles()).toEqual(particles);
   });
 
-  it('К13 Т9: каждый обрывок падает к низу ворот, локальная цель 210…230 px', () => {
-    const pieces = confetti();
-    const falls = pieces.map((p, i) => confettiFall(p, i));
-    expect(falls).toEqual(pieces.map((p, i) => confettiFall(p, i)));
-    expect(pieces.every((p, i) => p.top + falls[i]! >= 210 && p.top + falls[i]! <= 230)).toBe(true);
-    expect(new Set(pieces.map((p, i) => p.top + falls[i]!)).size).toBeGreaterThan(1);
+  it('К13 Т10: 3 формы, 2 плана глубины, маятник, 3D-переворот, падение к низу ворот и пустой конец', () => {
+    const particles = confettiParticles();
+    const shapes = new Set(particles.map((p) => p.shape));
+    expect(shapes).toEqual(new Set(CONFETTI_SHAPES));
+    expect(new Set(particles.map((p) => p.depth))).toEqual(new Set([0, 1]));
+
+    const falls = particles.map((p, i) => confettiFall(p, i));
+    expect(falls).toEqual(particles.map((p, i) => confettiFall(p, i)));
+    expect(particles.every((p, i) => p.top + falls[i]! >= 210 && p.top + falls[i]! <= 230)).toBe(true);
+    expect(particles.every((p) => p.fallTo >= 210 && p.fallTo <= 230)).toBe(true);
+
+    const samplePiece = particles[10]!;
+    expect(sampleConfettiPiece(samplePiece, Math.max(0, samplePiece.delay - 1)).visible).toBe(false);
+    const early = sampleConfettiPiece(samplePiece, samplePiece.delay + Math.round(samplePiece.duration * 0.2));
+    const mid = sampleConfettiPiece(samplePiece, samplePiece.delay + Math.round(samplePiece.duration * 0.5));
+    const late = sampleConfettiPiece(samplePiece, samplePiece.delay + Math.round(samplePiece.duration * 0.85));
+    expect(early.visible && mid.visible && late.visible).toBe(true);
+    expect(early.y).toBeLessThan(mid.y);
+    expect(mid.y).toBeLessThan(late.y);
+    expect(late.y).toBeLessThanOrEqual(samplePiece.fallTo + 0.5);
+    expect(late.alpha).toBeLessThan(mid.alpha); // плавное затухание за плашкой «Победа»
+    expect(new Set([early.scaleY, mid.scaleY, late.scaleY]).size).toBeGreaterThan(1); // 3D-переворот
+
+    // Торможение воздухом: скорость падения dy/dt в начале выше, чем в середине полёта.
+    const yAt = (p: typeof samplePiece, frac: number) =>
+      sampleConfettiPiece(p, p.delay + Math.round(p.duration * frac)).y;
+    for (const p of particles.slice(0, 12)) {
+      const earlySpeed = yAt(p, 0.15) - yAt(p, 0.05);
+      const midSpeed = yAt(p, 0.55) - yAt(p, 0.45);
+      expect(earlySpeed).toBeGreaterThan(midSpeed);
+    }
+
+    // Горизонтальное отклонение, колебание маятника x и наличие glint/backside за время 3D-переворота.
+    const trace = Array.from({ length: 40 }, (_, step) =>
+      sampleConfettiPiece(samplePiece, samplePiece.delay + Math.round((samplePiece.duration * step) / 40)),
+    );
+    const maxDx = Math.max(...trace.map((s) => Math.abs(s.x - samplePiece.left)));
+    expect(maxDx).toBeGreaterThan(2);
+    const hasOscillation = particles.slice(0, 20).some((p) => {
+      const xs = Array.from({ length: 30 }, (_, k) =>
+        sampleConfettiPiece(p, p.delay + Math.round((p.duration * k) / 30)).x,
+      );
+      let hasPos = false;
+      let hasNeg = false;
+      for (let i = 1; i < xs.length; i++) {
+        const dx = xs[i]! - xs[i - 1]!;
+        if (dx > 0.2) hasPos = true;
+        if (dx < -0.2) hasNeg = true;
+      }
+      return hasPos && hasNeg;
+    });
+    expect(hasOscillation).toBe(true);
+    expect(trace.some((s) => s.glint > 0)).toBe(true);
+    expect(trace.some((s) => s.backside)).toBe(true);
+    expect(trace.some((s) => !s.backside)).toBe(true);
+
+    const total = confettiCycleEnd(particles);
+    expect(particles.every((p) => !sampleConfettiPiece(p, total).visible)).toBe(true);
   });
 });
 

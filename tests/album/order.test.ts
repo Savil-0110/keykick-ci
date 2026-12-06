@@ -12,7 +12,7 @@ import { closePack, packExit, packView } from '../../src/app/album/input';
 import { feetOf } from '../../src/app/home/team';
 import { kitOf, prizeOf } from '../../src/engine/album/kit';
 import { bootPairs, lockerView, lockerWear, neighbour } from '../../src/engine/album/locker';
-import { lookOf } from '../../src/app/album/locker';
+import { lookOf, wornLook } from '../../src/app/album/locker';
 import { playersView } from '../../src/engine/album/players';
 import { emptyForm } from '../../src/engine/form/rank';
 import { markShownTo } from '../../src/engine/album/award';
@@ -298,5 +298,20 @@ describe('К6: игроки (067 Т13, ТЗ-5.11, 5.12)', () => {
     expect(by('Ы')).toMatchObject({ rank: 1, kept: false, next: 95 });
     expect(by('В')).toMatchObject({ rank: 2, kept: true, fill: 0, next: 97 });
     expect(by('А')).toMatchObject({ rank: 4, fill: 1, next: null, kept: true });
+  });
+});
+
+describe('К3.4: надетая форма с отделкой для матча и итога (072 Т2)', () => {
+  const club = prizeOf('p-turq')!.kit!;
+  it('К3.4: клубная форма без призовой — кант вехи только с 20 ★; «Звёздная» несёт свою отделку независимо от звёзд', () => {
+    // Ловит: матч рисует палитру клуба без вехи; кант появляется раньше 20 ★; призовая теряет свою отделку.
+    expect(wornLook({ worn: null }, club, 19)).toMatchObject({ kit: club, deco: {} });
+    expect(wornLook({ worn: null }, club, 20).deco).toEqual({ kant: true });
+    expect(wornLook({ worn: 'p-star1' }, club, 0).deco).toEqual(lookOf('p-star1', club).deco);
+    expect(Object.keys(wornLook({ worn: 'p-star1' }, club, 0).deco)).not.toEqual([]);
+  });
+  it('К3.4: неизвестный id (старое сохранение) — форма клуба, экран не ломается', () => {
+    // Ловит: исключение или пустая форма на неизвестном id.
+    expect(wornLook({ worn: 'нет-такой' }, club, 25)).toMatchObject({ kit: club, deco: { kant: true } });
   });
 });

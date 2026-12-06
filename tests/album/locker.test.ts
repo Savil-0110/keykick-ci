@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { feetOf, lockerOf, teamOf } from '../../src/app/home/team';
 import { bootPairs, lockerWearBoots, wornBoots } from '../../src/engine/album/locker';
 import { albumDef } from '../../src/engine/album/section';
+import { insetOf, sceneInsetOf } from '../../src/components/home/geometry';
 
 const BOUGHT = ['boots-yard', 'boots-box'];
 
@@ -61,5 +62,27 @@ describe('albumDef.check: поле boots (071 Т8)', () => {
     expect(albumDef.check({ ...ok, boots: 'neon-pink' })).toEqual([]);
     expect(albumDef.check(ok)).toEqual([]);
     expect(albumDef.check({ ...ok, boots: null })).toEqual([]);
+  });
+});
+
+describe('071-М1.1: широкая сцена Раздевалки и Базы (4.20/4.22)', () => {
+  it('071-М1.1-К3 на 1024, 1920×1080 и 1920×920 картинка шкафчика без боковой полосы до 1146, дальше — по центру', () => {
+    // Ловит: боковая полоса на обычных окнах (шкаф сдвинулся) или её нет на 1920×920 (шкаф растёт на 15 %, нижняя полка срезана).
+    expect(sceneInsetOf(1024)).toBe(0);
+    expect(sceneInsetOf(1137.7778)).toBe(0);
+    for (const W of [1335, 1517]) {
+      const inset = sceneInsetOf(W);
+      expect(inset).toBeCloseTo((W - 1920 * (640 / 1072)) / 2, 6);
+      expect(W - 2 * inset).toBeCloseTo(1146.27, 1); // рабочая сцена — картинка 1920×1072 по высоте 640 целиком
+    }
+  });
+
+  it('071-М1.1-К4 фон Базы: полоса только шире 1422 px (2560×1080), на 1920×920 и ниже её нет', () => {
+    // Ловит: размытая основа поверх обычной картинки Базы или тёмные полосы по бокам на 2560×1080.
+    const BG_W = (640 * 1.25 * 1920) / 1080;
+    expect(insetOf(1024, BG_W)).toBe(0);
+    expect(insetOf(1335, BG_W)).toBe(0);
+    expect(insetOf(1517, BG_W)).toBeCloseTo((1517 - BG_W) / 2, 6);
+    expect(insetOf(BG_W + 0.4, BG_W)).toBe(0); // ошибка округления — не широкая сцена
   });
 });

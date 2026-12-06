@@ -12,6 +12,7 @@ import type { HomeInput } from '../../engine/home';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import KitChip from '../kit/KitChip.vue';
+import CoinIcon from '../kit/CoinIcon.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -74,7 +75,7 @@ const toShop = (): void => void router.push('/shop');
         :tabindex="coinsLink ? 0 : undefined"
         @click="coinsLink && toShop()"
         @keydown.enter.stop.prevent="coinsLink && toShop()"
-      ><i>●</i>{{ head.coins }}<i class="bar"><u :style="{ width: `${head.dream.pct}%` }" /></i></b>
+      ><CoinIcon :size="16" />{{ head.coins }}<i class="bar"><u :style="{ width: `${head.dream.pct}%` }" /></i></b>
       <KitChip
         v-if="league"
         :class="{ over: win === 'sheet' }"

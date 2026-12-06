@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ru } from '../../src/i18n/ru'
-import { confetti, confettiFall } from '../../src/app/result/confetti'
+import { CONFETTI_COUNT, confetti, confettiFall } from '../../src/app/result/confetti'
 import { firstRun } from './lib/firstRun'
 
 // К3 (069-Т1): кадр по ссылке `#/f/<код>` — хранилище браузера не трогает, F5 даёт тот же кадр, неизвестный код — строка.
@@ -221,7 +221,19 @@ test('4.13 Школа: поле ответа получает фокус при 
   await expect(page).toHaveURL(/#\/school$/)
 })
 
-/** Положение и видимость обрывков в локальных px полосы: движение меряем на странице, не по наличию CSS. */
+/** Подсчёт видимых пикселей и снимок холста конфетти игры (.fx canvas.confetti-canvas). */
+async function canvasInk(page: Page): Promise<{ ink: number; dataUrl: string }> {
+  return page.locator('.fx canvas.confetti-canvas').evaluate((el) => {
+    const c = el as HTMLCanvasElement
+    const ctx = c.getContext('2d')
+    if (!ctx) throw new Error('нет 2d-контекста конфетти')
+    const data = ctx.getImageData(0, 0, c.width, c.height).data
+    let ink = 0
+    for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) ink++
+    return { ink, dataUrl: c.toDataURL() }
+  })
+}
+/** Положение и видимость обрывков М2 в локальных px полосы: движение меряем на странице, не по наличию CSS. */
 async function confPositions(page: Page): Promise<{ localY: number[]; opacities: number[] }> {
   return page.locator('.conf').evaluateAll((els) => {
     const parent = els[0]?.parentElement
@@ -229,16 +241,12 @@ async function confPositions(page: Page): Promise<{ localY: number[]; opacities:
     const box = parent.getBoundingClientRect()
     const scale = box.width / 740
     return {
-      localY: els.map((el) => {
-        const rect = el.getBoundingClientRect()
-        return (rect.top + rect.height / 2 - box.top) / scale - 7 // центр не зависит от принятого rotate; высота обрывка — 14 px
-      }),
+      localY: els.map((el) => (el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2 - box.top) / scale - 7),
       opacities: els.map((el) => Number(getComputedStyle(el).opacity)),
     }
   })
 }
-
-/** Конечная раскладка осталась той, которую возвращает чистая функция игры. */
+/** Конечная раскладка М2 осталась той, которую возвращает чистая функция игры. */
 async function expectFinalLayout(page: Page): Promise<void> {
   const actual = await page.locator('.conf').evaluateAll((els) => els.map((el) => {
     const style = (el as HTMLElement).style
@@ -313,35 +321,32 @@ test('4.20: на широком окне фон заполняет «уши», �
   }
 })
 
-/** Слабое начало → плотная середина → спад → пустой обычный конец; каждый обрывок долетает до низа ворот. */
+/** М2: слабое начало → плотный пик (~2000 мс) → спад → пустой конец (~4300 мс); обрывки долетают до низа ворот. */
 async function expectConfettiFall(page: Page, seek: (ms: number) => Promise<void>, shot: (name: string) => Promise<void>): Promise<void> {
   const pieces = confetti()
   const visible = (state: { opacities: number[] }) => state.opacities.filter((opacity) => opacity > 0.5).length
   await seek(0)
   const origin = await confPositions(page)
-  expect(origin.localY).toHaveLength(76)
+  expect(origin.localY).toHaveLength(CONFETTI_COUNT)
   expect(origin.opacities.every((opacity) => opacity === 0)).toBe(true)
   expect(origin.localY.every((y) => Math.abs(y + 14) < 0.1)).toBe(true)
 
-  await seek(160)
+  await seek(350)
   const start = await confPositions(page)
   await shot('start')
   expect(visible(start), 'сначала слабая волна').toBeGreaterThan(0)
-  expect(visible(start), 'сначала слабая волна').toBeLessThan(8)
-
-  await seek(1400)
+  expect(visible(start), 'сначала слабая волна').toBeLessThan(20)
+  await seek(2000)
   const peak = await confPositions(page)
   await shot('peak')
-  expect(visible(peak), 'к середине обрывков больше').toBeGreaterThan(visible(start))
+  expect(visible(peak), 'к пику обрывков больше').toBeGreaterThan(visible(start))
   expect(peak.localY.some((y, i) => y > origin.localY[i]! + 1 && y < 210), 'в пике есть обрывки в пути').toBe(true)
-
-  await seek(2350)
+  await seek(3400)
   const decay = await confPositions(page)
   await shot('decay')
   expect(visible(decay), 'к концу интенсивность спадает').toBeLessThan(visible(peak))
   expect(visible(decay), 'спад ещё виден').toBeGreaterThan(0)
-
-  await seek(2800)
+  await seek(4300)
   const finish = await confPositions(page)
   await shot('end')
   expect(finish.opacities.every((opacity) => opacity === 0), 'в обычном конце нет висячих обрывков').toBe(true)
@@ -354,44 +359,37 @@ async function expectConfettiFall(page: Page, seek: (ms: number) => Promise<void
 }
 
 for (const viewport of [{ width: 1920, height: 1080, code: 'Э1.22' }, { width: 1024, height: 640, code: 'Э1.32' }]) {
-  test(`К13 Т9: конфетти нарастает, падает к низу ворот и исчезает; reduced motion статичен — игра ${viewport.width}`, async ({ page }) => {
-    // Ловит: мало обрывков, одинаковые волны, остановку на принятых top и движение при reduced motion.
+  test(`К13 Т10: canvas конфетти летит в цикле и очищается после ~4,2 с; reduced motion статичен — игра ${viewport.width}`, async ({ page }) => {
+    // Ловит: пропажу canvas в .fx, перехват кликов, пустой цикл, зависшие обрывки после ~4,2 с и движение при reduced motion.
     await page.setViewportSize(viewport)
     await page.goto(`#/f/${viewport.code}`)
-    await expect(page.locator('.conf')).toHaveCount(76)
-    // Токены времени Web Animations: останавливаем настоящие CSS-анимации страницы в заданный момент, без sleep.
-    const seek = async (ms: number) => page.evaluate(async (t) => {
-      document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t })
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-    }, ms)
-    await expectConfettiFall(page, seek, async (name) => {
-      await page.screenshot({ path: `test-results/061-t8/game-${viewport.width}-${name}.png` })
-    })
+    const canvas = page.locator('.fx canvas.confetti-canvas')
+    await expect(canvas).toBeVisible()
+    await expect(canvas).toHaveCSS('pointer-events', 'none')
+    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 2500 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 6000 }).toBe(0)
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
-    await expect(page.locator('.conf')).toHaveCount(76)
-    await seek(0)
-    const reducedStart = await confPositions(page)
-    expect(reducedStart.opacities.every((opacity) => opacity === 1)).toBe(true)
-    for (const [i, p] of confetti().entries()) expect(reducedStart.localY[i]!).toBeCloseTo(p.top, 3)
-    await seek(2800)
-    expect(await confPositions(page)).toEqual(reducedStart)
-    await expectFinalLayout(page)
+    await expect(canvas).toBeVisible()
+    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 2000 }).toBeGreaterThan(0)
+    const reducedStart = await canvasInk(page)
+    await page.waitForTimeout(300)
+    expect(await canvasInk(page)).toEqual(reducedStart)
   })
 
-  test(`К13 Т9: конфетти нарастает, падает к низу ворот и исчезает; «меньше движения» статично — М2 ${viewport.width}`, async ({ page }) => {
-    // Ловит: разнобой игры и пробы, обрывки в конечном кадре и неподвижность только на подписи переключателя.
+  test(`К13 Т10: конфетти М2 нарастает, падает к низу ворот и исчезает; «меньше движения» статично — М2 ${viewport.width}`, async ({ page }) => {
+    // Ловит: устаревшее число обрывков, обрывки в конечном кадре и неподвижность только на подписи переключателя.
     await page.setViewportSize(viewport)
     await page.goto('/keykick/docs/mockups/motion/m2-coins.html')
     await page.waitForFunction(() => (window as unknown as { moReady?: boolean }).moReady === true)
-    await expect(page.locator('.conf')).toHaveCount(76)
+    await expect(page.locator('.conf')).toHaveCount(CONFETTI_COUNT)
     const seek = async (ms: number) => page.evaluate(async (t) => {
       ;(window as unknown as { moSeek: (time: number) => void }).moSeek(t)
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
     }, ms)
     await expectConfettiFall(page, seek, async (name) => {
-      await page.screenshot({ path: `test-results/061-t8/motion-${viewport.width}-${name}.png` })
+      await page.screenshot({ path: `test-results/061-t10/motion-${viewport.width}-${name}.png` })
     })
 
     await page.evaluate(() => (window as unknown as { moReduce: (on: boolean) => void }).moReduce(true))
@@ -399,7 +397,7 @@ for (const viewport of [{ width: 1920, height: 1080, code: 'Э1.22' }, { width: 
     const reducedStart = await confPositions(page)
     expect(reducedStart.opacities.every((opacity) => opacity === 1)).toBe(true)
     for (const [i, p] of confetti().entries()) expect(reducedStart.localY[i]!).toBeCloseTo(p.top, 3)
-    await seek(2800)
+    await seek(4300)
     expect(await confPositions(page)).toEqual(reducedStart)
     await expectFinalLayout(page)
   })

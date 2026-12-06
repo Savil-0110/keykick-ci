@@ -26,6 +26,24 @@ vi.mock('../../src/app/parent/download', () => ({
   },
 }));
 
+describe('071 Т65: настройки перерыва со страницы родителя', () => {
+  it('К13 setBreakSettings: запись устройства и свежие настройки контроллера одним действием; неверное — invalid, прежнее на месте', async () => {
+    // Ловит: родитель сохранил настройки, а контроллер вкладки до перезагрузки живёт со старыми; мусорное значение ложится на диск.
+    const { mem, tab } = browser();
+    const { store } = tab();
+    const session = createSession({ store, newPid: () => 'p9', break: { now: () => 1_800_000_000_000, schedule: () => () => undefined } });
+    await session.init();
+    expect(await session.create({ name: 'Саша' })).toEqual({ ok: true, pid: 'p9' });
+    const on: BreakSettings = { enabled: true, playMinutes: 20, breakMinutes: 10 };
+    expect(session.setBreakSettings(on)).toEqual({ ok: true });
+    expect(session.break.settings).toEqual(on);
+    expect((disk(mem, 'device') as unknown as { parent: { break: { settings: unknown } } }).parent.break.settings).toEqual(on);
+    expect(disk(mem, 'device').players).toEqual([{ pid: 'p9', order: 0 }]);
+    expect(session.setBreakSettings({ ...on, playMinutes: 17 } as unknown as BreakSettings)).toMatchObject({ ok: false, err: 'invalid' });
+    expect(session.break.settings).toEqual(on);
+  });
+});
+
 describe('071 Т65: перерыв в составе Session', () => {
   it('К13 один Store, инъецированные часы/планировщик и отдельная реактивная ошибка без затирания quota игрока', async () => {
     // Ловит: второй Store расходится с игроком; Date.now/setTimeout делают тест неуправляемым; break error перезаписывает status игрока.

@@ -35,8 +35,18 @@ const buildArgs = win && fs.existsSync('R:\\dist-check')
 const fast = process.argv.includes('--fast')
 const serial = process.argv.includes('--serial')
 const changedFiles = () => {
-  const r = spawnSync('git', ['diff', '--name-only', 'HEAD'], { cwd: root, encoding: 'utf8', env: childEnv })
-  return (r.stdout || '').split(/\r?\n/).map((s) => s.trim()).filter((f) => /\.(ts|vue|mjs|js)$/.test(f) && fs.existsSync(path.join(root, f)))
+  const out = new Set()
+  const add = (args) => {
+    const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: childEnv })
+    for (const f of (r.stdout || '').split(/\r?\n/).map((s) => s.trim())) {
+      if (/\.(ts|vue|mjs|js)$/.test(f) && fs.existsSync(path.join(root, f))) out.add(f)
+    }
+  }
+  add(['diff', '--name-only', 'HEAD'])
+  // В копии ветки агента учитываем и уже закоммиченные правки относительно dev.
+  const mb = spawnSync('git', ['merge-base', 'HEAD', 'dev'], { cwd: root, encoding: 'utf8', env: childEnv })
+  if (mb.status === 0 && mb.stdout.trim()) add(['diff', '--name-only', mb.stdout.trim(), 'HEAD'])
+  return [...out]
 }
 const hasDups = fs.existsSync(path.join(root, 'tools', 'dups-step.mjs'))
 const hasGraph = fs.existsSync(path.join(root, 'docs', 'graph', 'things.json'))
@@ -55,7 +65,11 @@ const testStep = fast
   ? (fastFiles.length ? ['test', ['vitest', 'related', ...fastFiles, '--run', '--reporter=dot', '--passWithNoTests']] : null)
   : ['test', ['vitest', 'run', '--reporter=dot', '--reporter=json', `--outputFile.json=${vitestJson}`]]
 
-const BUDGET = { total: 60, test: 10, file: 2 }
+const BUDGET = {
+  total: Number(process.env.KK_BUDGET_TOTAL) || (win ? 180 : 60),
+  test: Number(process.env.KK_BUDGET_TEST) || (win ? 75 : 10),
+  file: 2,
+}
 const sec = (ms) => Math.round(ms / 100) / 10
 const fmt = (s) => String(s).replace('.', ',')
 const SUMMARY = new Set(['dups', 'unused', 'graph'])

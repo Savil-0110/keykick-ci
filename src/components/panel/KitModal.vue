@@ -142,10 +142,12 @@ onUnmounted(() => {
         {{ title }}
       </h2>
       <p
-        v-if="lead"
+        v-if="$slots.lead || lead"
         class="lead"
       >
-        {{ lead }}
+        <slot name="lead">
+          {{ lead }}
+        </slot>
       </p>
       <slot />
       <div

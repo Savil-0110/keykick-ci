@@ -39,6 +39,7 @@ import { albumDef, type Album } from '../../engine/album/section';
 import { rivalKitOf } from '../../engine/club/rival';
 import { rivalOf } from '../../engine/cup/teams';
 import { clubDef, type Club } from '../../engine/club/section';
+import { wornLook } from '../../app/album/locker';
 import { dayDef, type Day } from '../../engine/day/section';
 import type { ResultView, Score } from '../../engine/match';
 import { YARD_LESSONS } from '../../engine/path/view';
@@ -86,6 +87,9 @@ if (view === null && cupFin === null) void router.replace('/home');
 const club = computed<Club>(() => (player.value?.env.sections[clubDef.name]?.data as Club | undefined) ?? clubDef.empty());
 /** Имя клуба для показа (разбор совпадений с командами Кубка, worklist 4.18). */
 const clubName = computed(() => club.value.name || ru.home.defaultClub);
+/** Надетая форма и её отделка (072 Т2, 3.4): сцена итога рисует её, а не палитру клуба. */
+const starsAll = computed(() => Object.values(input.value?.stars ?? {}).reduce((a, b) => a + b, 0));
+const worn = computed(() => wornLook(data<Album>(albumDef.name, albumDef.empty()), club.value.kit, starsAll.value));
 const news = useNewsView(() => (day.paper.value === null ? null : { n: day.paper.value }));
 const baseCard = computed(() => (view === null ? null : cardOf(view, { half1: props.frame?.half1 })));
 /** Со строкой тренера или итогом дня кнопки карточки меняются (Э6.36–Э6.42): «Итог дня» или «Микроразминка» — первая, «Ещё матч» — вторая. */
@@ -110,7 +114,7 @@ const day = useResultDay({
   pid,
   rhythm: taken !== null && (taken.kind === 'done' || taken.kind === 'cup') ? taken.rhythm : (props.frame ?? props.cupFrame)?.rhythm, view, no: meta.no, today,
   next: () => ((input.value?.cur ?? YARD_LESSONS + 1) > YARD_LESSONS ? null : (input.value?.cur ?? null)),
-  allStars: () => Object.values(input.value?.stars ?? {}).reduce((a, b) => a + b, 0),
+  allStars: () => starsAll.value,
   day: () => data<Day>(dayDef.name, dayDef.empty()), story: () => data<Story>(storyDef.name, emptyStory()), club: () => club.value, lessonName,
   school: () => data<School>(schoolDef.name, schoolDef.empty()), ...(meta.letters === undefined ? {} : { letters: meta.letters }),
   ...(cupFin === null ? {} : { cup: { a: cupFin.view.total.me, b: cupFin.view.total.opp, street: cupTeam?.street ?? '' } }),
@@ -246,8 +250,9 @@ onUnmounted(() => {
   >
     <MatchScene
       :view="board"
-      :kit="club.kit"
-      :rival-kit="rivalKitOf(rivalTeam, club.kit)"
+      :kit="worn.kit"
+      :deco="worn.deco"
+      :rival-kit="rivalKitOf(rivalTeam, worn.kit)"
       :us="{ name: club.name || t.sides.us, backName: club.backName, backNumber: club.backNumber }"
       :rival="cupScene ? cupScene.rival : { name: rivalTitle, city: club.city }"
       :cup="cupScene?.cup"

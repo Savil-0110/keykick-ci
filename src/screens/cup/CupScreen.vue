@@ -29,6 +29,7 @@ import KeyCap from '../../components/kit/KeyCap.vue';
 import KitChip from '../../components/kit/KitChip.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
+import SceneFill from '../../components/home/SceneFill.vue';
 import { isNarrowStage } from '../../components/shell/stageScale';
 import { ru } from '../../i18n/ru';
 
@@ -105,10 +106,13 @@ onUnmounted(() => globalThis.removeEventListener('keydown', key));
 
 const wall = computed(() => {
   const g = geo.value;
-  return { left: '0', top: `${g.boardTop}px`, width: `${g.W}px`, height: `${g.bh}px`, backgroundImage: `url('${storyArtUrl('cupBoard')}')`, backgroundSize: `${g.iw.toFixed(1)}px ${g.ih.toFixed(1)}px`, backgroundPosition: `${g.ox.toFixed(1)}px ${g.oy.toFixed(1)}px` };
+  return { left: `${g.off}px`, top: `${g.boardTop}px`, width: `${g.W}px`, height: `${g.bh}px`, backgroundImage: `url('${storyArtUrl('cupBoard')}')`, backgroundSize: `${g.iw.toFixed(1)}px ${g.ih.toFixed(1)}px`, backgroundPosition: `${g.ox.toFixed(1)}px ${g.oy.toFixed(1)}px` };
 });
 const field = computed(() => ({ left: `${geo.value.x.toFixed(1)}px`, top: `${geo.value.y.toFixed(1)}px`, width: `${geo.value.w.toFixed(1)}px`, height: `${geo.value.h.toFixed(1)}px` }));
 const leftW = computed(() => Math.round(geo.value.w * (narrow.value ? 0.466 : 0.42)));
+/** Боковая полоса широкого окна (4.20/4.22): размытое продолжение доски — только в той же полосе по высоте, что и сама доска. */
+const fillStyle = computed(() => ({ top: `${geo.value.boardTop}px`, height: `${geo.value.bh}px` }));
+const headStyle = computed(() => ({ left: `${16 + geo.value.off}px`, right: `${16 + geo.value.off}px` }));
 </script>
 
 <template>
@@ -117,9 +121,14 @@ const leftW = computed(() => Math.round(geo.value.w * (narrow.value ? 0.466 : 0.
     class="cupscreen"
     :class="{ narrow }"
   >
+    <SceneFill
+      :active="geo.off > 0"
+      :src="storyArtUrl(festive ? 'cupBoardFest' : 'cupBoard')"
+      :style="fillStyle"
+    />
     <div
       class="ch-wall"
-      :class="{ fest: festive }"
+      :class="{ fest: festive, 'scene-soft-edge': geo.off > 0 }"
       :style="festive ? { ...wall, backgroundImage: `url('${storyArtUrl('cupBoardFest')}')` } : wall"
     >
       <svg
@@ -202,6 +211,7 @@ const leftW = computed(() => Math.round(geo.value.w * (narrow.value ? 0.466 : 0.
     <ScreenHead
       :title="ru.home.cup.name"
       :input="input"
+      :style="headStyle"
       league
     />
     <div

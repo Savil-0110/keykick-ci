@@ -108,3 +108,33 @@ describe('068-Т5: вкладка «Сетка» — вид', () => {
     expect(flightOf(bs, 'f')).toBeNull();
   });
 });
+
+describe('071-М1.1: широкая сцена Кубка (4.20/4.22)', () => {
+  it('071-М1.1-К1 на 1920×1080 и 1024×640 доска без сдвига и боковых полос', () => {
+    // Ловит: боковая полоса появилась на обычных окнах — раскладка Э5.01 уехала.
+    for (const W of [1024, 1137.7778, 1137.77777]) {
+      const g = cupGeo(W);
+      expect(g.off).toBe(0);
+      expect(g.W).toBeCloseTo(W, 6);
+    }
+  });
+
+  it('071-М1.1-К2 на 1920×920 (W≈1335) и 2560×1080 (W≈1517) доска по центру и не шире 1137,78', () => {
+    // Ловит: доска растёт по ширине окна — рама режется сверху и снизу, меловое поле растягивается.
+    const base = cupGeo(1137.7778);
+    for (const W of [2560 / (1080 / 640), 1920 / (920 / 640), 1335, 1517]) {
+      const g = cupGeo(W);
+      expect(g.W).toBeCloseTo(1137.7778, 3);
+      expect(g.off).toBeCloseTo((W - g.W) / 2, 6);
+      expect(g.off).toBeGreaterThan(0);
+      // размеры доски и мелового поля — те же, что на 1920×1080; поле целиком внутри основной картинки
+      expect(g.iw).toBeCloseTo(base.iw, 3);
+      expect(g.ih).toBeCloseTo(base.ih, 3);
+      expect(g.w).toBeCloseTo(base.w, 3);
+      expect(g.h).toBeCloseTo(base.h, 3);
+      expect(g.fh).toBeCloseTo(base.fh, 3);
+      expect(g.x).toBeCloseTo(g.off + base.x, 3);
+      expect(g.x + g.w).toBeLessThanOrEqual(g.off + g.W);
+    }
+  });
+});

@@ -12,12 +12,12 @@ import { DEVICE_FMT, DEVICE_KIND, deviceProblems, type Device } from '../../engi
 import { ENVELOPE_FMT, envelopeProblems, serializePlayer, validPid } from '../../engine/save/envelope';
 import { openPlayer, type Opened } from '../../engine/save/open';
 import { isInt } from '../../engine/save/section';
-import { COPIES_LIMIT, createCopies } from './copies';
+import { COPIES_LIMIT, RING, createCopies } from './copies';
 import { holdLock } from './locks';
 import { QUARANTINE_MAX, createQuarantine } from './quarantine';
 import { SECTIONS } from './sections';
 import { tabKey } from './storage';
-import type { DeviceLoaded, Saved, Store, StoreOptions } from './types';
+import type { DeviceLoaded, RawCopy, Saved, Store, StoreOptions } from './types';
 
 export type { BinErr, DeviceLoaded, PlayerLoaded, SaveErr, Saved, Store, StoreOptions } from './types';
 
@@ -154,6 +154,10 @@ export function createStore(opts: StoreOptions): Store {
       return guardedWrite(deviceKey, raw, device.rev, expectRev, null, DEVICE_FMT);
     },
 
+    peekPlayer(pid) {
+      return validPid(pid) ? kv.read(playerKey(pid)) : { ok: false, err: 'absent' };
+    },
+
     loadPlayer(pid) {
       if (!validPid(pid)) return { kind: 'absent' };
       const got = kv.read(playerKey(pid));
@@ -239,6 +243,20 @@ export function createStore(opts: StoreOptions): Store {
         return { ok: false, err: 'invalid' };
       }
       return copies.put(pid, raw);
+    },
+
+    readCopies(pid) {
+      if (!validPid(pid)) return { ok: true, value: [] };
+      const value: RawCopy[] = [];
+      for (let n = 1; n <= RING; n++) {
+        const got = kv.read(copies.key(pid, n));
+        if (!got.ok) {
+          if (got.err === 'absent') continue;
+          return { ok: false, err: 'denied' };
+        }
+        value.push({ slot: n as RawCopy['slot'], raw: got.value });
+      }
+      return { ok: true, value };
     },
 
     quarantined(owner) {

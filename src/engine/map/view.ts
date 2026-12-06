@@ -50,6 +50,9 @@ export interface YardNode {
   /** Двор пройден: итог «на ★★★: k из n уроков». */
   passed: boolean;
   full: number;
+  /** Сводка звёзд двора для ярлыка пройденного двора (24.11 п. 7, вариант В): набрано и максимум. */
+  stars: number;
+  maxStars: number;
   /** Все уроки пройденного двора на ★★★ и набран порог золота лиги: наведение показывает золотую ступень (Э2.102). */
   gold: boolean;
 }
@@ -141,6 +144,7 @@ export function mapView(i: MapInput, sel: MapSel = defaultSel(i)): MapView {
     const lessons = lessonsOf(stage).map((n) => lessonView(n, i));
     const passed = i.end || i.cur > LAST_LESSON || stage < stageOf(i.cur);
     const full = lessons.filter((l) => l.stars === 3).length;
+    const stars = lessons.reduce((sum, l) => sum + l.stars, 0);
     return {
       stage,
       street: streetName(k),
@@ -150,6 +154,8 @@ export function mapView(i: MapInput, sel: MapSel = defaultSel(i)): MapView {
       here: here !== null && stageOf(here) === stage,
       passed,
       full,
+      stars,
+      maxStars: lessons.length * 3,
       gold: passed && full === lessons.length && total >= cfg.gold.fromStars,
     };
   });

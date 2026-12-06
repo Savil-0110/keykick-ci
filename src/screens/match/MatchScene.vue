@@ -9,15 +9,16 @@ import { artUrl } from '../../art/assets';
 import ShirtView from '../../components/club/ShirtView.vue';
 import KeyboardHands from '../../components/keyboard/KeyboardHands.vue';
 import type { ClubKit } from '../../engine/club/section';
+import type { KitDeco } from '../../engine/club/paint';
 import type { Layout } from '../../engine/typing/keymap';
 import type { Shown } from '../../app/match/effects';
 import { storyArtUrl } from '../../app/art/storyArt';
 import type { StoryArtKey } from '../../app/art/storyArt';
-import { confetti, confettiDelay, confettiFall } from '../../app/result/confetti';
 import { cupResultKeeper } from '../../app/cup/resultScene';
 import { ru } from '../../i18n/ru';
 import KitSprite from '../fun/KitSprite.vue';
 import { KEEPER_SPRITES } from '../keeper/keeperGeo';
+import ConfettiLayer from './ConfettiLayer.vue';
 import SeriesMarks from './SeriesMarks.vue';
 import SeriesStatus from './SeriesStatus.vue';
 import type { SeriesBoard } from './seriesView';
@@ -26,6 +27,8 @@ import type { MatchView } from './view';
 const props = defineProps<{
   view: MatchView;
   kit: ClubKit;
+  /** Отделка надетой формы (кант вехи, звёзды, блик; 072 Т2, 3.4): рисуется на нашей рубашке в карточке стороны и на табло. */
+  deco?: KitDeco | undefined;
   rivalKit: ClubKit;
   us: { name: string; backName: string; backNumber: number };
   rival: { name: string; city: string };
@@ -47,6 +50,8 @@ const props = defineProps<{
   night?: boolean;
   /** Победа (итог, Э1.22/.32): конфетти над сеткой и мяч в сетке; без движения — статичный вид кадра. */
   win?: boolean;
+  /** Статичный кадр конфетти для стенда (без запуска анимации). */
+  staticConfetti?: boolean;
   /** Итог Кубка (Г11): вратарь в воротах — грустный, радующийся или стоящий с мячом по исходу. */
   cupResult?: 'win' | 'draw' | 'loss' | undefined;
   /** Итог со строкой тренера (068 Т8в-3, Э6.38–.42): карточка выше на столько px — фон поднят так же, мяч в сетке убран (макет: `ball: false`). */
@@ -68,7 +73,6 @@ const cells = (text: string): { ch: string; sp: boolean }[] => [...text.toUpperC
 const shoutText = computed(() => (props.shout === null ? '' : props.shout === 'save' && props.series !== undefined ? t.shoutSeriesSave : t.shout[props.shout]));
 const reserve = computed(() => t.status.reserve);
 const finger = computed(() => (props.view.target === null ? '' : props.view.target.finger));
-const pieces = confetti();
 const resultKeeper = computed(() => cupResultKeeper(props.cupResult));
 const warm = computed(() => props.view.phase === t.phase.warmup);
 </script>
@@ -130,6 +134,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
       ><ShirtView
         v-else
         :kit="kit"
+        :deco="deco ?? {}"
       /></span>{{ us.name }}</span>
       <span class="score"><span :class="{ bump: bump === 'us' }">{{ view.score.me }}</span> : <span :class="{ bump: bump === 'rival' }">{{ view.score.opp }}</span></span>
       <span class="team r">{{ cup ? cup.rivalShort : t.board.rivalShort }}<span class="mini"><img
@@ -160,6 +165,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
           <ShirtView
             crop
             :kit="kit"
+            :deco="deco ?? {}"
             :back="{ name: us.backName, number: us.backNumber }"
           />
         </div>
@@ -241,12 +247,6 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
       v-if="win"
       class="fx"
     >
-      <i
-        v-for="(p, i) in pieces"
-        :key="i"
-        class="conf"
-        :style="{ left: `${p.left}px`, top: `${p.top}px`, background: p.color, transform: `rotate(${p.rot}deg)`, '--drop': `${p.top + 14}px`, '--fall': `${confettiFall(p, i)}px`, animationDelay: `${confettiDelay(i)}ms` }"
-      />
       <img
         v-if="!lift"
         class="ball"
@@ -254,6 +254,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
         alt=""
         style="left: 482px; top: 62px; width: 34px; height: 34px"
       >
+      <ConfettiLayer :static-frame="staticConfetti" />
     </div>
     <div
       v-if="shout"
@@ -426,16 +427,6 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
 .name { font-size: 17px; font-weight: 800; overflow-wrap: normal; }
 .city { font-size: 15px; color: var(--text-muted); }
 .fx { position: absolute; left: 50%; margin-left: -370px; top: 100px; width: 740px; height: 160px; pointer-events: none; }
-.conf { position: absolute; width: 8px; height: 14px; border-radius: 2px; animation: conf-fall var(--motion-slow) var(--motion-ease-out) both; }
-/* 061 Т9: отдельный translate сохраняет принятый rotate; обрывок проявляется, падает за карточку и там исчезает.
-   Без анимации базовый .conf остаётся видимым на исходном top — прежний статичный кадр reduced motion. */
-@keyframes conf-fall {
-  from { translate: 0 calc(-1 * var(--drop) * var(--motion-k)); opacity: 0; }
-  12% { opacity: 1; }
-  75% { opacity: 1; }
-  to { translate: 0 calc(var(--fall) * var(--motion-k)); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .conf { animation: none; } }
 .pitch { position: absolute; left: 50%; margin-left: -370px; top: 180px; width: 740px; height: 160px; pointer-events: none; }
 .pitch .glove { position: absolute; left: 372px; top: 14px; width: 128px; height: 128px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45)); }
 .shout { position: absolute; left: 26px; top: 40px; font-size: 50px; font-weight: 900; color: var(--accent); transform: rotate(-5deg); letter-spacing: 1px; text-shadow: 0 3px 0 #7a5a10, 0 5px 14px rgb(0 0 0 / 0.7); }

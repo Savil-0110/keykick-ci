@@ -229,3 +229,25 @@ describe('К30 · «Лист лиги» (068-Р17): сделано до урок
     expect(over.rows[3]).toMatchObject({ have: 0, left: 8, pct: 0 });
   });
 });
+
+describe('сводка звёзд двора на Карте (24.11 п. 7, вариант В)', () => {
+  it('К31 · у каждого двора `stars` = сумма звёзд его уроков, `maxStars` = lessons.length * 3', () => {
+    // Ловит: неверная сводка ★ набрано/максимум на пройденных дворах; звёзды соседнего двора попадают в сумму; неверный максимум для дворов разной длины.
+    const stars = { 1: 3, 2: 2, 3: 1, 4: 3, 5: 2 };
+    const v = mapView(input(6, { stars }));
+    expect(v.nodes[0]).toMatchObject({ state: 'done', stars: 5, maxStars: lessonsOf(1).length * 3 });
+    expect(v.nodes[1]).toMatchObject({ state: 'done', stars: 6, maxStars: lessonsOf(2).length * 3 });
+    expect(v.nodes[2]).toMatchObject({ state: 'cur', stars: 0, maxStars: lessonsOf(3).length * 3 });
+    expect(v.nodes[3]).toMatchObject({ state: 'near', stars: 0, maxStars: lessonsOf(4).length * 3 });
+    expect(v.nodes[4]).toMatchObject({ state: 'fog', stars: 0, maxStars: lessonsOf(5).length * 3 });
+  });
+
+  it('К31 · пройденный двор со всеми ★★★ даёт stars === maxStars, без звёзд — 0 / maxStars', () => {
+    // Ловит: 0 звёзд даёт NaN/undefined; полный двор не совпадает с максимумом.
+    const all3 = Object.fromEntries(lessonsOf(1).map((n) => [n, 3]));
+    const v = mapView(input(6, { stars: all3 }));
+    expect(v.nodes[0]!.stars).toBe(v.nodes[0]!.maxStars);
+    expect(v.nodes[1]!.stars).toBe(0);
+    expect(v.nodes[1]!.maxStars).toBe(lessonsOf(2).length * 3);
+  });
+});

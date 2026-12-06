@@ -8,6 +8,8 @@ import { enter, isFrameRoute, type EntryInput } from '../../engine/players/entry
 
 export interface EntrySource {
   entryState(): Pick<EntryInput, 'device' | 'players' | 'tabPid' | 'player'>;
+  /** Есть у Session; простые источники охраны без разделов считаются уже настроенными. */
+  firstRun?(): boolean;
   choose(pid: string): Promise<void>;
 }
 
@@ -19,7 +21,7 @@ export async function guardRoute(to: { path: string; fullPath: string }, src: En
     const isPhone = phone();
     // на телефоне хранилище не читаем: `enter` отвечает до сохранения, заглушка нужна только типу
     const state = isPhone ? { device: 'absent' as const, players: [], tabPid: undefined, player: 'none' as const } : src.entryState();
-    const answer = enter({ ...state, pack: 'ok', route: `#${to.fullPath}`, crash: crashed(), phone: isPhone });
+    const answer = enter({ ...state, firstRun: isPhone ? false : (src.firstRun?.() ?? false), pack: 'ok', route: `#${to.fullPath}`, crash: crashed(), phone: isPhone });
     switch (answer.kind) {
       case 'stay':
         // закрытое здание по прямому адресу — на Дом (071 Т11, ТЗ-1.9); игрок уже выбран, сохранение читается

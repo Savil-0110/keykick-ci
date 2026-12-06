@@ -8,9 +8,10 @@ import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
-import { buyPatch, coin, shopView, type ShopItem } from '../../app/shop/input';
+import { buyPatch, coin, coinParts, shopView, type ShopItem } from '../../app/shop/input';
 import HomeBackdrop from '../../components/home/HomeBackdrop.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
+import CoinIcon from '../../components/kit/CoinIcon.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
@@ -105,7 +106,15 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             <u :style="{ width: `${view.dream.state === 'later' ? 0 : Math.min(100, Math.round((input.coins / view.dream.price) * 100))}%` }" />
           </div>
           <p class="num">
-            {{ view.dream.state === 'can' ? fill(t.dreamCan, { price: coin(view.dream.price) }) : view.dream.state === 'later' ? fill(t.dreamPrice, { price: coin(view.dream.price) }) : fill(t.dreamSaved, { coins: coin(input.coins), price: view.dream.price }) }}
+            <template
+              v-for="(p, i) in coinParts(view.dream.state === 'can' ? fill(t.dreamCan, { price: coin(view.dream.price) }) : view.dream.state === 'later' ? fill(t.dreamPrice, { price: coin(view.dream.price) }) : fill(t.dreamSaved, { coins: coin(input.coins), price: view.dream.price }))"
+              :key="i"
+            >
+              <CoinIcon
+                v-if="i"
+                :size="14"
+              />{{ p }}
+            </template>
           </p>
           <KeyButton
             v-if="view.dream.state === 'can'"
@@ -115,13 +124,21 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             :state="editable ? undefined : 'off'"
             @click="ask(view.dream.id)"
           >
-            {{ t.buy }} {{ coin(view.dream.price) }}
+            {{ t.buy }} {{ view.dream.price }}&nbsp;<CoinIcon :size="15" />
           </KeyButton>
           <p
             v-else
             class="muted"
           >
-            {{ view.dream.state === 'later' ? fill(t.from, { n: view.dream.from }) : fill(t.dreamSaving, { n: coin(view.dream.left) }) }}
+            <template
+              v-for="(p, i) in coinParts(view.dream.state === 'later' ? fill(t.from, { n: view.dream.from }) : fill(t.dreamSaving, { n: coin(view.dream.left) }))"
+              :key="i"
+            >
+              <CoinIcon
+                v-if="i"
+                :size="13"
+              />{{ p }}
+            </template>
           </p>
           <p class="tiny">
             {{ t.dreamHint }}

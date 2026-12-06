@@ -8,6 +8,7 @@ import type { ResultCardModel } from '../../app/result/card';
 import { ru } from '../../i18n/ru';
 import CoachLine from '../day/CoachLine.vue';
 import KeyButton from '../kit/KeyButton.vue';
+import CoinIcon from '../kit/CoinIcon.vue';
 import FansIcon from './FansIcon.vue';
 import ResultGrew from './ResultGrew.vue';
 import ResultStats from './ResultStats.vue';
@@ -131,9 +132,10 @@ const coins = [0, 1, 2];
       >
         <template v-if="card.purse.mode === 'win'">
           <span>{{ card.purse.correct }} <i class="arrow">→</i> {{ card.purse.coins }}</span>
-          <span class="coins"><i
+          <span class="coins"><CoinIcon
             v-for="i in coins"
             :key="i"
+            :size="20"
           /></span>
           <span class="fans"><FansIcon />{{ card.purse.fans }}</span>
         </template>
@@ -196,8 +198,7 @@ h2 { margin: 0; font-size: 40px; line-height: 1.2; font-weight: 800; }
 .line { font-size: 14px; color: var(--text-muted); }
 .purse { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; white-space: nowrap; }
 .arrow { font-style: normal; font-weight: 700; color: var(--text); }
-.coins { display: inline-flex; gap: 4px; padding: 3px 9px; border-radius: 14px; background: var(--award-plate); box-shadow: inset 0 0 0 1.5px var(--award-plate-edge); }
-.coins i { display: block; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff1b0, var(--accent) 55%, #b58516); box-shadow: 0 0 0 1.5px #8a6410; }
+.coins { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 14px; background: var(--award-plate); box-shadow: inset 0 0 0 1.5px var(--award-plate-edge); }
 .fans { display: inline-flex; align-items: center; gap: 6px; margin-left: 51px; font-size: 22px; }
 .fans svg { width: 22px; height: 22px; fill: var(--text-muted); }
 .purse.loss { font-size: 22px; gap: 20px; }

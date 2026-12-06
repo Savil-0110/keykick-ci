@@ -16,6 +16,7 @@ import { useCoach } from '../../app/coach/who';
 import { artUrl } from '../../art/assets';
 import ScreenHead from '../../components/league/ScreenHead.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
+import CoinIcon from '../../components/kit/CoinIcon.vue';
 import KeyCap from '../../components/kit/KeyCap.vue';
 import TierMedal from '../../components/learn/TierMedal.vue';
 import { coachDef, type CoachKeys } from '../../engine/coach/section';
@@ -192,7 +193,7 @@ const noHead = computed(() => input.value === null);
         </div>
       </div>
       <p class="pay">
-        {{ t.start.pay }} <i class="coin" />
+        {{ t.start.pay }} <CoinIcon :size="16" />
       </p>
       <div class="btns">
         <KeyButton
@@ -252,7 +253,7 @@ const noHead = computed(() => input.value === null);
     >
       <h2>{{ t.end.title }}</h2>
       <div class="sum">
-        <span><b>+{{ coins }}</b> {{ plural(coins, ru.result.purse.coins) }} <i class="coin" /></span>
+        <span><b>+{{ coins }}</b> {{ plural(coins, ru.result.purse.coins) }} <CoinIcon :size="18" /></span>
         <span>{{ t.right }}: <b>{{ done.view.correct }}</b></span>
         <span>{{ t.end.errors }} <b>{{ done.errors }}</b></span>
       </div>
@@ -360,6 +361,5 @@ const noHead = computed(() => input.value === null);
 .arr { font-style: normal; font-size: 24px; text-align: center; }
 .state { text-align: right; }
 .up { padding: 1px 10px; border-radius: 10px; background: rgb(111 216 156 / 0.2); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.55); color: #6fd89c; font-size: 12px; font-weight: 800; }
-.coin { display: inline-block; width: 15px; height: 15px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; background: #f2c230; vertical-align: -3px; }
 .none { display: none; }
 </style>

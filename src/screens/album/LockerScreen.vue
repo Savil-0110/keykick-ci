@@ -7,20 +7,22 @@
  */
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { BOOT_ART, BOOT_SILVER, lookOf } from '../../app/album/locker';
+import { BOOT_ART, BOOT_SILVER, lookOf, wornLook } from '../../app/album/locker';
 import { useClubEdit } from '../../app/club/edit';
 import { fill } from '../../app/home/texts';
 import { useHead } from '../../app/head/useHead';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { saveFail } from '../../app/school/gate';
 import { artUrl } from '../../art/assets';
+import { sceneInsetOf } from '../../components/home/geometry';
+import SceneFill from '../../components/home/SceneFill.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
 import ClubEditWindow from '../../components/club/ClubEditWindow.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitChip from '../../components/kit/KitChip.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
-import { bootPairs, lockerView, lockerWear, lockerWearBoots, milestoneDeco, ownsCupBoots, wornBootsOf, type Hanger } from '../../engine/album/locker';
+import { bootPairs, lockerView, lockerWear, lockerWearBoots, ownsCupBoots, wornBootsOf, type Hanger } from '../../engine/album/locker';
 import { albumDef, type Album, type BootId } from '../../engine/album/section';
 import { cupDef, type Cup } from '../../engine/cup';
 import { clubDef, type Club } from '../../engine/club/section';
@@ -38,6 +40,8 @@ const t = ru.album.locker;
 const router = useRouter();
 // ширина сцены в базовых px (1138 на 1920, 1024 на узком окне): от неё — ось шкафчика и левый край стенда (Э2К.11/.12)
 const width = useStageWidth();
+// широкое окно (4.20/4.22, 071 М1.1): картинка шкафчика остаётся целой и по центру, края — размытое продолжение; сдвиг — боковая полоса
+const off = computed(() => sceneInsetOf(width.value));
 const axis = computed(() => Math.round(451 * 0.597 - (width.value > 1024 ? 4.2 : 0)));
 const standLeft = computed(() => (width.value > 1024 ? 432 : 358));
 const { session, input, data } = useHomeInput();
@@ -58,8 +62,8 @@ const headData = useHead(input);
 const editable = computed(() => session.status.value === 'ok');
 const back = computed(() => ({ name: club.value.backName, number: club.value.backNumber }));
 const worn = computed(() => lookOf(album.value.worn, club.value.kit));
-// отделка надетой: у «Звёздных» своя (кант, блик, звёзды), у прочих — кант вехи по звёздам ребёнка (ТЗ-4.3)
-const deco = computed(() => (Object.keys(worn.value.deco).length > 0 ? worn.value.deco : milestoneDeco(headData.value?.view.stars.n ?? 0)));
+// отделка надетой: у «Звёздных» своя (кант, блик, звёзды), у прочих — кант вехи по звёздам ребёнка (ТЗ-4.3); одно место с матчем и итогом
+const deco = computed(() => wornLook(album.value, club.value.kit, headData.value?.view.stars.n ?? 0).deco);
 // сдвиг сцены и край правой стойки в базовых px макета: на 1920 — (4,2; 154,5), на 1024 — (0; 150)
 const wide = computed(() => width.value > 1024);
 // стенд кадров (только разработка): открытое окно и фокус карточки; в игре поставщика нет, их открывает ребёнок
@@ -122,154 +126,168 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 
 <template>
   <main class="locker">
-    <img
-      class="scene"
+    <SceneFill
+      :active="off > 0"
       :src="artUrl('albumLockerIn')"
-      alt=""
-      :class="{ blur: mode === 'players' }"
-    >
-    <div class="scrim" />
-    <ScreenHead
-      :title="mode === 'players' ? ru.album.playersView.title : ru.home.houses.locker"
-      :chips="[`${mode === 'players' ? ru.handsHelp.back : ru.frame.menu.home} · ${ru.kit.esc}`]"
-      :input="input"
-      sub="club"
-      @chip="onChip"
     />
-    <LockerHanger
-      v-if="mode !== 'players'"
-      :cx="axis"
-      :ox="wide ? 4.2 : 0"
-      :rod-end="wide ? 154.5 : 150"
-      :kit="worn.kit"
-      :deco="deco"
-      :back="back"
-      :name="worn.plate ?? worn.name ?? t.clubName"
-      :boots="wornBootsUrl"
-      :silver="silver"
-    />
-    <span
-      v-if="mode !== 'players'"
-      class="chipn"
-      :style="{ left: `${axis - 52}px` }"
+    <div
+      class="stagebox"
+      :style="{ left: `${off}px`, right: `${off}px` }"
     >
-      <KitChip
-        sm
-        :disabled="!editable"
-        @click="openEdit"
-      >{{ t.nameNumber }}</KitChip>
-    </span>
-    <KitPanel
-      v-if="mode !== 'players'"
-      soft
-      class="stand"
-      :style="{ left: `${standLeft}px` }"
-    >
-      <header>
-        <h2>{{ t.standHead }}</h2>
-        <span>{{ fill(t.albumCount, { n: view.parts, all: view.total, full: view.full, of: view.kits.length }) }}</span>
-        <em v-if="view.foilFrom">{{ fill(t.foilNote, { from: view.foilFrom, to: view.kits.length }) }}</em>
-        <KeyButton
-          md
-          @click="mode = 'players'"
-        >
-          {{ ru.parent.players.title }}
-        </KeyButton>
-      </header>
-      <p class="pack-rule">
-        {{ t.partsRule }}
-      </p>
-      <p
-        v-if="fail"
-        class="fail"
-        role="alert"
+      <img
+        class="scene"
+        :src="artUrl('albumLockerIn')"
+        alt=""
+        :class="{ blur: mode === 'players', 'scene-soft-edge': off > 0 }"
       >
-        {{ fail }}
-      </p>
-      <p
-        v-else-if="!editable"
-        class="muted"
+      <div class="scrim" />
+      <ScreenHead
+        :title="mode === 'players' ? ru.album.playersView.title : ru.home.houses.locker"
+        :chips="[`${mode === 'players' ? ru.handsHelp.back : ru.frame.menu.home} · ${ru.kit.esc}`]"
+        :input="input"
+        sub="club"
+        @chip="onChip"
+      />
+      <LockerHanger
+        v-if="mode !== 'players'"
+        :cx="axis"
+        :ox="wide ? 4.2 : 0"
+        :rod-end="wide ? 154.5 : 150"
+        :kit="worn.kit"
+        :deco="deco"
+        :back="back"
+        :name="worn.plate ?? worn.name ?? t.clubName"
+        :boots="wornBootsUrl"
+        :silver="silver"
+      />
+      <span
+        v-if="mode !== 'players'"
+        class="chipn"
+        :style="{ left: `${axis - 52}px` }"
       >
-        {{ t.readonly }}
-      </p>
-      <!-- «N из 3» в `foot` — общая строка (у звёзд результата та же): `ru.result.starsOf`, второй копии в альбоме нет -->
-      <ul class="grid g7">
-        <LockerCard
-          v-for="h in view.kits"
-          :key="h.id"
-          :kit="lookOf(h.id, club.kit).kit"
-          :label="nameOf(h)"
-          :title="nameOf(h)"
-          :have="h.have"
-          :foil="h.foil"
-          :foot="h.state === 'locked' ? fill(ru.result.starsOf, { n: h.have.filter(Boolean).length }) : t.done"
-          :more="h.state === 'locked' ? (h.have.some(Boolean) ? needText(h) : t.locked) : ''"
-          :state="h.state"
-          :focus="picked === h.id"
-          :can-view="h.state !== 'locked'"
-          :editable="editable"
-          @pick="picked = h.id"
-          @wear="wear(h.id)"
-          @view="show(h.id)"
-        />
-        <LockerCard
-          :kit="club.kit"
-          :label="t.clubName"
-          :title="t.clubName"
-          :have="[true, true, true]"
-          :foot="t.clubSub"
-          :state="view.clubWorn ? 'worn' : 'wearable'"
-          :focus="picked === 'club'"
-          :can-view="false"
-          :editable="editable"
-          @pick="picked = 'club'"
-          @wear="wear(null)"
-        />
-      </ul>
-      <p class="sub">
-        {{ t.prizeHead }}<span>{{ t.prizeSub }}</span>
-      </p>
-      <ul class="grid g6">
-        <LockerCard
-          v-for="h in view.prizes"
-          :key="h.id"
-          :kit="lookOf(h.id, club.kit).kit"
-          :label="nameOf(h)"
-          :title="nameOf(h)"
-          prize
-          :why="lookOf(h.id, club.kit).why"
-          :have="h.have"
-          :foot="h.state === 'locked' ? t.prizeNone : t.prizeHave"
-          :state="h.state"
-          :focus="picked === h.id"
-          :can-view="false"
-          :editable="editable"
-          @pick="picked = h.id"
-          @wear="wear(h.id)"
-        />
-      </ul>
-      <div class="boots">
-        <span class="lab">{{ t.boots.head }}</span>
-        <button
-          v-for="b in boots"
-          :key="b.id"
-          type="button"
-          class="bt"
-          :class="{ on: b.worn }"
+        <KitChip
+          sm
           :disabled="!editable"
-          :aria-pressed="b.worn"
-          :aria-label="fill(t.boots.pick, { name: t.boots[b.id] })"
-          @click="wearBoots(b.id)"
-        >
-          <img
-            :src="artUrl(BOOT_ART[b.id])"
-            :style="b.id === 'cup' ? { filter: BOOT_SILVER } : undefined"
-            alt=""
+          @click="openEdit"
+        >{{ t.nameNumber }}</KitChip>
+      </span>
+      <KitPanel
+        v-if="mode !== 'players'"
+        soft
+        class="stand"
+        :style="{ left: `${standLeft}px` }"
+      >
+        <header>
+          <h2>{{ t.standHead }}</h2>
+          <span>{{ fill(t.albumCount, { n: view.parts, all: view.total, full: view.full, of: view.kits.length }) }}</span>
+          <em v-if="view.foilFrom">{{ fill(t.foilNote, { from: view.foilFrom, to: view.kits.length }) }}</em>
+          <KeyButton
+            md
+            @click="mode = 'players'"
           >
-          <i>{{ b.worn ? t.boots.on : t.boots[b.id] }}</i>
-        </button>
-      </div>
-    </KitPanel>
+            {{ ru.parent.players.title }}
+          </KeyButton>
+        </header>
+        <p class="pack-rule">
+          {{ t.partsRule }}
+        </p>
+        <p
+          v-if="fail"
+          class="fail"
+          role="alert"
+        >
+          {{ fail }}
+        </p>
+        <p
+          v-else-if="!editable"
+          class="muted"
+        >
+          {{ t.readonly }}
+        </p>
+        <!-- «N из 3» в `foot` — общая строка (у звёзд результата та же): `ru.result.starsOf`, второй копии в альбоме нет -->
+        <ul class="grid g7">
+          <LockerCard
+            v-for="h in view.kits"
+            :key="h.id"
+            :kit="lookOf(h.id, club.kit).kit"
+            :label="nameOf(h)"
+            :title="nameOf(h)"
+            :have="h.have"
+            :foil="h.foil"
+            :foot="h.state === 'locked' ? fill(ru.result.starsOf, { n: h.have.filter(Boolean).length }) : t.done"
+            :more="h.state === 'locked' ? (h.have.some(Boolean) ? needText(h) : t.locked) : ''"
+            :state="h.state"
+            :focus="picked === h.id"
+            :can-view="h.state !== 'locked'"
+            :editable="editable"
+            @pick="picked = h.id"
+            @wear="wear(h.id)"
+            @view="show(h.id)"
+          />
+          <LockerCard
+            :kit="club.kit"
+            :label="t.clubName"
+            :title="t.clubName"
+            :have="[true, true, true]"
+            :foot="t.clubSub"
+            :state="view.clubWorn ? 'worn' : 'wearable'"
+            :focus="picked === 'club'"
+            :can-view="false"
+            :editable="editable"
+            @pick="picked = 'club'"
+            @wear="wear(null)"
+          />
+        </ul>
+        <p class="sub">
+          {{ t.prizeHead }}<span>{{ t.prizeSub }}</span>
+        </p>
+        <ul class="grid g6">
+          <LockerCard
+            v-for="h in view.prizes"
+            :key="h.id"
+            :kit="lookOf(h.id, club.kit).kit"
+            :label="nameOf(h)"
+            :title="nameOf(h)"
+            prize
+            :why="lookOf(h.id, club.kit).why"
+            :have="h.have"
+            :foot="h.state === 'locked' ? t.prizeNone : t.prizeHave"
+            :state="h.state"
+            :focus="picked === h.id"
+            :can-view="false"
+            :editable="editable"
+            @pick="picked = h.id"
+            @wear="wear(h.id)"
+          />
+        </ul>
+        <div class="boots">
+          <span class="lab">{{ t.boots.head }}</span>
+          <button
+            v-for="b in boots"
+            :key="b.id"
+            type="button"
+            class="bt"
+            :class="{ on: b.worn }"
+            :disabled="!editable"
+            :aria-pressed="b.worn"
+            :aria-label="fill(t.boots.pick, { name: t.boots[b.id] })"
+            @click="wearBoots(b.id)"
+          >
+            <img
+              :src="artUrl(BOOT_ART[b.id])"
+              :style="b.id === 'cup' ? { filter: BOOT_SILVER } : undefined"
+              alt=""
+            >
+            <i>{{ b.worn ? t.boots.on : t.boots[b.id] }}</i>
+          </button>
+        </div>
+      </KitPanel>
+      <PlayersView
+        v-if="mode === 'players'"
+        :form="form"
+        :cur="input?.cur ?? 1"
+      />
+    </div>
     <KitView
       v-if="mode === 'view'"
       :ids="view.viewable"
@@ -289,21 +307,17 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       @save="saveClub"
       @cancel="mode = 'stand'"
     />
-    <PlayersView
-      v-if="mode === 'players'"
-      :form="form"
-      :cur="input?.cur ?? 1"
-    />
   </main>
 </template>
 
 <style scoped>
 /* числа — единицы макета Э2К (collection-e.css, collection-e-locker.css): сцена по левому верху, стенд справа от шкафчика; шкафчик сцены — слева */
 .locker { position: absolute; inset: 0; overflow: hidden; color: var(--text); }
+.stagebox { position: absolute; top: 0; bottom: 0; }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; }
 .scene.blur { filter: blur(9px) brightness(0.52) saturate(0.85); transform: scale(1.06); }
 .scrim { position: absolute; inset: 0 0 auto; height: 170px; background: linear-gradient(#000d 0, #000b 55%, #0000); pointer-events: none; }
-.stand { position: absolute; right: 16px; top: 96px; bottom: 28px; z-index: 4; padding: 9px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.stand { position: absolute; right: 16px; top: 88px; bottom: 20px; z-index: 4; padding: 9px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
 .stand header { display: flex; align-items: baseline; gap: 10px; }
 .stand h2 { margin: 0; font-size: 16px; }
 .stand header > span, .stand header > em { font-size: 11px; font-style: normal; color: var(--text-muted); }
@@ -311,7 +325,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 .pack-rule { flex: none; margin: 0; color: var(--text-muted); font-size: 11px; line-height: 14px; white-space: nowrap; }
 .muted { margin: 0; color: var(--text-muted); font-size: 12px; }
 .fail { margin: 0; color: #ffb4a8; font-weight: 700; }
-.sub { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 16px; font-weight: 800; }
+.sub { flex: none; line-height: 1.2; margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 16px; font-weight: 800; }
 .sub span { font-size: 11px; font-weight: 400; color: var(--text-muted); }
 .grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 /* высоты рядов — по кадру Э2К.11 (альбом 412, призовые 241 из 1920); внизу строка бутсов (62 из 1920) */

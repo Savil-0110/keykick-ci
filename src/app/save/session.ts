@@ -15,13 +15,16 @@ import { computed, shallowRef, toRaw, type Ref } from 'vue';
 import { grantDue, starsTotal, type CupTitle } from '../../engine/album/prizes';
 import type { Album } from '../../engine/album/section';
 import { ruCourseDef } from '../../engine/course/section';
+import { clubDef, type Club } from '../../engine/club/section';
 import { MAX_PLAYERS, type EntryInput } from '../../engine/players/entry';
+import { normalizePlayerName } from '../../engine/players/name';
 import { channelOf, prefix } from '../../engine/release/keys';
 import { APP_VERSION, createPlayer, writePlayer, type Envelope } from '../../engine/save/envelope';
 import { withPlayer, type Device } from '../../engine/save/device';
 import type { SectionDef } from '../../engine/save/section';
 import { createBreakController, type BreakController, type BreakError, type BreakScheduler } from '../break/controller';
-import { readBreak, type BreakRead } from './break';
+import type { BreakSettings } from '../../engine/break/model';
+import { readBreak, saveBreakSettings, type BreakRead, type BreakWrite } from './break';
 import { createBin, type Bin } from './bin';
 import { browserLocks, type Hold } from './locks';
 import { SECTIONS } from './sections';
@@ -62,6 +65,8 @@ export interface Session {
   break: BreakController;
   /** Отдельно от status: ошибка часов не затирает conflict/quota игрока. */
   breakError: Readonly<Ref<BreakError | null>>;
+  /** Настройки перерыва со страницы родителя (071-Т65-Р3): запись устройства с ожиданием rev, затем контроллер принимает свежий снимок. */
+  setBreakSettings(settings: BreakSettings): BreakWrite;
   device: Readonly<Ref<DeviceState>>;
   player: Readonly<Ref<PlayerState>>;
   status: Readonly<Ref<Status>>;
@@ -85,8 +90,12 @@ export interface Session {
   choose(pid: string): Promise<void>;
   /** Новый игрок (и устройство, если его нет): конверт, запись устройства, `choose`. Повтор, пока идёт первый, — тот же промис. */
   create(init: { name: string }): Promise<CreateResult>;
+  /** Родительский вариант create: тот же лимит, замок и новый pid, но без choose, tabPid и удержания игрока (071-Т65-Р7). */
+  add(init: { name: string }): Promise<CreateResult>;
   /** Состояние для охраны входа: остальное (`route`, `pack`, `crash`) знает роутер. */
   entryState(): Pick<EntryInput, 'device' | 'players' | 'tabPid' | 'player'>;
+  /** Пустой клуб выбранного игрока: охрана ведёт на сборку клуба, в том числе после здорового reset. */
+  firstRun?(): boolean;
 }
 
 /** Глубокая копия без Proxy: каждый уровень — `toRaw`. Реактивный объект внутри сырого тоже раскрывается. */
@@ -293,14 +302,30 @@ export function createSession(deps: SessionDeps): Session {
   /** Второй «Готово», пока первое пишет: тот же ответ, а не второй клуб. */
   let creating: Promise<CreateResult> | undefined;
 
-  function create(init: { name: string }): Promise<CreateResult> {
-    creating ??= createOnce(init).finally(() => {
+  function startCreate(init: { name: string }, select: boolean): Promise<CreateResult> {
+    const name = normalizePlayerName(init.name);
+    if (name === null) return Promise.resolve({ ok: false, why: 'invalid' });
+    creating ??= createOnce({ name }, select).finally(() => {
       creating = undefined;
     });
-    return creating;
+    const pending = creating;
+    if (!select) return pending;
+    // add мог начать общее создание первым: намерение create всё равно выбирает игрока и берёт замок.
+    return pending.then(async (done) => {
+      if (done.ok) await choose(done.pid);
+      return done;
+    });
   }
 
-  async function createOnce(init: { name: string }): Promise<CreateResult> {
+  function create(init: { name: string }): Promise<CreateResult> {
+    return startCreate(init, true);
+  }
+
+  function add(init: { name: string }): Promise<CreateResult> {
+    return startCreate(init, false);
+  }
+
+  async function createOnce(init: { name: string }, select: boolean): Promise<CreateResult> {
     readDevice(); // устройство могли записать мимо сеанса (звук, другая вкладка): rev берём с диска
     const d = device.value;
     if (d.kind === 'newer') return { ok: false, why: 'readonly' };
@@ -323,9 +348,11 @@ export function createSession(deps: SessionDeps): Session {
         return { ok: false, why: listed.err === 'conflict' ? 'conflict' : listed.err === 'invalid' ? 'invalid' : listed.err === 'readonly' ? 'readonly' : 'quota' };
       }
       device.value = { kind: 'ok', value: next };
-      if (spare?.hold.kind === 'held') spare.hold.release();
-      spare = { pid, hold: mine };
-      await choose(pid);
+      if (select) {
+        if (spare?.hold.kind === 'held') spare.hold.release();
+        spare = { pid, hold: mine };
+        await choose(pid);
+      }
       return { ok: true, pid };
     } finally {
       // Отказ записи или замок остался в `spare` — отпускаем; ушедший в `hold` отпустит `releaseHold`.
@@ -356,6 +383,16 @@ export function createSession(deps: SessionDeps): Session {
     async setSections(pid, sections, keep) {
       const done = await moved.setSections(pid, sections, keep);
       // Записан один игрок: вкладка, что им играет (или никем — просмотр), перечитывается; чужого игрока сеанс не трогает.
+      if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
+      return done;
+    },
+    async updateSections(pid, sections) {
+      const done = await moved.updateSections(pid, sections);
+      if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
+      return done;
+    },
+    async rename(pid, name) {
+      const done = await moved.rename(pid, name);
       if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
       return done;
     },
@@ -394,6 +431,11 @@ export function createSession(deps: SessionDeps): Session {
     bin,
     break: breakApi,
     breakError,
+    setBreakSettings(settings) {
+      const done = saveBreakSettings(store, settings);
+      breakApi.sync(readDevice()); // записанное и чужое — одним снимком: контроллер не держит старых настроек
+      return done;
+    },
     device,
     player,
     status,
@@ -412,6 +454,7 @@ export function createSession(deps: SessionDeps): Session {
     save,
     choose,
     create,
+    add,
     entryState() {
       const d = device.value;
       return {
@@ -420,6 +463,10 @@ export function createSession(deps: SessionDeps): Session {
         tabPid: tabPid.value,
         player: player.value.kind === 'ok' && busy.value ? 'busy' : player.value.kind,
       };
+    },
+    firstRun() {
+      const cur = player.value;
+      return cur.kind === 'ok' && (cur.env.sections[clubDef.name]?.data as Club | undefined)?.name === '';
     },
   };
 }

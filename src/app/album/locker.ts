@@ -4,6 +4,7 @@
  * форма клуба с вехой на груди (рисунок вехи — отдельный шаг вида). Записать «Надеть» — `lockerWear` (`engine/album/locker`).
  */
 import { kitOf, prizeOf } from '../../engine/album/kit';
+import { milestoneDeco } from '../../engine/album/locker';
 import type { ArtKey } from '../../art/assets';
 import type { BootId } from '../../engine/album/section';
 import type { KitDeco } from '../../engine/club/paint';
@@ -30,6 +31,15 @@ export function lookOf(id: string | null, club: ClubKit): Look {
   const p = prizeOf(id);
   if (p !== null) return { kit: p.kit ?? club, name: p.name, why: p.why, plate: p.plate, deco: p.deco };
   return { kit: club, name: null, why: null, plate: null, deco: {} };
+}
+
+/**
+ * Надетая форма с отделкой для любого экрана, где играет наш клуб (072 Т2, 3.4; развилка 1 из 5, 20.11): расцветка надетой, отделка — своя у «Звёздных»,
+ * у прочих — кант вехи по звёздам ребёнка (ТЗ-4.3). Раздевалка, матч и итог берут отсюда, а не считают каждый своё.
+ */
+export function wornLook(album: { worn: string | null }, club: ClubKit, stars: number): Look {
+  const look = lookOf(album.worn, club);
+  return Object.keys(look.deco).length > 0 ? look : { ...look, deco: milestoneDeco(stars) };
 }
 
 /**

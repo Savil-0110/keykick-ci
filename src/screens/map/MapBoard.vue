@@ -14,6 +14,7 @@ import KitPanel from '../../components/kit/KitPanel.vue';
 import PlaceTag from '../../components/league/PlaceTag.vue';
 import { stepAfter } from '../../engine/home/yard';
 import { rideAt, type BusView, type MapView, type YardNode } from '../../engine/map';
+import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import { gateOf, gateX as gateXOf, H, pointOf } from '../../components/home/yardGeometry';
 import { joinRoute, routeTo, smooth, yardAt } from './geometry';
@@ -206,13 +207,27 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
         @mouseenter="emit('hover', q.n.stage)"
         @mouseleave="emit('hover', null)"
       >
-        <span class="pips"><i
+        <span
+          v-if="q.n.state === 'done'"
+          class="ysummary"
+        ><i
+          class="ystar"
+          aria-hidden="true"
+        >★</i>{{ q.n.stars }}/{{ q.n.maxStars }}</span>
+        <span
+          v-else-if="q.n.state === 'cur'"
+          class="pips"
+        ><i
           v-for="l in q.n.lessons"
           :key="l.n"
           class="pip"
-          :class="[l.state, { ctl: l.control, fr: l.friendly }]"
+          :class="l.state"
           :title="fill(t.lessonShort, { n: l.n })"
-        /></span>
+        ><template v-if="l.state === 'ring'">★</template></i></span>
+        <span
+          v-else
+          class="ycount"
+        >{{ q.n.lessons.length }}&nbsp;{{ plural(q.n.lessons.length, ru.path.lessonForms) }}</span>
         <b
           v-if="q.n.flag !== 'none'"
           class="nflag"

@@ -37,6 +37,9 @@ import { useCupMatch } from '../../app/cup/useCupMatch';
 import CupIntro from '../../components/cup/CupIntro.vue';
 import type { RoundKey } from '../../engine/cup';
 import { clubDef, type Club } from '../../engine/club/section';
+import { albumDef } from '../../engine/album/section';
+import { starsTotal } from '../../engine/album/prizes';
+import { wornLook } from '../../app/album/locker';
 import { ruCourseDef } from '../../engine/course/section';
 import { dayDef } from '../../engine/day/section';
 import { typedMs } from '../../engine/typing/typing';
@@ -74,6 +77,8 @@ const today = (): string => new Date().toLocaleDateString('sv-SE');
 const player = computed(() => (session.player.value.kind === 'ok' ? session.player.value : null));
 const sec = <T,>(def: { name: string; empty(): T }): T => (player.value?.env.sections[def.name]?.data as T | undefined) ?? def.empty();
 const club = computed<Club>(() => sec(clubDef));
+/** Надетая форма и её отделка (072 Т2, 3.4): матч играет в ней, а не в палитре клуба. */
+const worn = computed(() => wornLook(sec(albumDef), club.value.kit, starsTotal(sec(ruCourseDef))));
 
 // --- ход матча
 const shown = ref<Shown>(quiet());
@@ -384,8 +389,9 @@ const matchSound = computed(() => matchSoundScene({
     <template v-if="view && state && run">
       <MatchScene
         :view="view"
-        :kit="club.kit"
-        :rival-kit="rivalKitOf(rival, club.kit)"
+        :kit="worn.kit"
+        :deco="worn.deco"
+        :rival-kit="rivalKitOf(rival, worn.kit)"
         :us="{ name: club.name || t.sides.us, backName: club.backName, backNumber: club.backNumber }"
         :rival="cupScene ? cupScene.rival : { name: rivalTitle, city: club.city }"
         :cup="cupScene?.cup"
@@ -464,8 +470,8 @@ const matchSound = computed(() => matchSoundScene({
         :entry="learn.entry.value"
         :deps="learn.deps"
         :fail="learn.fail.value"
-        :kit-body="club.kit.body"
-        :rival-body="rivalKitOf(rival, club.kit).body"
+        :kit-body="worn.kit.body"
+        :rival-body="rivalKitOf(rival, worn.kit).body"
         :layout="state.layout"
         @close="learn.close()"
         @second="learnSecond"
