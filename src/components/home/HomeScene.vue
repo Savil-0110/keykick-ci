@@ -86,6 +86,23 @@ const tabloAt = yard.text.tablo;
 const box = computed(() => stepBoxOf(props.view.stadium.built));
 const tabloShown = computed(() => props.view.stadium.tablo.kind !== 'none' || props.input.cur >= 33);
 const tabloText = computed(() => tabloLine(props.view.stadium.tablo, props.input.cur));
+
+/** 8 искр М4 вокруг растущего стадиона (px сцены 1920×1072, шаг stagger 70 мс; у синего клуба — серебристые, ТАБУ). */
+const SPARKS: readonly { x: number; y: number; i: number }[] = [
+  { x: 760, y: 480, i: 0 },
+  { x: 1160, y: 480, i: 1 },
+  { x: 960, y: 420, i: 2 },
+  { x: 740, y: 640, i: 3 },
+  { x: 1180, y: 640, i: 4 },
+  { x: 960, y: 700, i: 5 },
+  { x: 680, y: 560, i: 6 },
+  { x: 1240, y: 560, i: 7 },
+];
+
+/** Конец роста стадиона: ждём окончания единой анимации `cam-zoom`. */
+function onCamEnd(e: AnimationEvent): void {
+  if (!e.animationName || e.animationName.includes('cam-zoom')) emit('grown');
+}
 </script>
 
 <template>
@@ -100,67 +117,82 @@ const tabloText = computed(() => tabloLine(props.view.stadium.tablo, props.input
       :style="{ left: `${inset}px`, right: `${inset}px` }"
     >
       <div
-        class="scene"
-        :class="{ grow, wide: inset > 0 }"
-        :style="{ left: `${sceneLeft}px`, transform: `scale(${K})` }"
-        @animationend.self="emit('grown')"
+        class="cam-zoom"
+        :class="{ grow }"
+        @animationend.self="onCamEnd"
       >
-        <img
-          v-if="grow"
-          class="layer"
-          :src="`${prevBase}`"
-          alt=""
-        >
-        <img
-          class="layer base"
-          :class="{ reveal: grow }"
-          :src="`${base}${scene.base}`"
-          alt=""
-        >
-        <img
-          v-for="{ p, src } in under"
-          :key="p.key"
-          class="piece"
-          :src="src"
-          :style="pieceStyle(p)"
-          alt=""
-        >
-        <img
-          v-if="scene.ghost"
-          class="piece ghost"
-          :class="{ hover: peek }"
-          :src="`${base}${scene.ghost}`"
-          style="left: 0; top: 0; width: 1920px; height: 1072px"
-          alt=""
-        >
-        <img
-          v-for="{ p, src } in crowd"
-          :key="p.key"
-          class="piece"
-          :src="src"
-          :style="pieceStyle(p)"
-          alt=""
-        >
         <div
-          v-if="box && scene.ghost"
-          class="hit"
-          :style="{ left: `${box[0]}px`, top: `${box[1]}px`, width: `${box[2] - box[0]}px`, height: `${box[3] - box[1]}px` }"
-          @mouseenter="emit('update:peek', true)"
-          @mouseleave="emit('update:peek', false)"
-        />
-        <div
-          v-if="tabloShown"
-          class="tablo"
-          :style="{ left: `${tabloAt[0]}px`, top: `${tabloAt[1]}px`, width: `${tabloAt[2]! - tabloAt[0]!}px`, height: `${tabloAt[3]! - tabloAt[1]!}px` }"
+          class="scene"
+          :class="{ grow, wide: inset > 0 }"
+          :style="{ left: `${sceneLeft}px`, transform: `scale(${K})` }"
         >
-          {{ tabloText }}
-        </div>
-        <div
-          v-if="view.stars.n >= view.stars.of"
-          class="plaque"
-          :style="{ left: `${(yard.text.plaque[0]! + yard.text.plaque[2]!) / 2}px`, top: `${yard.text.plaque[1]! - 3}px` }"
-        >
-          {{ t.plaque }}
+          <img
+            v-if="grow"
+            class="layer"
+            :src="`${prevBase}`"
+            alt=""
+          >
+          <img
+            class="layer base"
+            :class="{ reveal: grow }"
+            :src="`${base}${scene.base}`"
+            alt=""
+          >
+          <img
+            v-for="{ p, src } in under"
+            :key="p.key"
+            class="piece"
+            :src="src"
+            :style="pieceStyle(p)"
+            alt=""
+          >
+          <img
+            v-if="scene.ghost"
+            class="piece ghost"
+            :class="{ hover: peek }"
+            :src="`${base}${scene.ghost}`"
+            style="left: 0; top: 0; width: 1920px; height: 1072px"
+            alt=""
+          >
+          <img
+            v-for="{ p, src } in crowd"
+            :key="p.key"
+            class="piece"
+            :src="src"
+            :style="pieceStyle(p)"
+            alt=""
+          >
+          <div
+            v-if="box && scene.ghost"
+            class="hit"
+            :style="{ left: `${box[0]}px`, top: `${box[1]}px`, width: `${box[2] - box[0]}px`, height: `${box[3] - box[1]}px` }"
+            @mouseenter="emit('update:peek', true)"
+            @mouseleave="emit('update:peek', false)"
+          />
+          <div
+            v-if="tabloShown"
+            class="tablo"
+            :style="{ left: `${tabloAt[0]}px`, top: `${tabloAt[1]}px`, width: `${tabloAt[2]! - tabloAt[0]!}px`, height: `${tabloAt[3]! - tabloAt[1]!}px` }"
+          >
+            {{ tabloText }}
+          </div>
+          <template v-if="grow">
+            <span
+              v-for="sp in SPARKS"
+              :key="sp.i"
+              class="spark"
+              :data-metal="look.metal"
+              aria-hidden="true"
+              :style="{ left: `${sp.x}px`, top: `${sp.y}px`, animationDelay: `calc(700ms + var(--motion-stagger, 70ms) * ${sp.i})` }"
+            />
+          </template>
+          <div
+            v-if="view.stars.n >= view.stars.of"
+            class="plaque"
+            :style="{ left: `${(yard.text.plaque[0]! + yard.text.plaque[2]!) / 2}px`, top: `${yard.text.plaque[1]! - 3}px` }"
+          >
+            {{ t.plaque }}
+          </div>
         </div>
       </div>
     </div>
@@ -243,12 +275,32 @@ const tabloText = computed(() => tabloLine(props.view.stadium.tablo, props.input
     linear-gradient(transparent 80%, rgb(21 20 58 / 0.55) 92%, rgb(21 20 58 / 0.8)),
     radial-gradient(ellipse at 50% 55%, transparent 50%, rgb(21 20 58 / 0.45));
 }
-/* М4 «рост стадиона» (061-В3): новая основа раскрывается снизу вверх; «меньше движения» — растворение */
-.scene.grow {
-  animation: cam-in var(--motion-scene) var(--motion-ease-out) both, cam-out var(--motion-slow) ease 2300ms both;
+/* М4 «рост стадиона» (061-В3): подъезд камеры к центру двора, раскрытие новой основы снизу вверх, 8 искр и возврат */
+.cam-zoom {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 62%;
+}
+.cam-zoom.grow {
+  animation: cam-zoom 2800ms var(--motion-ease-in-out, ease-in-out) both;
 }
 .reveal {
-  animation: reveal calc(var(--motion-scene) * 1.4) ease both;
+  animation: reveal calc(var(--motion-scene, 900ms) * 1.4) ease both;
+}
+.spark {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  background: var(--accent);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 6px rgb(255 246 224 / 0.9));
+  pointer-events: none;
+  animation: spark-pop var(--motion-slow, 520ms) var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+.spark[data-metal='silver'] {
+  background: #f4f7ff;
+  filter: drop-shadow(0 0 6px rgb(219 232 255 / 0.95));
 }
 @keyframes reveal {
   from {
@@ -258,19 +310,40 @@ const tabloText = computed(() => tabloLine(props.view.stadium.tablo, props.input
     clip-path: inset(0);
   }
 }
-@keyframes cam-in {
-  to {
-    transform-origin: 960px 540px;
+@keyframes cam-zoom {
+  0% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(calc(1 + 0.25 * var(--motion-k, 1)));
+  }
+  78% {
+    transform: scale(calc(1 + 0.25 * var(--motion-k, 1)));
+  }
+  100% {
+    transform: scale(1);
   }
 }
-@keyframes cam-out {
-  to {
+@keyframes spark-pop {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
     opacity: 1;
+    transform: scale(calc(1 + 0.6 * var(--motion-k, 1)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .cam-zoom {
+    --motion-k: 0;
+  }
   .reveal {
-    animation: fade var(--motion-fast) ease both;
+    animation: fade var(--motion-fast, 160ms) ease both;
+  }
+  .spark {
+    display: none;
   }
   @keyframes fade {
     from {

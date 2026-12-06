@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import packsPlugin, { FIRST_SCREEN_LIMIT, findClosedInDist, firstScreenBytes, packIndex, selectPacks } from '../../tools/packs.mjs';
+import { injectV1Bridge } from '../../tools/v1-bridge.mjs';
 
 const REAL = fileURLToPath(new URL('../../src/content/packs/', import.meta.url));
 const FIXTURE = fileURLToPath(new URL('../fixtures/packs/', import.meta.url));
@@ -113,6 +114,28 @@ describe('сборка плагином: dist/packs/<id>/<rev>/ (К12)', () => {
     expect(get('/keykick/packs/ru.yard/1/../../ru.yard/1/pack.json').code).toBe(404);
     expect(get('/keykick/assets/a.js').passed).toBe(true);
   });
+
+  it('L4: без кэша kk-v1-dist запрос /v1/ отдаёт понятный 404 вместо провала в next()', () => {
+    // Ловит: тихий пропуск в SPA-фолбэк при несобранной v1 в dev.
+    const plugin = packsPlugin({ packsDir: treeWithClosed(), v1Dir: join(tmp(), 'missing-v1'), log: () => undefined }) as unknown as {
+      configResolved(c: unknown): void;
+      configureServer(s: unknown): void;
+    };
+    plugin.configResolved({ base: '/keykick/', root: '/x', build: { outDir: 'dist' }, command: 'serve' });
+    let handler: (req: { url: string }, res: unknown, next: () => void) => void = () => undefined;
+    plugin.configureServer({ middlewares: { use: (h: typeof handler) => (handler = h) } });
+    const out = { code: 0, body: '', type: '', passed: false };
+    const res = {
+      statusCode: 0,
+      setHeader(k: string, v: string) { if (k.toLowerCase() === 'content-type') out.type = v; },
+      end(b: unknown) { out.code = this.statusCode; out.body = String(b); },
+    };
+    handler({ url: '/keykick/v1/' }, res, () => (out.passed = true));
+    expect(out.passed).toBe(false);
+    expect(out.code).toBe(404);
+    expect(out.type).toBe('text/plain; charset=utf-8');
+    expect(out.body).toContain('build-v1-dev.mjs');
+  });
 });
 
 describe('проверка dist после сборки (К12)', () => {
@@ -185,5 +208,34 @@ describe('первый экран ≤ 1,5 МБ (059-В8)', () => {
     };
     expect(() => run(FIRST_SCREEN_LIMIT)).toThrow(/первый экран/);
     expect(() => run(FIRST_SCREEN_LIMIT - 5000)).not.toThrow();
+  });
+});
+
+describe('мост возврата v1 → v2 (injectV1Bridge)', () => {
+  it('К17: вставляет кнопку «Новая версия (v2) →» с нужным href перед </body>', () => {
+    // Ловит: сломанную вставку кнопки возврата в собранный v1/index.html.
+    const src = '<!doctype html><html><body><div id="app"></div></body></html>';
+    const out = injectV1Bridge(src, { v2Url: '../next/' });
+    expect(out).toContain('id="kk-v1-to-v2-bridge"');
+    expect(out).toContain('href="../next/"');
+    expect(out).toContain('Новая версия (v2) →');
+    expect(out).toContain("URLSearchParams(location.search).get('player')");
+    expect(out.indexOf('id="kk-v1-to-v2-bridge"')).toBeLessThan(out.indexOf('</body>'));
+  });
+
+  it('К17: идемпотентность — повторный вызов не дублирует кнопку', () => {
+    // Ловит: дублирование кнопки возврата при повторной обработке одного index.html.
+    const src = '<html><body><main></main></body></html>';
+    const once = injectV1Bridge(src, { v2Url: '/keykick/' });
+    const twice = injectV1Bridge(once, { v2Url: '/keykick/' });
+    expect(twice).toBe(once);
+    expect(twice.match(/id="kk-v1-to-v2-bridge"/g)).toHaveLength(1);
+  });
+
+  it('край: отсутствие </body> и спецсимволы в v2Url — дописывает в конец и экранирует href', () => {
+    // Ловит: потерю кнопки в нестандартном HTML или поломку атрибута href спецсимволами.
+    const out = injectV1Bridge('<div>v1</div>', { v2Url: '../?a=1&b="2"' });
+    expect(out).toContain('href="../?a=1&amp;b=&quot;2&quot;"');
+    expect(out).toContain('id="kk-v1-to-v2-bridge"');
   });
 });

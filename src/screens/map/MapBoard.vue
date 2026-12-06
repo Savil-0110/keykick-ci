@@ -1,10 +1,15 @@
+<script lang="ts">
+/** Память тумана по области карты между размонтированиями (Ц2.8): двор открывается после матча, когда Карта размонтирована. */
+const lastFogByScope = new Map<string, Set<string>>();
+</script>
+
 <script setup lang="ts">
 /**
  * Поле Карты Двора (065 Т8, спека 048/054): картинка района, путь по улицам, туман, ярлыки 10 дворов, «Наш двор», ворота в Район,
  * флаг клуба и «Ты здесь» у узла текущего урока. Ничего не считает: узлы даёт `mapView`; клики и наведение — наверх.
  * Наведение — подсказка, не выбор (054-Р1). Туман и «следующий» двор не нажимаются (К1).
  */
-import { computed, ref } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import MapFestive from './MapFestive.vue';
 import cfg from '../../content/map-yard.json';
 import { fill } from '../../app/home/texts';
@@ -18,6 +23,7 @@ import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import { gateOf, gateX as gateXOf, H, pointOf } from '../../components/home/yardGeometry';
 import { joinRoute, routeTo, smooth, yardAt } from './geometry';
+import { findNewlyClearedFog, fogIdsOf, fogScopeOf } from './fog';
 
 /** `travel` — идёт переезд (Э2.08): двор-цель, кто едет (`away` — наш автобус к ним, `incoming` — соперника к нам) и где автобус: `t` мс от начала езды из `ms` (071-Р5). */
 const props = defineProps<{
@@ -34,6 +40,8 @@ const props = defineProps<{
   travel?: { stage: number; bus: 'away' | 'incoming'; t: number; ms: number } | null;
   /** Открыто окно: «Ты здесь» и флаг клуба скрыты (Э2.11, Э2.30, Э2.31). */
   hideHere?: boolean;
+  /** Стенд кадров: без расхождения тумана (Ц2.8). */
+  staticMotion?: boolean;
 }>();
 /** `home` — щелчок по «Нашему двору» (068-Р108, Г.45): экран ведёт на Дом. */
 const emit = defineEmits<{ pick: [stage: number]; hover: [stage: number | null]; home: [] }>();
@@ -62,9 +70,32 @@ const bus = computed(() => {
   return { view: at.view, style: { left: `${at.x}px`, top: `${at.y + BUS_FOOT}px`, width: `${cfg.busWidth[at.view]}px` }, flip: at.flip, incoming };
 });
 
+/** Расхождение тумана при открытии двора (Ц2.8, 460 мс): один раз при смене fog → открыт (в т. ч. при возврате после матча), не блокирует ввод, отключено в стенде. */
+const clearing = ref<number[]>([]);
+const cleared = new Set<number>();
+const clearTimers: ReturnType<typeof globalThis.setTimeout>[] = [];
+watch(
+  () => props.view.nodes.map((n) => `${n.stage}:${n.state}`).join('|'),
+  () => {
+    if (props.staticMotion) return;
+    const nodes = props.view.nodes;
+    const scope = fogScopeOf(nodes);
+    const newly = findNewlyClearedFog(lastFogByScope.get(scope), nodes);
+    lastFogByScope.set(scope, fogIdsOf(nodes));
+    for (const stage of newly) {
+      if (cleared.has(stage)) continue;
+      cleared.add(stage);
+      clearing.value = [...clearing.value, stage];
+      clearTimers.push(globalThis.setTimeout(() => void (clearing.value = clearing.value.filter((s) => s !== stage)), 480));
+    }
+  },
+  { immediate: true },
+);
+onUnmounted(() => clearTimers.forEach((id) => globalThis.clearTimeout(id)));
+
 const fogs = computed(() => yards.value
-  .filter((q) => q.n.state === 'fog' || (q.n.state === 'near' && q.n.stage === props.opening))
-  .map((q) => ({ stage: q.n.stage, c: pointOf(props.width, q.y.pic), part: q.n.state === 'near' })));
+  .filter((q) => q.n.state === 'fog' || (q.n.state === 'near' && q.n.stage === props.opening) || clearing.value.includes(q.n.stage))
+  .map((q) => ({ stage: q.n.stage, c: pointOf(props.width, q.y.pic), part: q.n.state === 'near' && q.n.stage === props.opening, clear: clearing.value.includes(q.n.stage) })));
 const gate = computed(() => gateOf(props.width));
 const gateX = computed(() => gateXOf(props.width));
 const homeAt = computed(() => pointOf(props.width, cfg.home.at));
@@ -149,7 +180,7 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
         v-for="j in 2"
         :key="j"
         class="cloud"
-        :class="{ part: f.part }"
+        :class="{ part: f.part, 'clear-l': f.clear && j === 1, 'clear-r': f.clear && j === 2 }"
         :src="cloudSrc(f.stage - 1, j - 1)"
         :style="{ left: `${f.c[0] + (j - 1 ? 34 : -40) + (f.part ? (j - 1 ? 70 : -70) : 0)}px`, top: `${f.c[1] + (j - 1 ? 12 : -16)}px`, width: `${150 - (j - 1) * 30}px` }"
         alt=""
@@ -377,6 +408,15 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
   opacity: 0.9;
   filter: brightness(0.68) saturate(0.85) drop-shadow(0 6px 10px rgb(10 9 32 / 0.45));
   pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cloud.clear-l { animation: fog-part-l 460ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards; }
+  .cloud.clear-r { animation: fog-part-r 460ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards; }
+}
+@keyframes fog-part-l { to { transform: translate(calc(-50% - 76px * var(--motion-k, 1)), -50%); opacity: 0; } }
+@keyframes fog-part-r { to { transform: translate(calc(-50% + 76px * var(--motion-k, 1)), -50%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .cloud.clear-l, .cloud.clear-r { animation: none; opacity: 0; }
 }
 .fogname {
   position: absolute;

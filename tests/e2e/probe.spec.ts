@@ -45,7 +45,7 @@ test('родитель ставит урок 30 и Кубок «финал» →
 
   // двойной клик: запись одна
   const before = await playerRev(page)
-  await page.getByRole('button', { name: probe.set }).dblclick()
+  await page.getByRole('button', { name: probe.set, exact: true }).dblclick()
   await expect(page.getByRole('status').filter({ hasText: `${probe.done} 30, ${probe.doneCup} ${probe.cupOpt.sf}` })).toBeVisible()
   expect(await playerRev(page)).toBe(before + 2) // постановка + выдача задним числом (071-Р72)
   expect(await prizesOnDisk(page)).toEqual(expect.arrayContaining(['p-star1', 'p-star2']))
@@ -141,7 +141,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
   if (label === undefined) throw new Error('нет урока 27 в списке')
   await lessons.selectOption({ label })
   await page.getByLabel(probe.todayN).fill('1')
-  await page.getByRole('button', { name: probe.set }).click()
+  await page.getByRole('button', { name: probe.set, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: `${probe.done} 27` })).toBeVisible()
   await page.getByRole('link', { name: probe.go }).click()
   await expect(page).toHaveURL(/#\/home/)
@@ -160,7 +160,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
   await page.goto('./#/parent')
   await expect(page.locator('[data-probe=lesson] option')).not.toHaveCount(0)
   await page.locator('[data-probe=cup]').selectOption({ label: probe.cupOpt.sf })
-  await page.getByRole('button', { name: probe.set }).click()
+  await page.getByRole('button', { name: probe.set, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: probe.doneCup })).toBeVisible()
   await page.reload()
   await expect(page.locator('[data-probe=lesson] option')).not.toHaveCount(0)

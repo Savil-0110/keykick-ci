@@ -44,13 +44,20 @@ function ask(id: string): void {
   if (!editable.value) return;
   asking.value = view.value?.items.find((x) => x.id === id && x.state === 'can') ?? null;
 }
+/** Только что купленный предмет (Ц2.8, 300 мс): подпрыг карточки без блокировки ввода и без запуска на стенде. */
+const justBought = ref<string | null>(null);
+let boughtTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
 /** «Купить» в окне: одна запись wallet + shop; не вышло (рано, мало монет, уже куплено) — окно просто закрывается. */
 function confirm(): void {
   const item = asking.value;
   asking.value = null;
   if (!item || !input.value) return;
   const r = buyPatch({ wallet: data<Wallet>('wallet', { coins: 0, rest: 0, paid: [] }), shop: data<Shop>(shopDef.name, shopDef.empty()) }, item.id, input.value.cur);
-  if (r.patch) session.save(r.patch);
+  if (r.patch && session.save(r.patch).ok && stand === null) {
+    justBought.value = item.id;
+    globalThis.clearTimeout(boughtTimer);
+    boughtTimer = globalThis.setTimeout(() => void (justBought.value = null), 340);
+  }
 }
 function onKey(e: KeyboardEvent): void {
   if (e.defaultPrevented) return; // окно покупки уже закрыло себя этим Esc
@@ -62,7 +69,10 @@ function onKey(e: KeyboardEvent): void {
   }
 }
 onMounted(() => globalThis.addEventListener('keydown', onKey));
-onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
+onUnmounted(() => {
+  globalThis.clearTimeout(boughtTimer);
+  globalThis.removeEventListener('keydown', onKey);
+});
 </script>
 
 <template>
@@ -166,6 +176,8 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
           :locked="!editable"
           :height="narrow ? 52 : 70"
           :focus="asking?.id"
+          :just-bought="justBought"
+          :static-motion="stand !== null"
           @buy="ask"
         />
       </KitPanel>

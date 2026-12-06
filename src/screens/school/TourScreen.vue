@@ -293,6 +293,7 @@ useTourKeys({
         :repeat="run.tour.repeat"
         :last="run.last"
         :fail="fail ?? ''"
+        :static-motion="stand().tour !== undefined"
         @next="afterResult"
         @retake="again"
         @fix="run = startFix(run as TourRun)"

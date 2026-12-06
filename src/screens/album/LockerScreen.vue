@@ -125,7 +125,10 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 </script>
 
 <template>
-  <main class="locker">
+  <main
+    v-if="input"
+    class="locker"
+  >
     <SceneFill
       :active="off > 0"
       :src="artUrl('albumLockerIn')"
@@ -152,6 +155,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         :name="worn.plate ?? worn.name ?? t.clubName"
         :boots="wornBootsUrl"
         :silver="silver"
+        :static-motion="stand !== null"
       />
       <span
         v-if="mode !== 'players'"

@@ -190,6 +190,7 @@ onBeforeUnmount(() => {
             :end="end"
             :name="name"
             :gold-time="goldTime"
+            :static-motion="frozenNow !== undefined"
           />
           <div
             v-else

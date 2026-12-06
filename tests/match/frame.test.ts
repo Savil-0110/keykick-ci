@@ -1,6 +1,7 @@
 /**
  * Стенд кадров матча (065 Т9г): `frameRun` доигрывает матч верной печатью по строке исходов — чистая функция, без браузера.
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSSRApp, type Component } from 'vue';
 import { renderToString } from 'vue/server-renderer';
@@ -17,6 +18,12 @@ import { TEAMS } from '../../src/engine/cup';
 import { clubDef } from '../../src/engine/club/section';
 import type { CupMatchInfo } from '../../src/app/cup/run';
 import { rivalName } from '../../src/app/home/texts';
+import { cardOf } from '../../src/app/result/card';
+import { nextHelpStep } from '../../src/components/keyboard/handsHelpSteps';
+import { ru } from '../../src/i18n/ru';
+import type { ResultView } from '../../src/engine/match';
+import { homeView } from '../../src/engine/home';
+import { sceneOf } from '../../src/app/home/scene';
 
 const start = (n: number) => buildStart(courseLessons.find((l) => l.n === n)!, 51932, dictionary);
 const at = (n: number, spec: Parameters<typeof frameRun>[1]): RunningMatch => {
@@ -176,6 +183,12 @@ describe('4.18: одноимённый соперник на вступлени�
   let server: ViteDevServer;
   let intro: Component;
   let scene: Component;
+  let handsHelp: Component;
+  let resultCard: Component;
+  let homeScene: Component;
+  let learnCard: Component;
+  let learnEnd: Component;
+  let tourResult: Component;
 
   beforeAll(async () => {
     // SSR через настоящий SFC-компилятор, без браузера и сетевого dev-сервера.
@@ -185,6 +198,12 @@ describe('4.18: одноимённый соперник на вступлени�
     });
     intro = (await server.ssrLoadModule('/src/components/cup/CupIntro.vue')).default as Component;
     scene = (await server.ssrLoadModule('/src/screens/match/MatchScene.vue')).default as Component;
+    handsHelp = (await server.ssrLoadModule('/src/components/keyboard/HandsHelpModal.vue')).default as Component;
+    resultCard = (await server.ssrLoadModule('/src/components/result/ResultCard.vue')).default as Component;
+    homeScene = (await server.ssrLoadModule('/src/components/home/HomeScene.vue')).default as Component;
+    learnCard = (await server.ssrLoadModule('/src/components/break/LearnCard.vue')).default as Component;
+    learnEnd = (await server.ssrLoadModule('/src/components/learn/LearnEnd.vue')).default as Component;
+    tourResult = (await server.ssrLoadModule('/src/screens/school/TourResult.vue')).default as Component;
   });
   afterAll(async () => void (await server.close()));
   const render = (component: Component, props: Record<string, unknown>): Promise<string> => renderToString(createSSRApp(component, props));
@@ -245,5 +264,207 @@ describe('4.18: одноимённый соперник на вступлени�
     const chars = (chunk: string): string[] => [...chunk.matchAll(/<span[^>]*class="[^"]*\bc\b[^"]*"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1] ?? '');
     expect(chars(curMatch?.[1] ?? '')).toEqual(['а', '', 'о', '', 'А', '', 'О']);
     expect(chars(nextMatch?.[1] ?? '')).toEqual(['о', '', 'а', '', 'О', '', 'А']);
+  });
+
+  it('К13 (Ц2.5) HandsHelpModal: все 5 шагов рендерят точные заголовки, иллюстрации, KeyboardHands и пилюли зон', async () => {
+    // Ловит: потерю совместимости с тестом 4.7, пропавшую иллюстрацию, клавиатуру с руками РГ1 или легенду зон.
+    const h = ru.handsHelp;
+    for (const stepIdx of [0, 1, 2, 3, 4] as const) {
+      const html = await render(handsHelp, { initialStep: stepIdx, layout: 'jcuken-win' });
+      expect(html).toContain(h.title);
+      expect(html).toContain(`${h.step} ${stepIdx + 1} ${h.of} ${h.steps.length} · ${h.matchPause}`);
+      expect(html).toContain(h.steps[stepIdx].title);
+      expect(html).toContain('width:820px');
+      if (stepIdx === 0) {
+        expect(html).toContain('art/hands/step-5.webp');
+        for (const p of h.posturePoints) expect(html).toContain(p.title);
+        expect(html).not.toContain('class="kbh typing"');
+      } else if (stepIdx === 1) {
+        expect(html).toContain('art/hands/step-2.webp');
+        expect(html).toContain('class="kbh typing"');
+        expect(html).toContain('art/hands-typing/hands-l.webp');
+      } else if (stepIdx === 2) {
+        expect(html).toContain('art/hands/step-3.webp');
+        expect(html).toContain('class="kbh typing"');
+      } else if (stepIdx === 3) {
+        expect(html).toContain('class="kbh typing"');
+        expect(html).toContain(h.legend);
+        for (const label of Object.values(h.zones)) expect(html).toContain(label);
+      } else {
+        expect(html).toContain('art/hands/step-4.webp');
+        expect(html).toContain('class="kbh typing"');
+        expect(html).toContain(h.done);
+      }
+    }
+  });
+
+  it('К13 (Ц2.5) HandsHelpModal: стрелки ArrowRight / ArrowLeft листают шаги и упираются в края', () => {
+    // Ловит: выход за границы 0..4 и реакцию на посторонние клавиши.
+    expect(nextHelpStep(0, 'ArrowLeft', 5)).toBe(0);
+    expect(nextHelpStep(0, 'ArrowRight', 5)).toBe(1);
+    expect(nextHelpStep(3, 'ArrowRight', 5)).toBe(4);
+    expect(nextHelpStep(4, 'ArrowRight', 5)).toBe(4);
+    expect(nextHelpStep(4, 'ArrowLeft', 5)).toBe(3);
+    expect(nextHelpStep(2, 'Enter', 5)).toBeNull();
+    expect(nextHelpStep(2, 'Escape', 5)).toBeNull();
+  });
+
+  it('К13 (Ц2.5) MatchScene: hideKeyboard скрывает фоновую клавиатуру и чип справки через display:none, сохраняя DOM и строку набора', async () => {
+    // Ловит: торчащую дублирующую клавиатуру под окном справки, удаление .chip-help из DOM (ломает focusOnClose) и потерю .plate.
+    const view = viewOf(at(3, { outcomes: '' }));
+    const kit = clubDef.empty().kit;
+    const base = {
+      view, kit, rivalKit: kit, us: { name: 'Прогресс', backName: 'САША', backNumber: 7 },
+      rival: { name: 'Стриж', city: '' }, width: 1024, layout: 'jcuken-win', shout: null, bump: null, intro: false,
+    };
+    const visible = await render(scene, { ...base, hideKeyboard: false });
+    expect(visible).toContain('class="kbback"');
+    expect(visible).toContain('class="kbh typing"');
+    expect(visible).toContain('class="chip-help"');
+    expect(visible).toContain('class="plate"');
+    expect(visible).not.toMatch(/class="kbback"[^>]*display:\s*none/);
+    expect(visible).not.toMatch(/class="kb"[^>]*display:\s*none/);
+    expect(visible).not.toMatch(/class="chip-help"[^>]*display:\s*none/);
+
+    const hidden = await render(scene, { ...base, hideKeyboard: true });
+    expect(hidden).toMatch(/<div[^>]*class="kbback"[^>]*style="[^"]*display:\s*none/);
+    expect(hidden).toMatch(/<div[^>]*class="kb"[^>]*style="[^"]*display:\s*none/);
+    expect(hidden).toMatch(/<button[^>]*class="chip-help"[^>]*style="[^"]*display:\s*none/);
+    expect(hidden).toContain('class="plate"');
+  });
+
+  it('К13 (Ц2.7a) ResultCard: при staticMotion сразу рендерит финальные числа и без класса .motion', async () => {
+    // Ловит: «0 монет» в статичном кадре/SSR и неснятый класс каскада М2.
+    const rv: ResultView = {
+      verdict: 'win', total: { me: 3, opp: 1 }, stars: 1, starsAll: 1, newStars: 1,
+      record: { kind: 'beaten', delta: 1, best: { cpm: 13, permille: 920 } },
+      permille: 920, cpm: 13, correct: 552, coins: 27, fans: 552, grew: [],
+      missing: { kind: 'clean' }, replay: null, passed: true, help: 'none', rest: false, back: false, knower: false,
+    };
+    const card = cardOf(rv);
+    const staticHtml = await render(resultCard, { card, staticMotion: true });
+    expect(staticHtml).toContain('27 монет');
+    expect(staticHtml).toContain('+552 болельщика');
+    expect(staticHtml).not.toMatch(/class="[^"]*\bmotion\b/);
+
+    const liveSsr = await render(resultCard, { card, staticMotion: false });
+    expect(liveSsr).toContain('27 монет');
+    expect(liveSsr).toContain('+552 болельщика');
+    expect(liveSsr).toMatch(/class="[^"]*\bmotion\b/);
+  });
+
+  it('К13 (Ц2.7a) MatchScene: М5 гол — вспышка сетки и классы полёта при !staticMotion, статичный вид при staticMotion', async () => {
+    // Ловит: пропавшую вспышку сетки .goal-flash / .goal-ball при голе или запуск анимации на стенде (staticMotion).
+    const view = viewOf(at(3, { outcomes: `${warmOf(3)}g` }));
+    const kit = clubDef.empty().kit;
+    const base = {
+      view, kit, rivalKit: kit, us: { name: 'Прогресс', backName: 'САША', backNumber: 7 },
+      rival: { name: 'Стриж', city: '' }, width: 1024, layout: 'jcuken-win', shout: 'goal', bump: 'us', intro: false,
+    };
+    const live = await render(scene, { ...base, staticMotion: false });
+    expect(live).toContain('class="goal-flash"');
+    expect(live).toContain('class="ball goal-ball"');
+    expect(live).toContain('class="bump"');
+    expect(live).not.toContain('static-motion');
+
+    const frozen = await render(scene, { ...base, staticMotion: true });
+    expect(frozen).toContain('static-motion');
+    expect(frozen).not.toContain('class="goal-flash"');
+    expect(frozen).toContain('class="ball goal-ball"');
+  });
+
+  it('К13 (Ц2.7a) HomeScene: М4 рост стадиона — обёртка .cam-zoom.grow и 8 золотых искр .spark с stagger 70ms', async () => {
+    // Ловит: потерю обёртки масштаба камеры или числа искр М4 во время grow и лишние искры в покое.
+    const input = {
+      cur: 5, day: 2, matchesToday: 1, played: 4, stars: { 1: 3, 2: 2, 3: 1, 4: 2 }, best: 0,
+      coins: 10, fans: 50, bought: [], friendly: false, round: null, end: false, region: false, pause5: false, extras: {},
+    };
+    const view = homeView(input);
+    const sc = sceneOf(input, view, 1);
+    const base = { view, input, scene: sc, width: 1024, prevBase: sc.base, peek: false, kit: clubDef.empty().kit };
+
+    const growing = await render(homeScene, { ...base, grow: true });
+    expect(growing).toMatch(/class="(?:cam-zoom grow|grow cam-zoom)"/);
+    expect(growing.match(/class="spark"/g)).toHaveLength(8);
+    expect(growing).toContain('var(--motion-stagger, 70ms) * 7');
+
+    const idle = await render(homeScene, { ...base, grow: false });
+    expect(idle).toContain('class="cam-zoom"');
+    expect(idle).not.toMatch(/class="(?:cam-zoom grow|grow cam-zoom)"/);
+    expect(idle).not.toContain('class="spark"');
+  });
+
+  it('К13 (Ц2.8) MatchScene: save, warm, concede при !staticMotion, статика на стенде и запрет transition на курсоре набора', async () => {
+    // Ловит: пропажу откликов save/warm/concede, запуск анимаций на стенде, красную вспышку/тряску на concede или transition на курсоре .c.cur.
+    const view = viewOf(at(3, { outcomes: `${warmOf(3)}s` }));
+    const kit = clubDef.empty().kit;
+    const base = {
+      view, kit, rivalKit: kit, us: { name: 'Прогресс', backName: 'САША', backNumber: 7 },
+      rival: { name: 'Стриж', city: '' }, width: 1024, layout: 'jcuken-win', intro: false,
+    };
+
+    const saveLive = await render(scene, { ...base, shout: 'save', bump: null, staticMotion: false });
+    expect(saveLive).toContain('class="glove"');
+    expect(saveLive).toContain('class="ball save-ball"');
+    const saveFrozen = await render(scene, { ...base, shout: 'save', bump: null, staticMotion: true });
+    expect(saveFrozen).toContain('static-motion');
+    expect(saveFrozen).not.toContain('save-ball');
+
+    const warmLive = await render(scene, { ...base, shout: 'warm', bump: null, staticMotion: false });
+    expect(warmLive).toContain('class="warm-glow"');
+    expect(warmLive).toContain('class="ball warm-ball"');
+
+    const concedeLive = await render(scene, { ...base, shout: 'concede', bump: 'rival', staticMotion: false });
+    const scoreChunk = concedeLive.match(/<span class="score"[^>]*>.*?<\/span><\/span>/)?.[0] ?? '';
+    expect(scoreChunk).toContain('class="opp-bump"');
+    expect(scoreChunk).not.toContain('class="bump"');
+
+    const css = readFileSync(new URL('../../src/screens/match/matchScene.css', import.meta.url), 'utf8');
+    expect(css).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(css).toContain('.pitch.save .glove');
+    expect(css).toContain('.pitch.save .save-ball');
+    expect(css).toContain('.pitch.warm .warm-ball');
+    expect(css).toContain('.pitch.warm .warm-glow');
+    expect(css).toContain('.score .opp-bump');
+    expect(css).toContain('var(--motion-k, 1)');
+    // Строгий запрет: курсор строки набора (.row .c / .c.cur) без transition и animation.
+    const cursorLine = css.match(/\.row \.c\.cur\s*\{[^}]*\}/)?.[0] ?? '';
+    const cellLine = css.match(/\.row \.c\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(cursorLine).not.toMatch(/transition|animation/);
+    expect(cellLine).not.toMatch(/transition|animation/);
+  });
+
+  it('К13 (Ц2.8) LearnCard / LearnEnd / TourResult: пружина .medal-pop только при реальной медали и !staticMotion', async () => {
+    // Ловит: весёлый прыжок на неудаче/пустом слоте (tier=0 или medal=0) или запуск пружины на стенде (staticMotion).
+    const won = { tier: 2 as const, coins: 3, ms: 25000, best: 25000, record: false, misses: 1, goldRepeat: false, was: null };
+    const none = { ...won, tier: 0 as const, coins: 0 };
+
+    const cardWin = await render(learnCard, { end: won, name: 'Стрелки', goldTime: '0:20', staticMotion: false });
+    expect(cardWin).toContain('medal-pop');
+    const cardNone = await render(learnCard, { end: none, name: 'Стрелки', goldTime: '0:20', staticMotion: false });
+    expect(cardNone).not.toContain('medal-pop');
+    const cardStatic = await render(learnCard, { end: won, name: 'Стрелки', goldTime: '0:20', staticMotion: true });
+    expect(cardStatic).not.toContain('medal-pop');
+
+    const endWin = await render(learnEnd, { end: won, name: 'Стрелки', goldTime: '0:20', staticMotion: false });
+    expect(endWin).toContain('medal-pop');
+    const endNone = await render(learnEnd, { end: none, name: 'Стрелки', goldTime: '0:20', staticMotion: false });
+    expect(endNone).not.toContain('medal-pop');
+    const endStatic = await render(learnEnd, { end: won, name: 'Стрелки', goldTime: '0:20', staticMotion: true });
+    expect(endStatic).not.toContain('medal-pop');
+
+    const tourBase = { emblem: 1, n: 1, kind: 'number', marks: [true, true, true, false], canFix: false, canRetake: false, repeat: false, last: null, fail: '' };
+    const tourWin = await render(tourResult, { ...tourBase, view: { medal: 2, first: 3, size: 4, missed: [3], knower: 3, newPart: null, emblemN: 1, emblemDone: false }, staticMotion: false });
+    expect(tourWin).toContain('medal-pop');
+    const tourFail = await render(tourResult, { ...tourBase, view: { medal: 0, first: 1, size: 4, missed: [1, 2, 3], knower: 1, newPart: null, emblemN: 0, emblemDone: false }, staticMotion: false });
+    expect(tourFail).not.toContain('medal-pop');
+    const tourStatic = await render(tourResult, { ...tourBase, view: { medal: 2, first: 3, size: 4, missed: [3], knower: 3, newPart: null, emblemN: 1, emblemDone: false }, staticMotion: true });
+    expect(tourStatic).not.toContain('medal-pop');
+
+    const tokens = readFileSync(new URL('../../src/styles/tokens.css', import.meta.url), 'utf8');
+    expect(tokens).toContain('.medal-pop');
+    expect(tokens).toContain('@keyframes medal-pop');
+    expect(tokens).toContain('var(--motion-k, 1)');
   });
 });

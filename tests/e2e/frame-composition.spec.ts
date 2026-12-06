@@ -168,10 +168,10 @@ for (const item of CUP_PLAYING) {
     await expect(frame.locator('.board .cap.l')).toHaveText(item.phase)
     await expect(frame.locator('.board .cap.r')).toHaveText(item.detail)
     await expect(frame.locator('.board .score')).toHaveText(item.score)
-    await expect(frame.locator('.plate .row.cur')).toHaveText('ЖДАЛВЫЛАДВОРЖАРАПАРЫВОД')
-    await expect(frame.locator('.plate .row.cur .c.cur')).toHaveText('Д')
-    await expect(frame.locator('.plate .row.next').nth(0)).toHaveText('ЛАДОВЖАЛААРФЫДРОВВОДЫ')
-    await expect(frame.locator('.plate .row.next').nth(1)).toHaveText('ДАРЫОВОДРАДЫПОЛЫПЛОД')
+    await expect(frame.locator('.plate .row.cur')).toHaveText('ждалвыладворжарапарывод')
+    await expect(frame.locator('.plate .row.cur .c.cur')).toHaveText('д')
+    await expect(frame.locator('.plate .row.next').nth(0)).toHaveText('ладовжалаарфыдровводы')
+    await expect(frame.locator('.plate .row.next').nth(1)).toHaveText('дарыоводрадыполыплод')
     await expect(frame.locator('.status .lines')).toContainText(item.row)
     await expect(frame.locator('.kbh .key.target')).toHaveText('Д')
     await expectAssets(frame.locator('.scene > .sp'), ['keeper-ready.webp', 'keeper-ready-kit.webp'])
@@ -318,7 +318,14 @@ test('К4.2 Э6.107: битый Миша виден после прокрутк�
   await expect(players).toBeInViewport()
   await expect(players.locator('h2')).toHaveText('Игроки')
   await expect(players.getByRole('status')).toHaveText('Миша — не открывается')
-  expect(await actions(players, 'button')).toEqual(['Загрузить файл', 'Начать заново', 'Удалить игрока'])
+  expect(await actions(players, 'button')).toEqual([
+    'Переименовать',
+    'Добавить игрока',
+    'Начать заново: Саша',
+    'Загрузить файл',
+    'Начать заново',
+    'Удалить игрока',
+  ])
   const tabs = frame.locator('.pa-tabs [role="tab"]')
   await expect(tabs).toHaveCount(1)
   await expect(tabs.first()).toContainText('Саша')

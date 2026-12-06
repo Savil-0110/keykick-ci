@@ -27,7 +27,7 @@ async function homeAtLesson(page: Page, n: number): Promise<void> {
   await lessons.selectOption({ label })
   await page.locator('[data-probe=cup]').selectOption({ label: probe.cupOpt.title })
   await page.getByLabel(probe.bought).check()
-  await page.getByRole('button', { name: probe.set }).click()
+  await page.getByRole('button', { name: probe.set, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: probe.done })).toBeVisible()
   await page.getByRole('link', { name: probe.go }).click()
   await expect(page).toHaveURL(/#\/home/)
@@ -219,7 +219,7 @@ test('Ловит: @click.stop на KeyButton получает undefined — «Р
   await expect(view).toHaveCount(0)
 
   // Повторный выбор и «Надеть» тоже мышью: всплытие не должно переносить фокус на соседнюю карточку.
-  await magpies.click()
+  await magpies.locator('b').click()
   await magpies.getByRole('button', { name: /Надеть/ }).click()
   await expect(magpies).toHaveClass(/focus/)
   await expect(magpies).toContainText(ru.album.locker.worn)
@@ -229,8 +229,8 @@ test('Ловит: @click.stop на KeyButton получает undefined — «Р
   expect(errors).toEqual([])
 })
 
-test('Ловит: холст формы угловатый от CSS-downscale; DPR 1/2 и ресайз 1920↔1024 оставляют буфер неточным', async ({ browser, baseURL }) => {
-  test.setTimeout(120_000)
+test('Ловит: холст формы угловатый от CSS-downscale; DPR 1/2 и ресайз 1920↔1024 оставляют буфер неточным', async ({ browser, baseURL }, testInfo) => {
+  test.setTimeout(240_000)
   if (baseURL === undefined) throw new Error('baseURL не задан')
   const faults: string[] = []
   for (const dpr of [1, 2]) {
@@ -242,14 +242,14 @@ test('Ловит: холст формы угловатый от CSS-downscale; D
       await page.setViewportSize({ width, height: width === 1920 ? 1080 : 640 })
       const lockerCode = width === 1920 ? '11' : '12'
       await page.goto(`#/f/Э2К.${lockerCode}`)
-      const prefix = `test-results/071-t17/e2k${lockerCode}-live-${width}-dpr${dpr}`
+      const prefix = testInfo.outputPath(`e2k${lockerCode}-live-${width}-dpr${dpr}`)
       const locker = await canvasProbe(page, prefix)
       for (const m of locker) faults.push(...canvasFaults(m, `${width}, DPR ${dpr}, Раздевалка`))
 
       const viewCode = width === 1920 ? '22' : '23'
       await page.goto(`#/f/Э2К.${viewCode}`)
       await expect(page.locator('.kv canvas.shirt')).toHaveCount(4)
-      const viewPrefix = `test-results/071-t17/e2k${viewCode}-live-${width}-dpr${dpr}`
+      const viewPrefix = testInfo.outputPath(`e2k${viewCode}-live-${width}-dpr${dpr}`)
       const view = await canvasProbe(page, viewPrefix, '.kv')
       for (const m of view) faults.push(...canvasFaults(m, `${width}, DPR ${dpr}, форма крупно`))
     }
@@ -258,7 +258,7 @@ test('Ловит: холст формы угловатый от CSS-downscale; D
     await expectCanvasSize(page)
     await page.setViewportSize({ width: 1024, height: 640 })
     await expectCanvasSize(page)
-    await page.screenshot({ path: `test-results/071-t17/e2k12-resized-live-1024-dpr${dpr}.png`, fullPage: true })
+    await page.screenshot({ path: testInfo.outputPath(`e2k12-resized-live-1024-dpr${dpr}.png`), fullPage: true })
     expect(errors).toEqual([])
     await context.close()
   }

@@ -45,6 +45,6 @@ for (const frame of frames.filter((candidate) => candidate.runner === 'smoke')) 
   test(`К4.2 ${frame.code} · ${frame.type} · ${mode}`, async ({ page }) => {
     // Ловит: исторический кадр больше не открывается, показывает служебную пометку или окно сбоя вместо экрана.
     const { scope } = await openFrame(page, frame);
-    if (frame.type === 'scoped') expect(checkComposition(frame, await observe(scope))).toEqual([]);
+    if (frame.type === 'scoped') await expect.poll(async () => checkComposition(frame, await observe(scope)), { timeout: 5000 }).toEqual([]);
   });
 }

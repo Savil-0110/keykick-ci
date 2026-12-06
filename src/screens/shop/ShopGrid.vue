@@ -11,7 +11,7 @@ import KitTag from '../../components/kit/KitTag.vue';
 import { ru } from '../../i18n/ru';
 import ShopThumb from './ShopThumb.vue';
 
-defineProps<{ items: ShopItem[]; dream: string | null; locked: boolean; focus?: string | undefined; height: number }>();
+defineProps<{ items: ShopItem[]; dream: string | null; locked: boolean; focus?: string | undefined; height: number; justBought?: string | null | undefined; staticMotion?: boolean | undefined }>();
 defineEmits<{ buy: [id: string] }>();
 const t = ru.shop;
 </script>
@@ -22,7 +22,7 @@ const t = ru.shop;
       v-for="c in items"
       :key="c.id"
       class="item"
-      :class="[c.state, { focus: c.id === focus }]"
+      :class="[c.state, { focus: c.id === focus, 'just-bought': !staticMotion && c.id === justBought }]"
     >
       <i
         v-if="c.id === dream"
@@ -75,4 +75,21 @@ const t = ru.shop;
 .price { font-size: 13px; font-weight: 800; }
 .price.off { opacity: 0.6; }
 .left { font-size: 11px; font-weight: 800; color: #c9c6ec; }
+/* Ц2.8: подпрыг купленной карточки (300 мс) + мягкое появление ярлыка после гашения цены. */
+@media (prefers-reduced-motion: no-preference) {
+  .item.just-bought { animation: shop-buy 300ms var(--motion-ease-back, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
+  .item.just-bought .foot { animation: shop-tag-in var(--motion-fast, 160ms) var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both; }
+}
+@keyframes shop-buy {
+  0% { transform: scale(1); }
+  50% { transform: scale(calc(1 + 0.06 * var(--motion-k, 1))); }
+  100% { transform: scale(1); }
+}
+@keyframes shop-tag-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item.just-bought, .item.just-bought .foot { animation: none; }
+}
 </style>

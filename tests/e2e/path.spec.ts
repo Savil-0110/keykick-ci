@@ -268,7 +268,7 @@ test('4.12: повтор пройденного текущего 13-го — и�
   if (label14 === undefined) throw new Error('нет урока 14 в списке')
   await lessons.selectOption({ label: label14 })
   await page.getByLabel(probe.todayN).fill('1')
-  await page.getByRole('button', { name: probe.set }).click()
+  await page.getByRole('button', { name: probe.set, exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: probe.done })).toBeVisible()
   await page.getByRole('link', { name: probe.go }).click()
   await expect(page).toHaveURL(/#\/home$/)
@@ -406,7 +406,7 @@ test('4.4: латинская f на ожидаемой русской А — п
 
   // В разминке длинная фраза не должна вытеснять предупреждение за viewport (живой смотр 065 Т12).
   await expect(phase).toHaveText(ru.match.phase.warmup)
-  await expect(current).toHaveText('А')
+  await expect(current).toHaveText('а')
   const warmBefore = await cursorPos(page)
   await pressPhysical(cdp, 'f', 'KeyF')
   const hint = page.locator('.status .layout-hint')
@@ -428,20 +428,29 @@ test('4.4: латинская f на ожидаемой русской А — п
   await expect.poll(() => cursorPos(page)).toBe(warmBefore + 1)
 
   for (let i = 0; i < 200; i++) {
-    const last = await current.evaluate((el) => el.nextElementSibling === null)
-    const pos = await cursorPos(page)
-    if ((await phase.innerText()) === ru.match.phase.half1 && (await current.innerText()) === 'А' && pos > 0 && !last) break
-    const row = page.locator('.plate .row.cur')
-    const rowHandle = await row.elementHandle()
-    const shown = await current.evaluate((el) => el.classList.contains('sp') ? ' ' : (el.textContent ?? ''))
-    await pressChar(cdp, shown)
+    const snap = await page.evaluate(() => {
+      const cur = document.querySelector('.plate .row.cur .c.cur')
+      const ph = document.querySelector('.board .cap.l')?.textContent?.trim() ?? ''
+      if (!cur) return null
+      const children = [...(cur.parentElement?.children ?? [])]
+      return {
+        phase: ph,
+        pos: children.indexOf(cur),
+        last: cur.nextElementSibling === null,
+        shown: cur.classList.contains('sp') ? ' ' : (cur.textContent ?? ''),
+      }
+    })
+    if (snap === null) break
+    if (snap.phase === ru.match.phase.half1 && snap.shown === 'а' && snap.pos > 0 && !snap.last) break
+    const rowHandle = await page.locator('.plate .row.cur').elementHandle()
+    await pressChar(cdp, snap.shown)
     await page.waitForFunction(({ row: oldRow, pos: oldPos }) => {
       const cur = document.querySelector('.plate .row.cur .c.cur')
       if (!cur) return true
       return cur.closest('.row') !== oldRow || [...(cur.parentElement?.children ?? [])].indexOf(cur) !== oldPos
-    }, { row: rowHandle, pos })
+    }, { row: rowHandle, pos: snap.pos })
   }
-  await expect(current).toHaveText('А')
+  await expect(current).toHaveText('а')
 
   const before = await cursorPos(page)
   await expect(page.locator('.status .reserve .b')).toHaveCount(3)

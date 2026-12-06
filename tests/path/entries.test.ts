@@ -2,9 +2,10 @@
  * Путь клуба во Дворе (067 Т10): счёт входов и вид входа (П-З4, П-З5, М8), упор колёсика (М7), вид шкалы и подсказки.
  * Модель навигации (`engine/nav`) — как есть: тест ведёт её настоящими вводами и сверяет счёт со входом.
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NAV, navigate, start, type NavCtx, type NavEffect, type NavState } from '../../src/engine/nav';
-import { countEntry, enterFrame, enterPlan, entriesOf, entryVia, FULL_MS, LAYER_MS, pastYard, pathInput, pathTip, pathView, pathWheel, pathZoom, stopStep } from '../../src/engine/path';
+import { countEntry, enterFrame, enterPlan, entriesOf, entryVia, FULL_MS, isPathLockedStep, LAYER_MS, pastYard, pathInput, pathTip, pathView, pathWheel, pathZoom, pathZoomDir, stopStep } from '../../src/engine/path';
 import type { Path } from '../../src/engine/path';
 
 const T = 10_000;
@@ -252,5 +253,52 @@ describe('К1 шаг ввода Пути клуба — pathInput (067 К-З: с
     const leave = pathInput(empty(), a.stop, 'path', { t: 'esc' }, T + 1, env);
     expect(leave.stop).toBeNull();
     expect(pathInput(empty(), null, 'home', out, T, env).effect.kind).not.toBe('bump');
+  });
+});
+
+describe('К11 двусторонний зум М7а/б и упор в закрытую лигу М7-stop (072 Т27б)', () => {
+  it('К11 направление зума pathZoomDir: вверх — out, вниз (включая возврат на yard) — in, та же ступень — null', () => {
+    // Ловит: односторонний зум без приближения обратно на Двор; неверный знак при скачке через несколько лиг.
+    expect(pathZoomDir('yard', 'district')).toBe('out');
+    expect(pathZoomDir('yard', 'world')).toBe('out');
+    expect(pathZoomDir('city', 'yard')).toBe('in');
+    expect(pathZoomDir('district', 'yard')).toBe('in');
+    expect(pathZoomDir('world', 'europe')).toBe('in');
+    expect(pathZoomDir('yard', 'yard')).toBeNull();
+    expect(pathZoomDir('city', 'city')).toBeNull();
+  });
+
+  it('К11 упор в закрытую лигу isPathLockedStep: срабатывает только при шаге вверх выше открытого уровня', () => {
+    // Ловит: упор при движении обратно к Двору; отсутствие упора на закрытом Районе; ложный упор при открытом Районе.
+    expect(isPathLockedStep('yard', 'building', 'out')).toBe(true);
+    expect(isPathLockedStep('district', 'building', 'out')).toBe(true);
+    expect(isPathLockedStep('yard', 'open', 'out')).toBe(false);
+    expect(isPathLockedStep('district', 'open', 'out')).toBe(true);
+    expect(isPathLockedStep('city', 'open', 'in')).toBe(false);
+    expect(isPathLockedStep('district', 'building', 'in')).toBe(false);
+  });
+
+  it('К11 контракт PathLevels.vue, PathScale.vue и PathScreen.vue: два слоя с точкой зума, :nudge-at без :key на корне шкалы, отключение в стенде', () => {
+    // Ловит: удаление старого уровня без уходящего слоя; потерю :nudge-at или сброс фокуса через :key; отсутствие точки зума; сломанный стенд.
+    const levels = readFileSync(new URL('../../src/screens/path/PathLevels.vue', import.meta.url), 'utf8');
+    const scale = readFileSync(new URL('../../src/screens/path/PathScale.vue', import.meta.url), 'utf8');
+    const screen = readFileSync(new URL('../../src/screens/path/PathScreen.vue', import.meta.url), 'utf8');
+    expect(levels).toContain('pathZoomDir');
+    expect(levels).toContain('prevLevel');
+    expect(levels).toContain('DISTRICT_RECT');
+    expect(levels).toContain('CITY_RECT');
+    expect(levels).toContain('layerOriginStyle');
+    expect(levels).toContain('zoom-out-leave');
+    expect(levels).toContain('zoom-in-enter');
+    expect(levels).toContain('prefers-reduced-motion: reduce');
+    expect(levels).toContain('props.instant');
+    expect(levels).toContain('onUnmounted');
+    expect(levels).toContain('zoomStyle');
+    expect(scale).not.toContain(':key="nudge"');
+    expect(scale).toContain('d.league === nudgeAt');
+    expect(screen).toContain(':nudge-at="nudgeAt"');
+    expect(screen).toContain(':instant="pathStand !== null"');
+    expect(screen).toContain('isPathLockedStep');
+    expect(screen).toContain('clearTimeout(nudgeTimer)');
   });
 });

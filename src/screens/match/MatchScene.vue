@@ -50,14 +50,16 @@ const props = defineProps<{
   night?: boolean;
   /** Победа (итог, Э1.22/.32): конфетти над сеткой и мяч в сетке; без движения — статичный вид кадра. */
   win?: boolean;
-  /** Статичный кадр конфетти для стенда (без запуска анимации). */
-  staticConfetti?: boolean;
   /** Итог Кубка (Г11): вратарь в воротах — грустный, радующийся или стоящий с мячом по исходу. */
   cupResult?: 'win' | 'draw' | 'loss' | undefined;
   /** Итог со строкой тренера (068 Т8в-3, Э6.38–.42): карточка выше на столько px — фон поднят так же, мяч в сетке убран (макет: `ball: false`). */
   lift?: number;
   /** Без табло «Матч окончен · 3:1» — полоса «Итог дня» (Э6.36/.37). */
   noBoard?: boolean;
+  /** Скрыть фоновую клавиатуру и чип справки под открытым окном «Как держать руки» (072 Т25, Ц2.5). */
+  hideKeyboard?: boolean;
+  /** Статичный кадр без моушна М5 (для стенда). */
+  staticMotion?: boolean;
 }>();
 defineEmits<{ help: [] }>();
 
@@ -78,7 +80,10 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
 </script>
 
 <template>
-  <div class="scene">
+  <div
+    class="scene"
+    :class="{ 'static-motion': staticMotion }"
+  >
     <div
       class="bg"
       :style="bg"
@@ -136,7 +141,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
         :kit="kit"
         :deco="deco ?? {}"
       /></span>{{ us.name }}</span>
-      <span class="score"><span :class="{ bump: bump === 'us' }">{{ view.score.me }}</span> : <span :class="{ bump: bump === 'rival' }">{{ view.score.opp }}</span></span>
+      <span class="score"><span :class="{ bump: bump === 'us' }">{{ view.score.me }}</span> : <span :class="{ 'opp-bump': bump === 'rival' }">{{ view.score.opp }}</span></span>
       <span class="team r">{{ cup ? cup.rivalShort : t.board.rivalShort }}<span class="mini"><img
         v-if="cup"
         class="em"
@@ -254,19 +259,27 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
         alt=""
         style="left: 482px; top: 62px; width: 34px; height: 34px"
       >
-      <ConfettiLayer :static-frame="staticConfetti" />
+      <ConfettiLayer />
     </div>
     <div
       v-if="shout"
       class="pitch"
       :class="shout"
     >
-      <img
-        v-if="shout === 'save' && series === undefined"
-        class="glove"
-        :src="artUrl('savedGlove')"
-        alt=""
-      >
+      <template v-if="shout === 'save' && series === undefined">
+        <img
+          class="glove"
+          :src="artUrl('savedGlove')"
+          alt=""
+        >
+        <img
+          v-if="!staticMotion"
+          class="ball save-ball"
+          :src="artUrl('ball')"
+          alt=""
+          style="left: 446px; top: 56px; width: 28px; height: 28px"
+        >
+      </template>
       <template v-else-if="shout === 'warm'">
         <!-- разминка, как в кадре Э1.02: свечение у мяча, пунктир полёта от центра ворот, мяч в сетке (065-Р151) -->
         <div class="warm-glow" />
@@ -279,19 +292,25 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
           <path d="M372 150 Q 430 40 488 70" />
         </svg>
         <img
-          class="ball"
+          class="ball warm-ball"
           :src="artUrl('ball')"
           alt=""
           style="left: 474px; top: 56px; width: 30px; height: 30px"
         >
       </template>
-      <img
-        v-else-if="shout === 'goal'"
-        class="ball"
-        :src="artUrl('ball')"
-        alt=""
-        style="left: 473px; top: 45px; width: 34px; height: 34px"
-      >
+      <template v-else-if="shout === 'goal'">
+        <div
+          v-if="!staticMotion"
+          class="goal-flash"
+          aria-hidden="true"
+        />
+        <img
+          class="ball goal-ball"
+          :src="artUrl('ball')"
+          alt=""
+          style="left: 473px; top: 45px; width: 34px; height: 34px"
+        >
+      </template>
       <div class="shout">
         {{ shoutText }}
       </div>
@@ -378,10 +397,12 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
 
     <div
       v-if="layout"
+      v-show="!hideKeyboard"
       class="kbback"
     />
     <div
       v-if="layout"
+      v-show="!hideKeyboard"
       class="kb"
     >
       <KeyboardHands
@@ -394,6 +415,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
     </div>
     <button
       v-if="layout && !intro"
+      v-show="!hideKeyboard"
       type="button"
       class="chip-help"
       @click="$emit('help')"
@@ -403,61 +425,4 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
   </div>
 </template>
 
-<style scoped>
-.scene { position: absolute; inset: 0; overflow: hidden; background: #0d1b2a; font-weight: 700; }
-.bg { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
-.shade { position: absolute; left: 0; right: 0; top: 326px; bottom: 0; background: linear-gradient(rgb(10 24 18 / 0), rgb(10 24 18 / 0.55) 30%, rgb(10 24 18 / 0.75)); }
-.ball { position: absolute; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.5)); }
-.board { position: absolute; left: 50%; transform: translateX(-50%); top: 46px; width: 720px; height: 42px; box-sizing: border-box; padding: 0 14px; border-radius: 21px; display: grid; grid-template-columns: 170px 1fr auto 1fr 170px; gap: 12px; align-items: center; white-space: nowrap; background: linear-gradient(160deg, rgb(58 63 134 / 0.96), rgb(31 33 82 / 0.96)); box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55), 0 6px 16px rgb(0 0 0 / 0.4); }
-.team { display: flex; align-items: center; gap: 6px; font-size: 17px; font-weight: 800; justify-self: end; }
-.team.r { justify-self: start; }
-.mini { display: block; width: 26px; }
-.em { display: block; width: 100%; height: auto; }
-.side-em { width: 26px; margin: 0 auto 2px; }
-.score { font-size: 30px; font-weight: 900; color: var(--accent); line-height: 1; letter-spacing: 1px; text-shadow: 0 2px 0 rgb(0 0 0 / 0.4); }
-.score .bump { display: inline-block; transform: scale(1.3); transform-origin: 50% 70%; color: #fff; text-shadow: 0 0 14px rgb(255 255 255 / 0.85), 0 2px 0 rgb(0 0 0 / 0.4); }
-.cap { font-size: 15px; color: var(--text-muted); }
-.cap.l { justify-self: start; padding-left: 6px; color: var(--text); }
-.cap.r { justify-self: end; padding-right: 6px; }
-.side { position: absolute; top: 98px; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); line-height: 1.2; isolation: isolate; }
-.side::before { content: ''; position: absolute; inset: -8px 2px -10px 2px; z-index: -1; border-radius: 18px; background: rgb(12 14 40 / 0.55); backdrop-filter: blur(10px) saturate(0.8); border: 1px solid rgb(255 255 255 / 0.12); box-shadow: 0 6px 18px rgb(0 0 0 / 0.35); }
-.look { display: flex; align-items: flex-start; justify-content: center; gap: 6px; }
-.look .rest { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.role { font-size: 14px; font-weight: 800; color: var(--zone-middle); }
-.name { font-size: 17px; font-weight: 800; overflow-wrap: normal; }
-.city { font-size: 15px; color: var(--text-muted); }
-.fx { position: absolute; left: 50%; margin-left: -370px; top: 100px; width: 740px; height: 160px; pointer-events: none; }
-.pitch { position: absolute; left: 50%; margin-left: -370px; top: 180px; width: 740px; height: 160px; pointer-events: none; }
-.pitch .glove { position: absolute; left: 372px; top: 14px; width: 128px; height: 128px; filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.45)); }
-.shout { position: absolute; left: 26px; top: 40px; font-size: 50px; font-weight: 900; color: var(--accent); transform: rotate(-5deg); letter-spacing: 1px; text-shadow: 0 3px 0 #7a5a10, 0 5px 14px rgb(0 0 0 / 0.7); }
-.warm-glow { position: absolute; left: 400px; top: 10px; width: 180px; height: 140px; background: radial-gradient(closest-side, rgb(255 255 255 / 0.35), transparent); }
-.warm-path { position: absolute; left: 0; top: 0; }
-.warm-path path { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; opacity: 0.8; }
-.pitch.warm .shout { left: 40px; top: 46px; font-size: 44px; }
-.pitch.save .shout { left: 20px; top: 44px; font-size: 42px; }
-.pitch.concede .shout { left: 30px; top: 48px; font-size: 44px; color: #c9cbe6; text-shadow: 0 3px 0 #3a3c6a, 0 5px 14px rgb(0 0 0 / 0.7); }
-.plate { position: absolute; left: 50%; margin-left: -370px; width: 740px; top: 326px; height: 108px; box-sizing: border-box; border-radius: 16px; padding: 8px 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; background: rgb(21 20 58 / 0.86); border: 2px solid var(--rim-silver); box-shadow: 0 8px 20px rgb(0 0 0 / 0.35); }
-.row { display: flex; align-items: center; justify-content: center; white-space: nowrap; font-weight: 800; color: var(--text); }
-.row .c { display: inline-block; width: 0.76em; text-align: center; line-height: 1.15; border-radius: 6px; margin: 0 1px; }
-.row .c.sp { width: 0.45em; }
-.row .c.done { color: var(--zone-middle); opacity: 0.85; }
-.row .c.cur { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); color: #fff; }
-.row.next { opacity: 0.88; font-weight: 700; }
-.row .tag { width: 0.85em; height: 0.85em; margin-right: 8px; flex: none; }
-.status { position: absolute; left: 50%; margin-left: -400px; width: 800px; top: 438px; height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; color: var(--text-muted); white-space: nowrap; }
-.status b { color: var(--text); }
-.hint b { color: var(--zone-index); }
-.lines { display: flex; align-items: center; gap: 8px; }
-.segs { display: flex; gap: 4px; }
-.segs i { display: block; width: 22px; height: 9px; border-radius: 5px; background: rgb(255 255 255 / 0.2); }
-.segs i.on { background: var(--accent); }
-.segs i.now { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
-.reserve { display: flex; align-items: center; gap: 6px; }
-.reserve .b { width: 18px; height: 18px; }
-.reserve .b.off { opacity: 0.25; filter: grayscale(1); }
-.kbback { position: absolute; left: 50%; margin-left: -290px; width: 580px; top: 462px; height: 178px; border-radius: 18px 18px 0 0; background: rgb(21 20 58 / 0.7); }
-/* клавиатура: 15,18 единиц по ширине (поле вокруг) при 34 px на единицу, как в макете (510 px на 15 единиц); верх — по замеру
-   кадра Э1.03 (ряды клавиш в кадре ниже на ≈ 3 px при 1920) */
-.kb { position: absolute; left: 50%; margin-left: -259px; width: 516px; top: 465px; height: 175px; }
-.chip-help { position: absolute; right: calc(var(--stage-inset, 0px) + 14px); top: 600px; height: 30px; padding: 0 14px; border-radius: 15px; border: 1.5px solid var(--border); background: rgb(21 20 58 / 0.85); font: inherit; font-size: 15px; font-weight: 700; color: var(--text); cursor: pointer; }
-</style>
+<style scoped src="./matchScene.css"></style>

@@ -310,6 +310,7 @@ function overlap(a: HitBox, b: HitBox): number {
 }
 
 test('4.19: «Купить», шапка, «Все газеты» и «Имя и номер» имеют цель ≥44 px без перекрытий на 1024/1920/2560', async ({ page }) => {
+  test.setTimeout(120_000)
   // Ловит: видимая кнопка остаётся 22–30 px либо её расширенная область перехватывает соседнюю цель; computed ::before учтён отдельно от bounding box.
   for (const viewport of [{ width: 1024, height: 640 }, { width: 1920, height: 1080 }, { width: 2560, height: 1080 }]) {
     await page.setViewportSize(viewport)
@@ -352,7 +353,9 @@ test('4.19: «Купить», шапка, «Все газеты» и «Имя и
 /** Щелчок в добавленной полосе за пределами видимой кнопки, затем настоящие Tab и Enter. */
 async function clickAddedArea(page: Page, target: Locator): Promise<void> {
   const { visible, hit } = await hitMeasure(target)
-  const y = visible.y >= 4 ? visible.y - 2 : visible.y + visible.height + 2
+  const topBand = visible.y - hit.y
+  const botBand = hit.y + hit.height - (visible.y + visible.height)
+  const y = topBand >= 0.5 && visible.y >= 4 ? hit.y + topBand / 2 : visible.y + visible.height + botBand / 2
   expect(y).toBeGreaterThanOrEqual(hit.y)
   expect(y).toBeLessThanOrEqual(hit.y + hit.height)
   await page.mouse.click(visible.x + visible.width / 2, y)

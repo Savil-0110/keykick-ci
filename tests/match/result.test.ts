@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { putFinished, takeFinished, takeMeta } from '../../src/app/match/handoff';
 import { cardOf, goalLine, kindOf } from '../../src/app/result/card';
+import { COUNT_UP_MS, countUpValue, easeOutCubic, formatCounted, parseCount } from '../../src/app/result/countUp';
 import {
   CONFETTI_COLORS,
   CONFETTI_COUNT,
@@ -356,5 +357,34 @@ describe('К6: цепочка после итога (067 Т12, К-Б)', () => {
     expect(chainNext(s, true, null, 0)?.step).toBe('pack');
     expect(nextStep(['kicks', 'pack'], null)).toBe('pack');
     expect(nextStep(['pack'], 'pack')).toBeNull();
+  });
+});
+
+describe('К13 (Ц2.7a): М2 — интерполяция счётчика итога', () => {
+  it('К13 (Ц2.7a): countUpValue — 0 на старте, плавный ease-out в середине, точная цель в конце и на краях', () => {
+    // Ловит: линейный рывок, выход за границы 0..target и NaN при нулевой длительности.
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+    expect(easeOutCubic(0.5)).toBeGreaterThan(0.5);
+    expect(countUpValue(552, 0)).toBe(0);
+    expect(countUpValue(552, -50)).toBe(0);
+    const mid = countUpValue(552, COUNT_UP_MS / 2);
+    expect(mid).toBeGreaterThan(276);
+    expect(mid).toBeLessThan(552);
+    expect(countUpValue(552, COUNT_UP_MS)).toBe(552);
+    expect(countUpValue(552, COUNT_UP_MS + 500)).toBe(552);
+    expect(countUpValue(0, 400)).toBe(0);
+    expect(countUpValue(27, 100, 0)).toBe(27);
+  });
+
+  it('К13 (Ц2.7a): parseCount и formatCounted — разбор числа и склонение монет/болельщиков', () => {
+    // Ловит: потерю знака «+» у болельщиков и неверное склонение в промежуточных кадрах досчёта.
+    expect(parseCount('27 монет')).toBe(27);
+    expect(parseCount('+552 болельщиков')).toBe(552);
+    expect(parseCount('без чисел')).toBe(0);
+    expect(formatCounted('27 монет', 1, { one: 'монета', few: 'монеты', many: 'монет' })).toBe('1 монета');
+    expect(formatCounted('27 монет', 2, { one: 'монета', few: 'монеты', many: 'монет' })).toBe('2 монеты');
+    expect(formatCounted('+552 болельщиков', 0, { one: 'болельщик', few: 'болельщика', many: 'болельщиков' })).toBe('+0 болельщиков');
+    expect(formatCounted('+552 болельщиков', 21, { one: 'болельщик', few: 'болельщика', many: 'болельщиков' })).toBe('+21 болельщик');
   });
 });

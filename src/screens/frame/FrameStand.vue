@@ -176,6 +176,7 @@ watch(() => `${String(route.params.code ?? '')}|${String(route.params.id ?? '')}
     <component
       :is="view"
       v-if="view"
+      :key="id"
       v-bind="props"
       :style="win ? 'filter: blur(3px)' : undefined"
     />

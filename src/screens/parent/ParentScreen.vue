@@ -5,7 +5,7 @@
  * Страница только смотрит (063-Р59): игрока не берёт и замка не держит (`main.ts` → `init({ look })`), числа и выгрузка — с диска,
  * запись файла — `transfer.apply` со своими замками: вкладка ребёнка пишет свободно, а если играет — загрузке скажут «играет в другой вкладке».
  */
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, inject, nextTick, onMounted, ref } from 'vue';
 import { yardLessons } from '../../app/packs/usePack';
 import type { AttackSteps, CopyGroup, TimeView } from '../../components/parent/types';
 import { channelOf, useSession } from '../../app/save/session';
@@ -47,7 +47,8 @@ import './parent.css';
 const session = useSession();
 const transfer = session.transfer;
 const p = ru.parent;
-const today = (): string => new Date().toLocaleDateString('sv-SE');
+const clock = inject<(() => { now: number; day: string }) | null>('kk-home-clock', null);
+const today = (): string => clock?.().day ?? new Date().toLocaleDateString('sv-SE');
 
 const players = ref<Envelope[]>([]);
 const order = ref<string[]>([]);
@@ -173,11 +174,15 @@ onMounted(async () => {
   await session.init();
   refresh();
   ready.value = true;
-  if (stand().scroll === 'players') void nextTick(() => globalThis.document.getElementById('pa-players')?.scrollIntoView({ block: 'start' }));
+  const scrollPlayers = (): void => {
+    if (stand().scroll === 'players') void nextTick(() => globalThis.document.getElementById('pa-players')?.scrollIntoView({ block: 'start' }));
+  };
+  scrollPlayers();
   const lessons = await yardLessons();
   order.value = lessons.order;
   names.value = lessons.names;
   lessonRules.value = lessons.rules;
+  scrollPlayers();
 });
 
 const version = shortVersion(APP_VERSION) ?? APP_VERSION;

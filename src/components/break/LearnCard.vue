@@ -21,6 +21,8 @@ const props = defineProps<{
   end?: EndModel | undefined;
   name?: string | undefined;
   goldTime?: string | undefined;
+  /** Стенд кадров: без пружины медали (Ц2.8). */
+  staticMotion?: boolean | undefined;
 }>();
 const emit = defineEmits<{ pick: [] }>();
 
@@ -39,6 +41,7 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
     <TierMedal
       :tier="end.tier || 1"
       :size="52"
+      :class="{ 'medal-pop': end.tier > 0 && !staticMotion }"
     />
     <div class="rtxt">
       <b>{{ lines.title }}</b>

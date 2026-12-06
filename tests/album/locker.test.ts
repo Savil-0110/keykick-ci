@@ -123,4 +123,17 @@ describe('Ц2.2: wornOf — надетая форма из разделов се
     expect(wornOf(makeSections(null)).kit).toEqual(clubKit);
     expect(wornOf({ club: { data: { ...clubDef.empty(), kit: clubKit } } }).kit).toEqual(clubKit);
   });
+
+  it('К13 (Ц2.8) LockerHanger: пружина смены формы (240 мс, перезапуск без очереди) и отключение на стенде', () => {
+    // Ловит: отсутствие пружины смены формы, очередь вместо перезапуска, игнор prefers-reduced-motion или запуск на стенде.
+    const hanger = readFileSync(new URL('../../src/screens/album/LockerHanger.vue', import.meta.url), 'utf8');
+    const locker = readFileSync(new URL('../../src/screens/album/LockerScreen.vue', import.meta.url), 'utf8');
+    expect(locker).toContain(':static-motion="stand !== null"');
+    expect(hanger).toContain('kit-pop-a');
+    expect(hanger).toContain('kit-pop-b');
+    expect(hanger).toContain('240ms');
+    expect(hanger).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(hanger).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(hanger).toContain('var(--motion-k, 1)');
+  });
 });

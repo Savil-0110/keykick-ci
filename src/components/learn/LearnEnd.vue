@@ -8,7 +8,7 @@ import { ru } from '../../i18n/ru';
 import CoinIcon from '../kit/CoinIcon.vue';
 import TierMedal from './TierMedal.vue';
 
-const props = defineProps<{ end: EndModel; name: string; goldTime: string }>();
+const props = defineProps<{ end: EndModel; name: string; goldTime: string; staticMotion?: boolean | undefined }>();
 const t = ru.learn.end;
 const lines = computed(() => endLines(props.end, props.name, props.goldTime));
 </script>
@@ -20,6 +20,7 @@ const lines = computed(() => endLines(props.end, props.name, props.goldTime));
         <TierMedal
           :tier="end.tier || 1"
           :size="92"
+          :class="{ 'medal-pop': end.tier > 0 && !staticMotion }"
         />
         <div class="lines">
           <b>{{ lines.title }}</b>

@@ -15,7 +15,7 @@ import { partOf } from '../../engine/school/medal';
 import { KINDS } from '../../engine/school/order';
 import { ru } from '../../i18n/ru';
 
-const props = defineProps<{ emblem: number; view: TourView; n: number; kind: string; marks: readonly boolean[]; canFix: boolean; canRetake: boolean; repeat: boolean; last: 'ok' | 'bad' | null; fail: string }>();
+const props = defineProps<{ emblem: number; view: TourView; n: number; kind: string; marks: readonly boolean[]; canFix: boolean; canRetake: boolean; repeat: boolean; last: 'ok' | 'bad' | null; fail: string; staticMotion?: boolean | undefined }>();
 const emit = defineEmits<{ next: []; retake: []; fix: [] }>();
 const t = ru.school.result;
 const asMedal = (m: number): 1 | 2 | 3 => (m === 2 ? 2 : m === 3 ? 3 : 1);
@@ -40,6 +40,7 @@ const title = ru.school.medal[props.view.medal] ?? '';
         :medal="asMedal(view.medal)"
         :size="120"
         full
+        :class="{ 'medal-pop': !staticMotion }"
       />
       <div>
         <b>{{ view.medal > 0 ? fill(t.medalLine, { medal: title.charAt(0).toUpperCase() + title.slice(1), first: String(view.first), size: String(view.size) }) : t.none }}</b>

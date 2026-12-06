@@ -201,7 +201,7 @@ watch([phase, view], ([p, v]) => {
 const NOT_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']);
 const ARROWS: Record<string, MapKey> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 function key(e: KeyboardEvent): void {
-  if (mapWin.value) return; // окно держит Esc, Tab и Enter само (KitModal)
+  if (e.defaultPrevented || mapWin.value) return; // окно держит Esc, Tab и Enter само (KitModal)
   const arrow = ARROWS[e.key];
   if (going.value) return;
   if (phase.value === 'ride') {
@@ -248,6 +248,7 @@ onUnmounted(() => {
       :opening="opening?.stage ?? null"
       :travel="busOn"
       :hide-here="opened || mapWin !== null"
+      :static-motion="stand !== null"
       @pick="onPick"
       @hover="hover = $event"
       @home="nav.send({ t: 'menu', item: 'home' })"

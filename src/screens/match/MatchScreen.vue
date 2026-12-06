@@ -404,6 +404,8 @@ const matchSound = computed(() => matchSoundScene({
         :lit="started ? [] : litCodes(newKeys, state.keymap, state.layout)"
         :ball="shown.shout === null && !flow"
         :intro="!started"
+        :hide-keyboard="overlay === 'help'"
+        :static-motion="frame !== undefined"
         @help="act('help')"
       />
       <ShellHeader
@@ -457,6 +459,7 @@ const matchSound = computed(() => matchSoundScene({
         :plan="learn.plan.value"
         :after="learn.after.value"
         :covered="warm.open.value || frame?.warm !== undefined"
+        :static-motion="frame !== undefined"
         @act="act"
         @start="start"
         @second="secondHalf"

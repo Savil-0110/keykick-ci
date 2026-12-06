@@ -133,6 +133,8 @@ describe('строка низа', () => {
     expect(oldVersionUrl('/keykick/')).toBe('/keykick/v1/');
     expect(oldVersionUrl('/keykick/next/')).toBe('/keykick/v1/');
     expect(oldVersionUrl('/')).toBe('/v1/');
+    expect(oldVersionUrl('/keykick/', 'Саша')).toBe('/keykick/v1/?player=%D0%A1%D0%B0%D1%88%D0%B0');
+    expect(oldVersionUrl('/keykick/next/', '   ')).toBe('/keykick/v1/');
   });
 });
 

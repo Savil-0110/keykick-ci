@@ -317,6 +317,7 @@ onUnmounted(() => {
       v-else-if="card && day.strip.value === null"
       :card="card"
       :coach="day.coach.value ?? undefined"
+      :static-motion="frame !== undefined || cupFrame !== undefined"
       @primary="primary"
       @home="homeBtn"
       @minute="minute"

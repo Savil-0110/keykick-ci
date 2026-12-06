@@ -34,6 +34,9 @@ defineProps<{
 defineEmits<{ pick: []; wear: []; view: [] }>();
 const t = ru.album.locker;
 const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
+/** Единая болванка для несобранных частей под `.ghost` (`brightness(0)`): все силуэты делят общий кэш перекраски. */
+const GHOST_KIT: ClubKit = { body: '#1a1a1a', sleeves: '#1a1a1a', trim: '#1a1a1a', pattern: 'solid' };
+const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GHOST_KIT);
 </script>
 
 <template>
@@ -55,7 +58,7 @@ const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
       :class="ghost(have[0])"
     >
       <ShirtView
-        :kit="kit"
+        :kit="kitOf(kit, have[0])"
         :label="label"
         crop
       />
@@ -69,7 +72,7 @@ const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
         :class="ghost(have[0])"
       >
         <ShirtView
-          :kit="kit"
+          :kit="kitOf(kit, have[0])"
           :label="label"
           crop
         />
@@ -80,7 +83,7 @@ const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
           :class="ghost(have[1])"
         >
           <ShirtView
-            :kit="kit"
+            :kit="kitOf(kit, have[1])"
             part="shorts"
             :label="ru.album.pack.partName.shorts"
             crop
@@ -91,7 +94,7 @@ const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
           :class="ghost(have[2])"
         >
           <ShirtView
-            :kit="kit"
+            :kit="kitOf(kit, have[2])"
             part="socks"
             :label="ru.album.pack.partName.socks"
             crop

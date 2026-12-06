@@ -6,6 +6,10 @@ import { LEAGUES, leagueIndex, shiftLeague, type League } from '../nav';
 
 export const YARD_LESSONS = 32;
 
+/** Окна открытых вложений на картах Района и Города (доли кадра, из принятого `levels.mjs`, П9). */
+export const DISTRICT_RECT = { x: 0.6, y: 0.3, w: 0.33 } as const;
+export const CITY_RECT = { x: 0.55, y: 300 / 1072, w: 1 / 3 } as const;
+
 export interface PathInput {
   /** Номер текущего урока Двора, 33 и выше — Двор пройден. */
   cur: number;
@@ -68,10 +72,25 @@ export function pathWheel(prev: PathWheel | null, deltaY: number, now: number): 
 }
 
 export type PathZoomInput = { t: 'step'; dir: -1 | 1 } | { t: 'select'; league: League };
+export type PathZoomDir = 'out' | 'in';
 
 /** Камера Пути клуба: колёсико/← → — соседний уровень, щелчок — названный; за краем шкалы и повторный щелчок — без изменения (054-Р3, Э7 П1–П3). */
 export function pathZoom(level: League, input: PathZoomInput): League {
   return input.t === 'select' ? input.league : (shiftLeague(level, input.dir) ?? level);
+}
+
+/** Направление зума «лестницы масштабов» (М7а/б): рост ступени = отдаление (`out`), снижение = приближение (`in`), та же ступень = `null`. */
+export function pathZoomDir(from: League, to: League): PathZoomDir | null {
+  const diff = leagueIndex(to) - leagueIndex(from);
+  if (diff === 0) return null;
+  return diff > 0 ? 'out' : 'in';
+}
+
+/** Выходит ли шаг вверх (`out`) за максимально открытый уровень Двора — для упора шкалы `:nudge` (М7-stop). */
+export function isPathLockedStep(level: League, gate: PathView['gate'], dir: 'in' | 'out'): boolean {
+  if (dir !== 'out') return false;
+  const maxOpen = gate === 'open' ? leagueIndex('district') : leagueIndex('yard');
+  return leagueIndex(level) >= maxOpen;
 }
 
 /** Что сказать о делении при наведении: Район — «через N уроков» (или «открыт»/«строится» на пройденном Дворе), дальше — «откроется после …», Двор — ничего. */

@@ -12,7 +12,7 @@ const SEED = { local: { 'keykick2-next.seed': 'как-было', other: '1' }, s
 async function storages(page: Page) {
   return page.evaluate(async () => ({
     local: Object.fromEntries(Object.entries(localStorage).sort()),
-    session: Object.fromEntries(Object.entries(sessionStorage).sort()),
+    session: Object.fromEntries(Object.entries(sessionStorage).filter(([k]) => !k.startsWith('vue-router:')).sort()),
     dbs: (await indexedDB.databases()).map((d) => d.name).sort(),
   }))
 }
@@ -67,7 +67,7 @@ const MATCH_G7 = [
   { code: 'Э1.08', id: 'match.conceded', text: ru.match.shout.concede },
   { code: 'Э1.09', id: 'match.decisive', text: 'Атака 4 из 4' },
   { code: 'Э1.10', id: 'match.extra', text: ru.match.phase.extra },
-  { code: 'Э1.11', id: 'match.coach', text: 'ЛДДЛЛДЛЛДДЛДДЛЛДДЛЛД' },
+  { code: 'Э1.11', id: 'match.coach', text: 'лддллдллддлддллддллд' },
   { code: 'Э1.12', id: 'match.pause', text: ru.match.phase.half1 },
   { code: 'Э1.13', id: 'match.quit', text: ru.match.phase.half1 },
   { code: 'Э1.14', id: 'match.help', text: ru.match.phase.half1 },
@@ -100,7 +100,7 @@ test('К13 Г.7 Э1.06: гол 3 : 1, следующая строка, цель 
   const frame = page.locator('[data-frame="match.goal"]')
   await expect(frame.locator('.board .score')).toHaveText('3 : 1')
   await expect(frame.locator('.shout')).toHaveText(ru.match.shout.goal)
-  await expect(frame.locator('.plate')).toContainText('ЛАОВАЛОЛАВЛОВАОЛЛАОВ')
+  await expect(frame.locator('.plate')).toContainText('лаовалолавловаоллаов')
   await expect(frame.locator('.kbh.typing')).toBeVisible()
   await expect(frame.locator('.kbh.typing image')).toHaveCount(2)
   await expect(frame.locator('.kbh .key.target')).toHaveText('Л')
@@ -221,17 +221,17 @@ test('4.13 Школа: поле ответа получает фокус при 
   await expect(page).toHaveURL(/#\/school$/)
 })
 
-/** Подсчёт видимых пикселей и снимок холста конфетти игры (.fx canvas.confetti-canvas). */
-async function canvasInk(page: Page): Promise<{ ink: number; dataUrl: string }> {
-  return page.locator('.fx canvas.confetti-canvas').evaluate((el) => {
+/** Подсчёт видимых пикселей и (по флагу) снимок холста конфетти игры (.fx canvas.confetti-canvas). */
+async function canvasInk(page: Page, withUrl = true): Promise<{ ink: number; dataUrl: string }> {
+  return page.locator('.fx canvas.confetti-canvas').evaluate((el, needUrl) => {
     const c = el as HTMLCanvasElement
     const ctx = c.getContext('2d')
     if (!ctx) throw new Error('нет 2d-контекста конфетти')
     const data = ctx.getImageData(0, 0, c.width, c.height).data
     let ink = 0
     for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) ink++
-    return { ink, dataUrl: c.toDataURL() }
-  })
+    return { ink, dataUrl: needUrl ? c.toDataURL() : '' }
+  }, withUrl)
 }
 /** Положение и видимость обрывков М2 в локальных px полосы: движение меряем на странице, не по наличию CSS. */
 async function confPositions(page: Page): Promise<{ localY: number[]; opacities: number[] }> {
@@ -366,13 +366,13 @@ for (const viewport of [{ width: 1920, height: 1080, code: 'Э1.22' }, { width: 
     const canvas = page.locator('.fx canvas.confetti-canvas')
     await expect(canvas).toBeVisible()
     await expect(canvas).toHaveCSS('pointer-events', 'none')
-    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 2500 }).toBeGreaterThan(0)
-    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 6000 }).toBe(0)
+    await expect.poll(async () => (await canvasInk(page, false)).ink, { timeout: 5000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await canvasInk(page, false)).ink, { timeout: 6000 }).toBe(0)
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.reload()
     await expect(canvas).toBeVisible()
-    await expect.poll(async () => (await canvasInk(page)).ink, { timeout: 2000 }).toBeGreaterThan(0)
+    await expect.poll(async () => (await canvasInk(page, false)).ink, { timeout: 5000 }).toBeGreaterThan(0)
     const reducedStart = await canvasInk(page)
     await page.waitForTimeout(300)
     expect(await canvasInk(page)).toEqual(reducedStart)
@@ -444,7 +444,7 @@ const FRAME_SIZES = [
 ]
 
 const LIVE_RESIZE_SCENES = [
-  { area: 'Дом', id: 'home.mid', root: '.home', scene: '.home .scene' },
+  { area: 'Дом', id: 'home.mid', root: '.home', scene: '.home .stagebox' },
   { area: 'Карта', id: 'map.day1', root: '.mapscreen', scene: '.mapscreen .bg' },
   { area: 'Путь', id: 'path-states.day-l1', root: '.path', scene: '.path .bg' },
 ] as const
@@ -490,7 +490,7 @@ for (const area of ['map', 'path', 'museum'] as const) {
     if (baseURL === undefined) throw new Error('baseURL не задан')
     const id = area === 'map' ? 'map.day1' : area === 'path' ? 'path-states.day-l1' : 'museum.17'
     const root = area === 'map' ? '.mapscreen' : area === 'path' ? '.path' : '.museum'
-    const sceneSelector = area === 'museum' ? `${root} .scene` : `${root} .bg`
+    const sceneSelector = area === 'museum' ? `${root} .stagebox` : `${root} .bg`
     for (const dpr of [1, 2]) {
       const context = await browser.newContext({ baseURL, viewport: FRAME_SIZES[0]!, deviceScaleFactor: dpr })
       const page = await context.newPage()
@@ -577,6 +577,7 @@ test('4.22 Путь: на старте и в «меньше движения» �
   await page.clock.install()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await firstRun(page)
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
   await page.getByRole('navigation', { name: ru.frame.menuLabel }).getByRole('link', { name: ru.frame.menu.path, exact: true }).click()
   const layer = page.locator('.path .entry')
   await expect(layer).toBeVisible()

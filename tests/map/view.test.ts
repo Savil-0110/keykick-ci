@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { clampSel, defaultSel, enterLesson, mapView, navigate, pickYard, type MapInput, type MapKey, type MapSel } from '../../src/engine/map';
 import { busFacing, leagueSheet, SHEET_LEFT_FROM, travelOf, type SheetInput } from '../../src/engine/map';
 import { alongPath } from '../../src/screens/map/geometry';
+import { findNewlyClearedFog, fogIdsOf, fogScopeOf } from '../../src/screens/map/fog';
+import { selectedPickRow, type PickRow } from '../../src/components/panel/pickRow';
 import { isAway, lessonsOf, ROUNDS, stageOf } from '../../src/engine/home';
 import mapYard from '../../src/content/map-yard.json';
 
@@ -249,5 +251,67 @@ describe('сводка звёзд двора на Карте (24.11 п. 7, ва�
     expect(v.nodes[0]!.stars).toBe(v.nodes[0]!.maxStars);
     expect(v.nodes[1]!.stars).toBe(0);
     expect(v.nodes[1]!.maxStars).toBe(lessonsOf(2).length * 3);
+  });
+});
+
+describe('Ц2.6 · безпрыжковая карточка уроков PickCard', () => {
+  it('Ц2.6 · selectedPickRow выбирает отмеченную строку и возвращает её ключ `n ?? i`', () => {
+    // Ловит: кнопка запуска в подвале теряет номер урока `n` или выбирает не ту строку.
+    const rows: PickRow[] = [
+      { n: 3, name: 'Урок 3', sub: 'в гостях', stars: '★★★', state: 'done' },
+      { n: 4, name: 'Урок 4', sub: 'дома', stars: '★☆☆', state: 'ring', sel: true, play: 'играть' },
+      { n: 5, name: 'Урок 5', sub: 'в гостях', stars: '—', state: 'cur', today: 'сегодня' },
+    ];
+    expect(selectedPickRow(rows)).toEqual({ row: rows[1], key: 4 });
+    expect(selectedPickRow([{ name: 'А', sub: 'дома', stars: '', state: 'cur', sel: true, play: 'играть' }])?.key).toBe(0);
+    expect(selectedPickRow([])).toBeNull();
+  });
+
+  it('Ц2.6 · PickCard.vue и panels.css — без `.act` внутри `.lrow`, стабильный `.pick-foot` с `▶ играть` и `@dblclick`', () => {
+    // Ловит: возврат скачущего `.act` в `.lrow`, пропажу кнопки «▶ играть» в `.pick-foot`, пропажу dblclick или hover-подсветки.
+    const vue = readFileSync('src/components/panel/PickCard.vue', 'utf8');
+    const css = readFileSync('src/styles/kit/panels.css', 'utf8');
+    expect(vue).not.toContain('class="act"');
+    expect(css).not.toContain('.pickcard .lrow .act');
+    expect(vue).toContain('class="pick-foot"');
+    expect(vue).toContain('▶ {{ selected.row.play }}');
+    expect(vue).toContain("@dblclick=\"$emit('play', row.n ?? i)\"");
+    expect(vue).toContain("@click=\"$emit('pick', row.n ?? i)\"");
+    expect(css).toContain('.pickcard .lrow:not(.sel):hover');
+    expect(css).toContain('.pickcard .pick-foot');
+  });
+
+  it('К13 (Ц2.8) MapBoard / MapScreen: расхождение тумана (≤ 480 мс, один раз, pointer-events: none, без стенда)', () => {
+    // Ловит: блокировку клика туманом, повторное рассеивание, запуск на стенде или игнор prefers-reduced-motion.
+    const board = readFileSync('src/screens/map/MapBoard.vue', 'utf8');
+    const screen = readFileSync('src/screens/map/MapScreen.vue', 'utf8');
+    expect(screen).toContain(':static-motion="stand !== null"');
+    expect(board).toContain('clear-l');
+    expect(board).toContain('clear-r');
+    expect(board).toContain('@keyframes fog-part-l');
+    expect(board).toContain('@keyframes fog-part-r');
+    expect(board).toContain('460ms');
+    expect(board).toContain('pointer-events: none');
+    expect(board).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(board).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(board).toContain('var(--motion-k, 1)');
+    expect(board).toContain('lastFogByScope');
+    expect(board).toContain('findNewlyClearedFog');
+  });
+
+  it('К13 (Ц2.8) findNewlyClearedFog: первый вход и повтор без открытий молчат; после матча открытые из fog узлы возвращаются ровно один раз', () => {
+    // Ловит: туман не расходится при возврате на Карту после матча (после размонтирования), запускается при первом входе или повторяется без новых открытий.
+    const before = mapView(input(1)).nodes; // cur=1: stage 1=cur, 2=near, 3..10=fog
+    const afterMatch = mapView(input(3)).nodes; // cur=3: stage 1=done, 2=cur, 3=near, 4..10=fog
+    expect(fogScopeOf(before)).toBe(fogScopeOf(afterMatch));
+    expect(findNewlyClearedFog(undefined, before)).toEqual([]);
+    const prevFog = fogIdsOf(before);
+    expect(prevFog.has('3')).toBe(true);
+    expect(findNewlyClearedFog(prevFog, before)).toEqual([]);
+    expect(findNewlyClearedFog(prevFog, afterMatch)).toEqual([3]);
+    const nextFog = fogIdsOf(afterMatch);
+    expect(findNewlyClearedFog(nextFog, afterMatch)).toEqual([]);
+    // Сброс прогресса (тумана стало больше) не вызывает расхождения
+    expect(findNewlyClearedFog(nextFog, before)).toEqual([]);
   });
 });

@@ -19,7 +19,7 @@ const name = computed(() => (session.player.value.kind === 'ok' ? session.player
 const menu = computed(() => playerMenu({ telegram: ru.system.telegram.url, form: ru.system.form.url, donate: cfg.donate.url }));
 const label = (k: ParentLinkKind): string => (k === 'telegram' ? ru.support.feedback : k === 'form' ? ru.support.form : ru.support.donate);
 const version = APP_VERSION.split('.').slice(0, 2).join('.');
-const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
+const oldUrl = computed(() => oldVersionUrl(import.meta.env.BASE_URL, name.value || undefined));
 
 const root = ref<HTMLElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
@@ -70,8 +70,6 @@ const { open, close, onFocusOut } = usePopover(root, button);
         <a
           v-else
           :href="oldUrl"
-          target="_blank"
-          rel="noopener"
           @click="close()"
         >{{ ru.frame.footer.oldVersion }}</a>
       </template>

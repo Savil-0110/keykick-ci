@@ -140,8 +140,6 @@ globalThis.addEventListener('keydown', onEsc);
             {{ ru.start.fresh.oldBefore }}
             <a
               :href="oldUrl"
-              target="_blank"
-              rel="noopener"
             >{{ ru.start.fresh.oldLink }}</a>
           </p>
           <KeyButton
