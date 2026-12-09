@@ -173,7 +173,7 @@ for (const item of CUP_PLAYING) {
     await expect(frame.locator('.plate .row.next').nth(0)).toHaveText('ладовжалаарфыдровводы')
     await expect(frame.locator('.plate .row.next').nth(1)).toHaveText('дарыоводрадыполыплод')
     await expect(frame.locator('.status .lines')).toContainText(item.row)
-    await expect(frame.locator('.kbh .key.target')).toHaveText('Д')
+    await expect(frame.locator('.kbh .key.target')).toHaveText('д')
     await expectAssets(frame.locator('.scene > .sp'), ['keeper-ready.webp', 'keeper-ready-kit.webp'])
     await expect(frame.getByRole('button', { name: ru.sound.openOn, exact: true })).toBeVisible()
   })
@@ -225,7 +225,7 @@ test('К4.2 Э6.36: итог дня сохраняет вырезку, була�
     '+1 ★ сегодня, всего 24',
     'Пройден: урок 17 «Слова длиннее»',
   ])
-  await expect(strip.locator('.tom')).toHaveText('Завтра — урок 18 «Весь ряд без Э»')
+  await expect(strip.locator('.tom')).toHaveText('Завтра — урок 18 · Весь ряд без «э»')
   expect(await assetNames(strip, 'img.pin')).toEqual(['stationery-1.webp', 'stationery-12.webp'])
   await expect(strip).toHaveCSS('background-image', /strip-paper\.webp/u)
   expect(await actions(strip)).toEqual(['Ещё матч', 'В ДомEnter'])
@@ -293,6 +293,7 @@ for (const viewport of [{ width: 1920, height: 1080, code: 'Э4.50' }, { width: 
     await page.setViewportSize(viewport)
     const frame = await openFrame(page, viewport.code, 'game-mini-tactic.e4-g-mini-tactic', '.mini .pick')
     await expect(frame.locator('.card-t.sel .play')).toHaveText(ru.base.mini.tactic.items.wing.play)
+    await page.waitForTimeout(350)
     await page.keyboard.press('Enter')
     const field = frame.locator('.mini .row.play .field')
     await expect(field).toBeVisible()
@@ -380,12 +381,12 @@ for (const viewport of [{ width: 1920, height: 1080, code: 'Э8.25' }, { width: 
       'Строка слева: правый мизинец',
     ])
     expect(await win.locator('.match .right').evaluateAll((items) => items.map((item) => item.getAttribute('aria-label')))).toEqual([
-      'Строка справа 1: А',
-      'Строка справа 2: Ж',
-      'Строка справа 3: О',
-      'Строка справа 4: Ф',
+      'Строка справа 1: а',
+      'Строка справа 2: ж',
+      'Строка справа 3: о',
+      'Строка справа 4: ф',
     ])
-    await expect(win.locator('.band.miss .say')).toHaveText('✗ Неверная линия: правый указательный — на О, не на Ж')
+    await expect(win.locator('.band.miss .say')).toHaveText('✗ Неверная линия: правый указательный — на о, не на ж')
     await expect(win.getByRole('button', { name: 'Enter — дальше', exact: true })).toBeVisible()
     await expect(win.getByRole('button', { name: /Ответить/u })).toHaveCount(0)
     await expect(win.locator('.prog')).toHaveText('1 из 2раундов')

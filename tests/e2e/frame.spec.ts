@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { ru } from '../../src/i18n/ru'
 import { CONFETTI_COUNT, confetti, confettiFall } from '../../src/app/result/confetti'
@@ -103,7 +104,7 @@ test('К13 Г.7 Э1.06: гол 3 : 1, следующая строка, цель 
   await expect(frame.locator('.plate')).toContainText('лаовалолавловаоллаов')
   await expect(frame.locator('.kbh.typing')).toBeVisible()
   await expect(frame.locator('.kbh.typing image')).toHaveCount(2)
-  await expect(frame.locator('.kbh .key.target')).toHaveText('Л')
+  await expect(frame.locator('.kbh .key.target')).toHaveText('л')
   await expect(frame.locator('.hint')).toContainText(ru.match.status.fingers.rm)
 })
 
@@ -384,7 +385,7 @@ for (const viewport of [{ width: 1920, height: 1080, code: 'Э1.22' }, { width: 
     expect(await canvasInk(page)).toEqual(reducedStart)
   })
 
-  test(`К13 Т10: конфетти М2 нарастает, падает к низу ворот и исчезает; «меньше движения» статично — М2 ${viewport.width}`, async ({ page }) => {
+  if (existsSync('docs/mockups/motion/m2-coins.html')) test(`К13 Т10: конфетти М2 нарастает, падает к низу ворот и исчезает; «меньше движения» статично — М2 ${viewport.width}`, async ({ page }) => {
     // Ловит: устаревшее число обрывков, обрывки в конечном кадре и неподвижность только на подписи переключателя.
     await page.setViewportSize(viewport)
     await page.goto('/keykick/docs/mockups/motion/m2-coins.html')

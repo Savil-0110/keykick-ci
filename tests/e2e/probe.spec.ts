@@ -118,11 +118,11 @@ test('Ловит: Э4.27 — «Три промаха» и В А О Л; игро�
   await page.goto('#/dev/frame/game-keepy.start')
   const start = page.locator('[data-frame="game-keepy.start"] .side')
   await expect(start).toContainText('Три промаха — игра закончилась.')
-  await expect(start.locator('.caps kbd')).toHaveText(['В', 'А', 'О', 'Л'])
+  await expect(start.locator('.caps kbd')).toHaveText(['в', 'а', 'о', 'л'])
 
   await page.goto('#/dev/frame/game-keepy.play')
   const play = page.locator('[data-frame="game-keepy.play"] .side')
-  await expect(play.locator('.caps kbd')).toHaveText(['А', 'О', 'В', 'Л', 'Ы', 'Д'])
+  await expect(play.locator('.caps kbd')).toHaveText(['а', 'о', 'в', 'л', 'ы', 'д'])
 })
 
 test('К5 Т26 · Ловит: base.s27 — пять повторных стартов, первый Мини и настоящие Enter/Space у правил', async ({ page }) => {

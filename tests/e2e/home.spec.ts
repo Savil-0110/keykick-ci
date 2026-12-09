@@ -142,7 +142,7 @@ test('Команда на Доме: Tab и наведение — подпись
 
   // мышь: наведение показывает подпись (слой не перекрыт), щелчок — страница «Игроки»
   await mates.nth(1).hover()
-  await expect(page.getByText(ru.home.team.key.replace('{key}', 'А'))).toBeVisible()
+  await expect(page.getByText(ru.home.team.key.replace('{key}', '«а»'))).toBeVisible()
   await mates.nth(1).click()
   await expect(page).toHaveURL(/#\/locker\?view=players/)
   await expect(page.getByText(ru.album.playersView.title).first()).toBeVisible()
