@@ -6,6 +6,7 @@ export interface LessonItem {
   readonly id: string;
   readonly no: number;
   readonly name: string;
+  readonly current?: boolean;
 }
 
 export type CopyRowState = 'ok' | 'broken' | 'newer' | 'wrong-pid';

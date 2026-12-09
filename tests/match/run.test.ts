@@ -18,7 +18,7 @@ import type { MatchEvent, MatchSave, RunningMatch } from '../../src/engine/match
 import { expectedHit } from '../../src/engine/typing/typing';
 import { keymap } from '../../src/engine/typing/layouts';
 import { attacksText, matchFlow, viewOf } from '../../src/screens/match/view';
-import { shownOf } from '../../src/app/match/effects';
+import { clearGoal, goalLetters, shownOf } from '../../src/app/match/effects';
 import { finishRun, type FinishDeps } from '../../src/app/match/finish';
 import { putFinished, takeFinished } from '../../src/app/match/handoff';
 import { buildStart, comebackLesson, feed, hold, keyEventOf, prepareLessonRun, release, startRun, sync, ui, type Run } from '../../src/app/match/run';
@@ -252,6 +252,20 @@ describe('К-Т9: клавиши и эффекты', () => {
     expect(shownOf(fx, { mute: true })).toMatchObject({ shout: 'goal', sounds: [] });
     expect(shownOf([{ kind: 'goal', side: 'opp', phase: 'half1', index: 1 }]).bump).toBe('rival');
     expect(shownOf([{ kind: 'penalty' }]).penalty).toBe(true);
+  });
+
+  it('К13 072-Т39: веер букв гола сохраняет честный регистр без .toUpperCase(), а clearGoal снимает гол при новом нажатии', () => {
+    // Ловит: .toUpperCase() на веере букв, потерю пробелов/координат, несбрасываемый гол и потерю prevScore.
+    const fx = [{ kind: 'goal', side: 'me', phase: 'half1', index: 0 } as const];
+    const s = shownOf(fx, { goalText: 'Фыв Олд', prevScore: 2 });
+    expect(s).toMatchObject({ shout: 'goal', bump: 'us', goalText: 'Фыв Олд', prevScore: 2 });
+    const letters = goalLetters(s.goalText!);
+    expect(letters.map((l) => l.ch)).toEqual(['Ф', 'ы', 'в', 'О', 'л', 'д']);
+    expect(letters.every((l) => l.size > 0 && l.opacity > 0 && l.stagger >= 0 && l.stagger < 6)).toBe(true);
+    expect(goalLetters('   ')).toEqual([]);
+    expect(clearGoal(s)).toMatchObject({ shout: null, bump: null, goalText: null, prevScore: null });
+    const save = shownOf([{ kind: 'sound', sound: 'save' }]);
+    expect(clearGoal(save)).toBe(save);
   });
 });
 

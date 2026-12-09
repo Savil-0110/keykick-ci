@@ -20,8 +20,8 @@ export interface MatchView {
   line: { n: number; of: number } | null;
   /** Запас ошибок: по шарику на каждую ошибку до гола соперника, `true` — шарик погашен. */
   balls: boolean[];
-  /** Код клавиши-цели (`KeyboardEvent.code`) и половина пробела, если цель — пробел. */
-  target: { code: string; thumb: Thumb | null; finger: string } | null;
+  /** Код клавиши-цели (`KeyboardEvent.code`), флаг Shift и половина пробела, если цель — пробел. */
+  target: { code: string; shift: boolean; thumb: Thumb | null; finger: string } | null;
   /** Знаки строки: напечатано, текущая, следующие строки атаки. */
   typed: { text: string; pos: number } | null;
   next: string[];
@@ -78,7 +78,7 @@ export function viewOf(s: RunningMatch): MatchView {
     score: totalOf(s), // на табло — с голом пенальти (ТЗ-2.6: в звёзды он не идёт, это решает итог)
     line: playing ? { n: s.row + 1, of: attack.rows.length } : null,
     balls: Array.from({ length: s.rules.concedeMin }, (_, i) => i < errors),
-    target: hit === null ? null : { code: hit.key.code, thumb, finger: fingerName(hit.key.finger, thumb) },
+    target: hit === null ? null : { code: hit.key.code, shift: hit.shift, thumb, finger: fingerName(hit.key.finger, thumb) },
     typed: s.typing === null ? null : { text: s.typing.text, pos: s.typing.pos },
     next: playing ? attack.rows.slice(s.row + 1) : [],
     layoutHint: s.typing?.hint === 'layout' ? ru.match.status.layout : null,
@@ -99,7 +99,7 @@ export function withShow(v: MatchView, show: FrameShow | undefined, keymap: Keym
     const key = keymap.byCode.get(show.target);
     if (key === undefined) throw new Error(`withShow: unknown key ${show.target}`);
     const thumb = key.finger === 'th' ? (show.thumb ?? 'right') : null;
-    out.target = { code: key.code, thumb, finger: fingerName(key.finger, thumb) };
+    out.target = { code: key.code, shift: false, thumb, finger: fingerName(key.finger, thumb) };
   }
   return out;
 }

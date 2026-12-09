@@ -33,13 +33,8 @@ const line = (r: LearnRow): string => fill(t.learnLine[r.line], { time: mmss(r.b
         :data-learn="r.id"
       >
         <TierMedal
-          v-if="r.open && r.step > 0"
-          :tier="tier(r.step)"
+          :tier="r.open && r.step > 0 ? tier(r.step) : 0"
           :size="22"
-        />
-        <i
-          v-else
-          class="ring"
         />
         <div class="lt2">
           <b>{{ gameName(r.id) }}</b>
@@ -68,8 +63,6 @@ h2 { margin: 0 0 6px; font-size: 16px; line-height: 1.2; text-shadow: 0 1px 5px 
 .lcs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
 .lc { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 52px; padding: 3px 10px; border-radius: 12px; background: rgb(21 20 58 / 0.85); box-shadow: inset 0 0 0 1.5px var(--border); }
 .lc.ghost { border: 1.5px dashed var(--border); box-shadow: none; background: rgb(21 20 58 / 0.55); color: var(--text-muted); }
-.ring { box-sizing: border-box; flex: none; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 50%; margin: 0 3px; }
-.ghost .ring { border-color: var(--border); }
 .lt2 { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
 .lt2 b { font-size: 14px; }
 .lt2 span { font-size: 11px; color: var(--text-muted); }

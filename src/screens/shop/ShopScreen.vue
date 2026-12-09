@@ -5,10 +5,10 @@
  * (двойной Enter — одна покупка). Esc или «Дом · Esc» — домой. Вторая вкладка (`readonly`) — только просмотр: кнопки погашены.
  */
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
-import { buyPatch, coin, coinParts, shopView, type ShopItem } from '../../app/shop/input';
+import { buyPatch, coin, coinParts, safeShopFrom, shopView, type ShopItem } from '../../app/shop/input';
 import HomeBackdrop from '../../components/home/HomeBackdrop.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
 import CoinIcon from '../../components/kit/CoinIcon.vue';
@@ -26,7 +26,10 @@ import ShopThumb from './ShopThumb.vue';
 
 const t = ru.shop;
 const W = useStageWidth();
+const route = useRoute();
 const router = useRouter();
+const backTo = computed(() => safeShopFrom(route.query.from));
+const goBack = (): void => void router.push(backTo.value);
 const { session, input, data } = useHomeInput();
 const club = computed<Club>(() => data<Club>('club', clubDef.empty()));
 const view = computed(() => (input.value ? shopView(input.value) : null));
@@ -61,7 +64,7 @@ function confirm(): void {
 }
 function onKey(e: KeyboardEvent): void {
   if (e.defaultPrevented) return; // окно покупки уже закрыло себя этим Esc
-  if (e.key === 'Escape' && asking.value === null) void router.push('/home');
+  if (e.key === 'Escape' && asking.value === null) goBack();
   // Enter на экране — главная кнопка: купить мечту, если хватает (в кнопке в фокусе Enter жмёт её сам)
   else if (e.key === 'Enter' && !e.repeat && asking.value === null && !(e.target instanceof HTMLButtonElement) && view.value?.dream?.state === 'can') {
     e.preventDefault();
@@ -85,11 +88,11 @@ onUnmounted(() => {
     />
     <ScreenHead
       :title="t.title"
-      :chips="[`${ru.frame.menu.home} · ${ru.kit.esc}`]"
+      :chips="[`${ru.kit.back} · ${ru.kit.esc}`]"
       :input="input"
       sub="club"
       :coins-link="false"
-      @chip="router.push('/home')"
+      @chip="goBack"
     />
     <div
       v-if="view && input"

@@ -111,7 +111,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
     <div class="scrim" />
     <ScreenHead
       :title="ru.home.houses.museum"
-      :chips="[`${ru.frame.menu.home} · ${ru.kit.esc}`]"
+      :chips="[`${ru.kit.back} · ${ru.kit.esc}`]"
       :input="input"
       sub="club"
       @chip="router.push('/home')"

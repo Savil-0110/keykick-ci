@@ -497,7 +497,7 @@ describe('К5 · Штрафной через стенку', () => {
     const expected = s.words[0]?.[0] as string;
     s = stepFree(s, key('я'), 100);
     expect(s.misses).toEqual([{ reason: 'letter', expected }]);
-    expect(freeMissText(s.misses[0]!)).toBe(`Не та буква — нужна ${expected.toUpperCase()}`);
+    expect(freeMissText(s.misses[0]!)).toBe(`Не та буква — нужна «${expected}»`);
     s = stepFree(s, tick, s.since + cfg.free.wordMs + 1);
     expect(s.misses[1]).toMatchObject({ reason: 'time' });
     expect(freeMissText(s.misses[1]!)).toBe('Не успел');

@@ -5,9 +5,10 @@
  * Монеты — вход в Лавку на любом экране, кроме самой Лавки (`:coins-link="false"`); ярлык «Лист лиги» (`league`) открывает окно поверх экрана.
  * Копилка — подсказкой по наведению. ★ и болельщики не нажимаются, пока нет окна вех (071-Р1).
  */
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useHead, type ClubFacts } from '../../app/head/useHead';
 import { useHeadWin } from '../../app/head/windows';
+import { shopAddress } from '../../app/shop/input';
 import type { HomeInput } from '../../engine/home';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
@@ -34,13 +35,14 @@ const props = withDefaults(
   { title: undefined, sub: 'city', club: undefined, league: false, chips: () => [], coinsLink: true },
 );
 defineEmits<{ chip: [name: string] }>();
+const route = useRoute();
 const router = useRouter();
 const head = useHead(() => props.input, () => props.club);
 const { win, open } = useHeadWin();
 const NB = String.fromCharCode(160);
 const num = (n: number): string => n.toLocaleString('ru-RU').replace(/\s/g, NB);
 const fansLine = (n: number): string => `${num(n)}${NB}${plural(n, ru.home.fansWord)}`;
-const toShop = (): void => void router.push('/shop');
+const toShop = (): void => void router.push(shopAddress(route.fullPath));
 </script>
 
 <template>

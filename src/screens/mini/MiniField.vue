@@ -118,7 +118,7 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
         font-size="28"
         font-weight="800"
         :fill="ink"
-      >{{ (team[i] ?? '').toUpperCase() }}</text>
+      >{{ team[i] ?? '' }}</text>
     </g>
     <g
       class="ball"

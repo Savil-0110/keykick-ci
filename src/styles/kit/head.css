@@ -88,4 +88,10 @@
 .kb-stats .fa {
   color: #a9d4ff;
 }
+/* 072 Т35 (Момент 10): единая минимальная ширина правого чипа («Лист лиги» / «Назад · Esc»), чтобы полоса счётчиков не прыгала */
+.kb-stats .kb-chip {
+  justify-content: center;
+  min-width: 112px;
+  box-sizing: border-box;
+}
 

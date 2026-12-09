@@ -127,7 +127,6 @@ const funHead = computed(() => {
   return fill(t.funHead[v.left === 0 ? 'spent' : v.spent === 0 ? 'full' : 'left'], { n: v.left === 0 ? full : v.left });
 });
 const field = computed(() => input.value?.cur ?? 1);
-const chip = computed(() => `${board.value ? ru.learn.end.base : ru.frame.menu.home} · ${ru.kit.esc}`);
 </script>
 
 <template>
@@ -144,7 +143,7 @@ const chip = computed(() => `${board.value ? ru.learn.end.base : ru.frame.menu.h
     <div class="band" />
     <ScreenHead
       :title="board ? `${ru.home.houses.base} · ${t.recordsSuffix}` : ru.home.houses.base"
-      :chips="[chip]"
+      :chips="[`${ru.kit.back} · ${ru.kit.esc}`]"
       :input="input"
       sub="club"
       @chip="board ? (board = false) : router.push('/home')"

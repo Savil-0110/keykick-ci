@@ -68,7 +68,7 @@ describe('К4: стенд учебных игр 1–8 (067 Т17, Т18)', () => {
     const play = st.flow.play!;
     expect(isFormsPlay(play) && play.s.input.kind === 'match' ? play.s.input.value : []).toEqual([3, 0, 1, null]);
     expect(play.s.misses).toBe(1);
-    expect(st.miss).toMatchObject({ kind: 'formsLink', text: 'Неверная линия: правый указательный — на О, не на Ж' });
+    expect(st.miss).toMatchObject({ kind: 'formsLink', text: 'Неверная линия: правый указательный — на о, не на ж' });
   });
 
   it('К13 Р93/Р144: Э8.27 — итог повтора на Базе после золота, прежний рекорд 0:48 и ноль монет', async () => {

@@ -68,7 +68,7 @@ const same = computed(() => pick.value === props.current || pick.value === '');
         v-for="k in hard"
         :key="k.ch"
       >
-        <span class="pa-cap">{{ k.ch.toUpperCase() }}</span>{{ k.misses }} {{ plural(k.misses, t.keys.errors) }}
+        <span class="pa-cap">{{ k.ch }}</span>{{ k.misses }} {{ plural(k.misses, t.keys.errors) }}
       </li>
     </ul>
     <p

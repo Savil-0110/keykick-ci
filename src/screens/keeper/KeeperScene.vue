@@ -77,7 +77,7 @@ const handY = GATE_PX.y0 - 34;
             class="key"
             :class="{ closed: !s.open, target: i === target }"
             :style="{ left: `${GATE_PX.x0 + i * sw + 3}px`, top: `${GATE_PX.y1 + 7}px`, width: `${sw - 6}px` }"
-          >{{ s.open ? s.key.toUpperCase() : t.closed }}</span>
+          >{{ s.open ? s.key : t.closed }}</span>
         </template>
         <span
           class="hand"

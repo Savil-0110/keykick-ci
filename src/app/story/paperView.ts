@@ -2,7 +2,7 @@
  * Вид выпуска газеты Двора (068 Т7, story.md §2): из фактов (`paperFacts`) и строк `ru.story` — заголовок, подпись «фото», две заметки,
  * рубрика «Знаток Двора», строка «Дальше». Чистая функция, без Vue. Нет данных (0 матчей, нет скорости, нет счёта) — заметка без числа.
  */
-import { fill } from '../home/texts';
+import { fill, fillNoDoubleQuotes } from '../home/texts';
 import { teamLabel } from '../cup/groupView';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
@@ -79,7 +79,7 @@ export function paperView(f: PaperFacts, o: PaperOpts): PaperView {
   const head = f.silver ? t.headSilver : (t.heads[f.n - 1] ?? '');
   const score = f.score === null ? '' : `${f.score.me}:${f.score.opp}`;
   const stats = fill(t.rubric.stats, { tasks: f.tasks, tours: f.medalTours }) + (f.title ? '' : fill(t.rubric.of, { of: f.expertAt })) + '.';
-  const next = o.archive ? t.next.archive : f.next.kind === 'lesson' ? fill(t.next.lesson, { n: f.next.lesson, name: o.lessonName(f.next.lesson) }) : t.next[f.next.kind];
+  const next = o.archive ? t.next.archive : f.next.kind === 'lesson' ? fillNoDoubleQuotes(t.next.lesson, { n: f.next.lesson, name: o.lessonName(f.next.lesson) }) : t.next[f.next.kind];
   return {
     n: f.n,
     pic: f.silver ? 'silver' : (PICS[f.n - 1] ?? 'day1'),

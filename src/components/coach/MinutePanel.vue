@@ -30,7 +30,7 @@ const t = ru.coach;
         class="mk"
       >
         <KeyCap class="cap">
-          {{ k.ch.toUpperCase() }}
+          {{ k.ch }}
         </KeyCap>
         <span>{{ k.pct }}</span>
       </div>

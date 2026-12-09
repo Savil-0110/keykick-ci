@@ -172,4 +172,21 @@ describe('session.bin: «Начать заново» и «Новый клуб» 
     expect(enter({ ...w.session.entryState(), pack: 'ok', route: '#/home', crash: false })).toMatchObject({ kind: 'go' });
     expect(w.session.bin.list('2026-11-19').map((e) => e.pid)).toEqual([w.pid]);
   });
+
+  it('К13 072 Т36: choose обновляет lastPid на устройстве через withLastPlayer; повторный вход тем же игроком rev не растит', async () => {
+    // Ловит: при открытии игрока lastPid не записывается на диск (заставка Э9.01 забывает последнего) или лишний раз инкрементит rev.
+    const w = await withClub();
+    expect(w.session.device.value.kind === 'ok' && w.session.device.value.value.lastPid).toBe(w.pid);
+    const rev1 = w.session.device.value.kind === 'ok' ? w.session.device.value.value.rev : -1;
+    await w.session.choose(w.pid);
+    expect(w.session.device.value.kind === 'ok' ? w.session.device.value.value.rev : -1).toBe(rev1);
+
+    const added = await w.session.add({ name: 'Миша' });
+    expect(added.ok).toBe(true);
+    if (!added.ok) return;
+    await w.session.choose(added.pid);
+    expect(w.session.device.value.kind === 'ok' && w.session.device.value.value.lastPid).toBe(added.pid);
+    const onDisk = w.store.loadDevice();
+    expect(onDisk.kind === 'ok' && onDisk.device.lastPid).toBe(added.pid);
+  });
 });

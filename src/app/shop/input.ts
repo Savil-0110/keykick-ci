@@ -52,3 +52,16 @@ export const coin = (n: number): string => `${n}${String.fromCharCode(160)}${ru.
 
 /** Разбивает строку с символом монеты `ru.shop.coin` на части для вставки `CoinIcon` (24.11 п. 5). */
 export const coinParts = (text: string): string[] => text.split(ru.shop.coin);
+
+/** Безопасный адрес возврата из Лавки (072 Т35, Момент 10): только внутренний путь, не сама Лавка и не внешний URL; иначе `/home`. */
+export function safeShopFrom(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/home';
+  const path = value.split(/[?#]/, 1)[0];
+  return path === '/shop' || path === '' ? '/home' : value;
+}
+
+/** Адрес Лавки с источником перехода из `ScreenHead`; для `/home` и самой Лавки лишний query не вешаем. */
+export function shopAddress(from: string): string {
+  const safe = safeShopFrom(from);
+  return safe === '/home' ? '/shop' : `/shop?from=${encodeURIComponent(safe)}`;
+}

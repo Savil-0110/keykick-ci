@@ -133,15 +133,15 @@ describe('068-Т5: вкладка «Группа» — ячейки таблиц
     expect(ordinary.where).toBe(fill(ru.home.away, { rival: rivalName('Парковой') }));
   });
 
-  it('068-Т5-К13 / 4.18: при совпадении соперник — «двор на …», панель — «с двором на …»; смена имени сразу убирает подмену', () => {
-    // Ловит: две одинаковые строки, скобки с улицей и неполное «с двором» в панели; повторное имя после переименования.
+  it('068-Т5-К13 / 4.18 / К40.2: при nameClash в таблице группы — «Двор» + «на <улице>», в «Остальных группах» — компактно «на <улице>», панель — «с двором на …»', () => {
+    // Ловит: две одинаковые строки, пустую вторую строку sub при nameClash в GroupTable или длинное «двор на …» в мини-строке OtherGroups.
     const g = groupScreen(cupView(emptyCup(), ctx({ cur: 10, dayN: 3 })), { cur: 10, dayN: 3 }, 'Импульс');
     expect(g.rows.find((r) => r.our)!.name).toBe('Импульс');
-    expect(g.others.find((x) => x.letter === 'E')!.rows.map((r) => r.name)).toContain(rivalName('Озёрной'));
+    expect(g.others.find((x) => x.letter === 'E')!.rows.map((r) => r.name)).toContain('на Озёрной');
     const c = groupScreen(cupView(emptyCup(), ctx({ cur: 10, dayN: 3 })), { cur: 10, dayN: 3 }, 'Гранит');
     const clash = c.rows.find((r) => r.emblem === emblemKey('granit'))!;
-    expect(clash.name).toBe(rivalName('Строителей'));
-    expect(clash.sub).toBe('');
+    expect(clash.name).toBe(ru.match.board.rivalShort);
+    expect(clash.sub).toBe('на Строителей');
     expect(c.next!.withOpp).toBe('с двором на Строителей');
     const renamed = groupScreen(cupView(emptyCup(), ctx({ cur: 10, dayN: 3 })), { cur: 10, dayN: 3 }, 'Прогресс');
     const ordinary = renamed.rows.find((r) => r.emblem === emblemKey('granit'))!;

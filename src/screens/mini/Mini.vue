@@ -146,7 +146,7 @@ const flashText = computed(() => {
   const pulse = tacticPulse.value;
   return pulse !== null && now.value - pulse.at < 1600 ? t.tactic.flash[pulse.id] : null;
 });
-const carrierKey = computed(() => (team.value[holder.value] ?? '').toUpperCase());
+const carrierKey = computed(() => team.value[holder.value] ?? '');
 const recordText = computed(() => fill(ru.base.memo.record, { v: best.value === null ? k.noBestShort : bestText.value }));
 const result = computed(() => (game.value === null ? 'lose' : miniResult(game.value)));
 /** Заголовок итога: победа и ничья — общие слова результата, «Не повезло» — из макета (Э4.24). */
@@ -209,7 +209,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
           <ul class="list">
             <li>
               <KeyCap class="big">
-                {{ (team[1] ?? '').toUpperCase() }}
+                {{ team[1] ?? '' }}
               </KeyCap> — {{ t.pass }}
             </li>
             <li>
@@ -225,7 +225,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
               :key="c"
               class="big"
             >
-              {{ c.toUpperCase() }}
+              {{ c }}
             </KeyCap>
           </p>
           <template #note>
@@ -281,7 +281,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
               :key="c"
               class="big"
             >
-              {{ c.toUpperCase() }}
+              {{ c }}
             </KeyCap> — {{ t.pass }}
           </li>
           <li>

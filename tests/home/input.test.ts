@@ -373,15 +373,15 @@ describe('совет тренера на Доме (071 Т6, Р13)', () => {
 
   it('К.1.5 Ловит: совет шлёт на закрытую Базу — урок 3 (свежие В и Л), трудные А и О, База закрыта: совет по свежим клавишам урока, не по трудным', () => {
     const got = tipText(hard, emptyForm(), lesson(3), false);
-    expect(got).toBe(fill(ru.home.coach.tipLesson, { keys: 'В и Л' }));
+    expect(got).toBe(fill(ru.home.coach.tipLesson, { keys: '«в» и «л»' }));
     expect(got).not.toContain('Баз');
-    expect(got).not.toContain('А и О');
+    expect(got).not.toContain('«а» и «о»');
   });
 
   it('К.1.5 Г.33: трудные клавиши раздела `coach` и открытая База — совет с отсылкой к Минуте, клавиши — из раздела, а не «Ы и Ж»', () => {
     // Ловит: совет — постоянная строка «Ы и Ж…» (Г.33).
     const got = tipText(hard, emptyForm(), lesson(6), true);
-    expect(got).toBe(fill(ru.home.coach.tip, { keys: 'А и О' }));
+    expect(got).toBe(fill(ru.home.coach.tip, { keys: '«а» и «о»' }));
     expect(got).toContain('Минута тренера');
   });
 

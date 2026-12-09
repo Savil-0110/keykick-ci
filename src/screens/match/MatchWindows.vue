@@ -76,7 +76,7 @@ const goldTime = (id: string): string => mmss((GAMES.find((g) => g.id === id)?.t
         {{ t.intro.newKeys }}: <span class="letters"><b
           v-for="k in [...info.keys]"
           :key="k"
-        >{{ k.toUpperCase() }}</b></span>
+        >{{ k }}</b></span>
       </p>
     </div>
     <div class="flow">

@@ -11,7 +11,7 @@ export const base = {
     mini: { name: 'Мини-футбол', unit: { one: 'победа подряд', few: 'победы подряд', many: 'побед подряд' } },
     free: { name: 'Штрафной через стенку' },
     memo: { name: 'Мемори формы', unit: { one: 'ход', few: 'хода', many: 'ходов' } },
-    keeper: { name: 'Вратарь ФЫВА ОЛДЖ', closedName: 'Вратарь', unit: { one: 'сейв из 20', few: 'сейва из 20', many: 'сейвов из 20' }, startUnit: { one: 'сейв', few: 'сейва', many: 'сейвов' } },
+    keeper: { name: 'Вратарь «фыва олдж»', closedName: 'Вратарь', unit: { one: 'сейв из 20', few: 'сейва из 20', many: 'сейвов из 20' }, startUnit: { one: 'сейв', few: 'сейва', many: 'сейвов' } },
     /** Строка под правилами на старте игр на интерес (Мемори, Вратарь; у Чеканки — в итоге, `keepy.noCoins`). */
     noCoins: 'Монет за игру нет: награда — рекорд.',
     howTo: 'Как играть',
@@ -181,7 +181,7 @@ export const base = {
     goals: 'Голов',
     time: 'Время',
     over: 'Серия закончена!',
-    miss: { letter: 'Не та буква — нужна {letter}', time: 'Не успел' },
+    miss: { letter: 'Не та буква — нужна «{letter}»', time: 'Не успел' },
     missShort: { letter: 'буква' },
   },
 } as const;

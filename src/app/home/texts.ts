@@ -16,6 +16,15 @@ const num = (n: number): string => n.toLocaleString('ru-RU').replace(/\s/g, NB);
 /** Подстановка `{x}` в строку i18n. */
 export const fill = (s: string, vars: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
 
+/** Подстановка без двойных ёлочек `««…` / `…»»` (072 Т37): если значение уже содержит ёлочки, внешние `«{key}»` не добавляются. */
+export function fillNoDoubleQuotes(tpl: string, vars: Record<string, string | number>, key = 'name'): string {
+  const val = String(vars[key] ?? '');
+  const safe = val.includes('«') || val.includes('»')
+    ? tpl.replace(` «{${key}}»`, ` · {${key}}`).replace(`«{${key}}»`, `{${key}}`)
+    : tpl;
+  return fill(safe, vars);
+}
+
 /** «двор на <улица>» с неразрывным пробелом после «двор»: подпись не рвётся после первого слова. `street` — улица в родительном падеже. */
 export const rivalName = (street: string): string => fill(t.rival, { street }).replace(' ', NB);
 const whereOf = (home: boolean, street: number): string => fill(home ? t.homeGame : t.away, { rival: rivalName(streetName(street)) });

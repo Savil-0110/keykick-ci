@@ -53,6 +53,7 @@ export type Entry =
   | { kind: 'pack'; state: Exclude<PackKind, 'ok'> };
 
 /** Адреса, которым не нужны ни игрок, ни пакет. */
+export const SPLASH = '#/';
 export const START = '#/start';
 export const WHO = '#/who';
 export const PARENT = '#/parent';
@@ -65,6 +66,12 @@ function pathOf(route: string): string {
   const cut = route.indexOf('?');
   return cut < 0 ? route : route.slice(0, cut);
 }
+
+/** Адрес титульной заставки входа `#/` (072 Т36, Момент 12, П17). */
+export const isSplashRoute = (route: string): boolean => {
+  const p = pathOf(route);
+  return p === '' || p === '#' || p === SPLASH;
+};
 
 /** Адрес страницы родителя (`#/parent`, `#/parent?tab=x`): вкладка только смотрит, игрока не берёт (063-Р59). */
 export const isParentRoute = (route: string): boolean => {
@@ -90,6 +97,7 @@ export function enter(input: EntryInput): Entry {
 
   if (input.device === 'newer') return { kind: 'help', why: 'device-newer' };
   if (input.device === 'broken') return { kind: 'help', why: 'device-broken' };
+  if (isSplashRoute(input.route)) return { kind: 'stay' };
   if (input.device === 'absent' || input.device === 'denied' || input.players.length === 0) {
     return path === START ? { kind: 'stay' } : { kind: 'go', to: START };
   }

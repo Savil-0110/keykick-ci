@@ -65,7 +65,7 @@ export function cupMatchInfo(view: CupView, round: RoundKey, weak: string, playe
   const replay = item.state === 'replay';
   const tail = replay ? ` · ${group ? t.replayGroup : t.replayKo}` : '';
   const letter = view.groups[view.ours]!.letter;
-  const lessonLine = weak === '' ? t.lessonLinePlain : fill(t.lessonLine, { keys: [...weak.toUpperCase()].join(' ') });
+  const lessonLine = weak === '' ? t.lessonLinePlain : fill(t.lessonLine, { keys: [...weak.toLowerCase()].join(' ') });
   // Кубок уже взят (повтор, ТЗ-8.13, Э5.42): первой строкой — что награды не повторяются, дальше правило плей-офф
   const rules = view.title === 'gold' ? [ru.cup.screen.titleNote, t.rules.extra] : group ? [t.rulesGroup.draw, t.rulesGroup.replay, t.rules.noStars] : [t.rules.extra, t.rules.replay, t.rules.noStars];
   return {

@@ -19,6 +19,17 @@
   color: var(--text);
 }
 /* логотип целиком: 34 px в полосе 40 px, по 3 px сверху и снизу — ничего не срезано */
+.kb-top .logo-link {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.kb-top .logo-link:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
 .kb-top .logo {
   display: block;
   height: 34px;

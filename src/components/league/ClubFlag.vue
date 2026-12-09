@@ -4,11 +4,17 @@
  * древко белое, без навершия (ТАБУ: ни жёлтого, ни золотого). Две меры: полный (на картинке Двора, 56×80 единиц, с тенью у основания)
  * и малый (флажок на шкале Пути, 20×18, короткое древко). Размер — `scale` (px сцены на единицу полотна).
  */
+import { computed } from 'vue';
 import { artFiles } from '../../art/assets';
 
-const props = withDefaults(defineProps<{ fill: string; mini?: boolean; scale?: number; glow?: boolean; glowScale?: number }>(), { mini: false, scale: 1, glow: false, glowScale: 1 });
+const props = withDefaults(
+  defineProps<{ fill: string; mini?: boolean; scale?: number; glow?: boolean; glowScale?: number; glowOpacity?: number | undefined }>(),
+  { mini: false, scale: 1, glow: false, glowScale: 1, glowOpacity: undefined },
+);
 const base = import.meta.env.BASE_URL;
 const crest = `${base}${artFiles.iconCrest}`;
+/** Прозрачность свечения у основания (0..1): поддерживает плавный кроссфейд с тенью при перелёте флага. */
+const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (props.glow ? 1 : 0))));
 </script>
 
 <template>
@@ -18,9 +24,9 @@ const crest = `${base}${artFiles.iconCrest}`;
     :height="80 * props.scale"
     viewBox="0 0 56 80"
     aria-hidden="true"
-    :overflow="glow ? 'visible' : undefined"
+    :overflow="glowAlpha > 0 ? 'visible' : undefined"
   >
-    <defs v-if="glow">
+    <defs v-if="glowAlpha > 0">
       <radialGradient id="club-flag-glow">
         <stop
           offset="0"
@@ -40,8 +46,9 @@ const crest = `${base}${artFiles.iconCrest}`;
       </radialGradient>
     </defs>
     <g
-      v-if="glow"
+      v-if="glowAlpha > 0"
       class="club-glow"
+      :style="glowAlpha < 1 ? { opacity: glowAlpha } : undefined"
     >
       <circle
         cx="6"
@@ -57,12 +64,13 @@ const crest = `${base}${artFiles.iconCrest}`;
       />
     </g>
     <ellipse
-      v-if="!glow"
+      v-if="glowAlpha < 1"
       cx="6"
       cy="78"
       rx="11"
       ry="3"
       fill="rgb(0 0 0 / 0.5)"
+      :style="glowAlpha > 0 ? { opacity: 1 - glowAlpha } : undefined"
     />
     <rect
       x="4.5"

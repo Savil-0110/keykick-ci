@@ -149,7 +149,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         :sub="ru.kit.esc"
         @click="emit('close')"
       >
-        {{ ru.handsHelp.back }}
+        {{ ru.kit.back }}
       </KeyButton>
     </template>
   </KitModal>

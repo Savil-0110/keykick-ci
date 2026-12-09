@@ -127,7 +127,7 @@ const clock = computed(() => clockText(leftMs.value));
 const total = computed(() => run.value?.ms ?? 60000);
 const correct = computed(() => props.frame?.play?.correct ?? run.value?.stats.correct ?? 0);
 const errors = computed(() => props.frame?.play?.errors ?? run.value?.stats.errors ?? 0);
-const target = computed(() => (line.value.text[line.value.pos] ?? '').toUpperCase());
+const target = computed(() => line.value.text[line.value.pos] ?? '');
 const fingerName = (ch: string): string => {
   const f = fingerOf(ch);
   return f === null ? '' : (ru.match.status.fingers[f as keyof typeof ru.match.status.fingers] ?? '');
@@ -145,7 +145,7 @@ const noHead = computed(() => input.value === null);
     <div class="dim" />
     <ScreenHead
       :title="t.title"
-      :chips="[`${ru.learn.end.base} · ${ru.kit.esc}`]"
+      :chips="[`${ru.kit.back} · ${ru.kit.esc}`]"
       :input="input"
       sub="club"
       @chip="leave"
@@ -182,7 +182,7 @@ const noHead = computed(() => input.value === null);
           class="tile"
         >
           <KeyCap class="big">
-            {{ k.ch.toUpperCase() }}
+            {{ k.ch }}
           </KeyCap>
           <b class="acc">{{ pct(k.permille) }}</b>
           <span class="rank"><TierMedal
@@ -264,7 +264,7 @@ const noHead = computed(() => input.value === null);
           class="res"
         >
           <KeyCap class="big sm">
-            {{ k.before.ch.toUpperCase() }}
+            {{ k.before.ch }}
           </KeyCap>
           <span class="was"><TierMedal
             :tier="tier(k.before.rank)"

@@ -24,6 +24,8 @@ const keys = computed<string[][]>(() => KEYS[props.game] ?? [[t.side.mouse]]);
 const stakeParts = computed(() => t.side.stake.replace('{n}', String(props.stake)).replace('{coins}', plural(props.stake, ru.result.purse.coins)).split('{coin}'));
 const rule = (i: number): string => (t.tiers.rules[i] ?? '').replace('{time}', props.goldTime);
 const tierOf = (i: number): 1 | 2 | 3 => (i === 0 ? 1 : i === 1 ? 2 : 3);
+/** Спортивный порядок сверху вниз: Золото → Серебро → Бронза (072 Т39, Момент 6). */
+const LADDER_ORDER = [2, 1, 0] as const;
 const shown = computed(() => (props.progress ? Math.min(props.progress.at + 1, props.progress.total) : 0));
 </script>
 
@@ -79,13 +81,13 @@ const shown = computed(() => (props.progress ? Math.min(props.progress.at + 1, p
     </div>
     <div class="ladder">
       <div
-        v-for="(state, i) in ladder"
+        v-for="i in LADDER_ORDER"
         :key="i"
         class="step"
-        :class="state"
+        :class="ladder[i]"
       >
         <TierMedal :tier="tierOf(i)" />
-        <b>{{ ru.school.medal[i + 1] }}</b><span>{{ rule(i) }}</span><em v-if="state === 'lost'">✗</em>
+        <b>{{ ru.school.medal[i + 1] }}</b><span>{{ rule(i) }}</span><em v-if="ladder[i] === 'lost'">✗</em>
       </div>
     </div>
     <template v-if="mode !== 'end'">

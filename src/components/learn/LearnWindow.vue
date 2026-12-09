@@ -63,7 +63,7 @@ watch(() => props.flow, (f) => void ((cur.value = f), (miss.value = props.miss ?
 const f = computed(() => cur.value);
 const name = computed(() => gameName(f.value.game));
 const goldTime = computed(() => mmss((GAMES.find((g) => g.id === f.value.game)?.t ?? 0) * 1000));
-const letter = computed(() => (f.value.ctx.learned[0] ?? '').toUpperCase());
+const letter = computed(() => f.value.ctx.learned[0] ?? '');
 const isNew = computed(() => f.value.step === 'start' && props.before.step === 0 && props.before.best === null);
 const end = computed(() => (f.value.step === 'end' ? endOf(f.value, props.before) : null));
 const time = computed(() => mmss(f.value.run?.ms ?? (f.value.run ? (props.frozenNow ?? tick.value) - f.value.run.startedAt : 0)));
@@ -176,6 +176,15 @@ onBeforeUnmount(() => {
           v-if="school"
           class="school"
         >{{ t.schoolLink.replace('{kind}', school) }}</span>
+        <KeyButton
+          v-if="f.step === 'play'"
+          quiet
+          class="head-close"
+          :sub="ru.kit.esc"
+          @click="emit('close')"
+        >
+          {{ ru.kit.close }}
+        </KeyButton>
       </div>
       <p class="lead">
         <b v-if="lead.bold">{{ lead.bold }}</b>{{ lead.rest }}
@@ -349,6 +358,7 @@ onBeforeUnmount(() => {
 .ico { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.5); }
 .school { align-self: flex-end; margin-bottom: 4px; font-size: 15px; font-weight: 700; color: #8fe3a8; }
 .head h2 { margin: 0; font-size: 26px; line-height: 1; text-shadow: none; }
+.head-close { margin-left: auto; flex: none; }
 .lead { margin: 0; font-size: 16px; color: var(--text-muted); }
 .lead b { color: var(--text); }
 .body { display: grid; grid-template-columns: 1fr 286px; grid-template-rows: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }

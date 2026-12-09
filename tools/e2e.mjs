@@ -9,8 +9,13 @@ import { fileURLToPath } from 'node:url'
 import { runBinSync, spawnBin } from './lib/exec.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const rawArgs = process.argv.slice(2)
+const noBuild = rawArgs.includes('--no-build')
+const pwArgs = rawArgs.filter((a) => a !== '--no-build')
 const hasRam = process.platform === 'win32' && fs.existsSync('R:\\')
-const pwDist = hasRam ? 'R:\\Temp\\pw-dist' : path.join(root, 'node_modules/.cache/pw-dist')
+const defaultDist = hasRam ? 'R:\\Temp\\pw-dist' : path.join(root, 'node_modules/.cache/pw-dist')
+const envDist = process.env.PW_DIST_DIR ? path.resolve(root, process.env.PW_DIST_DIR) : null
+const pwDist = envDist ?? (noBuild && fs.existsSync(path.join(root, 'dist', 'index.html')) ? path.join(root, 'dist') : defaultDist)
 
 const RAM_DIRS = [
   'R:\\Temp\\pw-tmp',
@@ -28,7 +33,7 @@ if (hasRam) {
   env.TMP = 'R:\\Temp\\pw-tmp'
   env.KK_CACHE_DIR = 'R:\\kk-cache\\e2e'
   env.NODE_COMPILE_CACHE = 'R:\\kk-cache\\v8'
-} else {
+} else if (!noBuild) {
   fs.mkdirSync(pwDist, { recursive: true })
 }
 
@@ -44,13 +49,18 @@ function buildStamp() {
 }
 
 const stampFile = path.join(pwDist, '.stamp')
-const wantStamp = buildStamp()
-const reuseDist = wantStamp !== null && fs.existsSync(path.join(pwDist, 'index.html')) && fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8') === wantStamp
+const wantStamp = noBuild ? null : buildStamp()
+const hasDist = fs.existsSync(path.join(pwDist, 'index.html'))
+const reuseDist = noBuild || (wantStamp !== null && hasDist && fs.existsSync(stampFile) && fs.readFileSync(stampFile, 'utf8') === wantStamp)
 
 let status = 1
 try {
   let buildOk = reuseDist
-  if (!reuseDist) {
+  if (noBuild && !hasDist) {
+    console.error(`Сборка не найдена в ${pwDist} (передан --no-build)`)
+    buildOk = false
+    status = 1
+  } else if (!reuseDist) {
     const build = runBinSync('vite', ['build', '--outDir', pwDist, '--emptyOutDir'], {
       cwd: root,
       stdio: 'inherit',
@@ -62,7 +72,7 @@ try {
   }
   if (buildOk) {
     status = await new Promise((resolve) => {
-      const child = spawnBin('playwright', ['test', ...process.argv.slice(2)], {
+      const child = spawnBin('playwright', ['test', ...pwArgs], {
         cwd: root,
         stdio: 'inherit',
         env,

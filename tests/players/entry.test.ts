@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { hasV1Keys } from '../../src/app/players/v1';
 import { createKeyValue } from '../../src/app/save/storage';
 import { enter, type EntryInput } from '../../src/engine/players/entry';
+import { createPlayer } from '../../src/engine/save/envelope';
+import { SECTIONS } from '../../src/app/save/sections';
+import { buildSplashCards, pickSplashPlayer } from '../../src/screens/start/splashModel';
 import { MemStorage } from '../fixtures/storageKit';
 
 const base = (over: Partial<EntryInput> = {}): EntryInput => ({
@@ -70,10 +73,35 @@ describe('охрана входа (К9)', () => {
     expect(enter(base({ pack: 'offline', device: 'absent', players: [], tabPid: undefined, player: 'none', route: '#/start' }))).toEqual({ kind: 'stay' });
   });
 
-  it('К9: пустой адрес при готовом игроке ведёт в Дом', () => {
-    // Ловит: вход по голому адресу сайта оставляет пустую страницу.
-    expect(enter(base({ route: '' }))).toEqual({ kind: 'go', to: '#/home' });
-    expect(enter(base({ route: '#/' }))).toEqual({ kind: 'go', to: '#/home' });
+  it('К13 (072 Т36): пустой адрес и #/ остаются на живой заставке П17 и для игрока, и для чистого устройства; сбой и телефон — выше', () => {
+    // Ловит: заставка #/ перенаправляется на /home или /start, мешая Э9.01/Э9.02 и клику по логотипу.
+    expect(enter(base({ route: '' }))).toEqual({ kind: 'stay' });
+    expect(enter(base({ route: '#/' }))).toEqual({ kind: 'stay' });
+    expect(enter(base({ device: 'absent', players: [], tabPid: undefined, player: 'none', route: '#/' }))).toEqual({ kind: 'stay' });
+    expect(enter(base({ device: 'broken', players: [], tabPid: undefined, player: 'none', route: '#/' }))).toEqual({ kind: 'help', why: 'device-broken' });
+    expect(enter(base({ phone: true, route: '#/' }))).toEqual({ kind: 'go', to: '#/phone' });
+    expect(enter(base({ crash: true, route: '#/' }))).toEqual({ kind: 'crash' });
+  });
+});
+
+describe('живая заставка входа П17 (072 Т36)', () => {
+  it('К13 072 Т36: карточка заставки выбирает lastPid с надетой формой и звёздами; без игроков — null (Э9.02)', () => {
+    // Ловит: на Э9.01 показан не последний игрок, потерян wornLook/звёзды или чистое устройство Э9.02 падает на пустом списке.
+    const p1 = createPlayer({ pid: 'p1', name: 'Саша' }, SECTIONS);
+    const p2 = createPlayer({ pid: 'p2', name: 'Миша' }, SECTIONS);
+    const p2Course = { ...(p2.sections['course:ru']!.data as { lessons: Record<string, { stars: number }> }), lessons: { 'ru.yard.ao': { stars: 3 }, 'ru.yard.vl': { stars: 2 } } };
+    p2.sections['course:ru'] = { ...p2.sections['course:ru']!, data: p2Course };
+    const dev = { kind: 'keykick-device' as const, fmt: 1, rev: 3, players: [{ pid: 'p1', order: 0 }, { pid: 'p2', order: 1 }], uiLang: 'ru', sound: {}, parent: { gate: 'none' }, lastPid: 'p2' };
+
+    const cards = buildSplashCards(dev, [p2, p1]);
+    expect(cards.map((c) => c.pid)).toEqual(['p1', 'p2']);
+    const active = pickSplashPlayer(dev, cards);
+    expect(active?.pid).toBe('p2');
+    expect(active?.stars).toBe(5);
+    expect(active?.look.kit).toBeDefined();
+    expect(pickSplashPlayer(dev, cards, 'p1')?.pid).toBe('p1');
+    expect(pickSplashPlayer({ ...dev, lastPid: 'missing' }, cards)?.pid).toBe('p1');
+    expect(pickSplashPlayer(null, [])).toBeNull();
   });
 });
 

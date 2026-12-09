@@ -202,7 +202,7 @@ describe('К5 · вид игры: сыграна сегодня, последн�
 describe('К22 · имя закрытой игры', () => {
   it('К22 закрытая игра — название без клавиш («Вратарь»), открытая — полное; у игр без клавиш в названии разницы нет', () => {
     expect(funName('keeper', true)).toBe('Вратарь');
-    expect(funName('keeper', false)).toBe('Вратарь ФЫВА ОЛДЖ');
+    expect(funName('keeper', false)).toBe('Вратарь «фыва олдж»');
     expect(funName('free', true)).toBe(funName('free', false));
   });
 });

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ENTER_DELAY, cycleIndex, enterAllowed } from '../../src/components/panel/focusCycle';
 import { createLayerStack } from '../../src/components/panel/layerStack';
 import { clipName, oldVersionUrl } from '../../src/components/shell/footer';
+import { logoCanGoSplash } from '../../src/components/shell/logo';
 import { STAGE_WIDE_MAX, isNarrowStage, stageInsetOf, stageScale } from '../../src/components/shell/stageScale';
 import { offOf, sceneLeftOf } from '../../src/components/home/geometry';
 import { headerInsetOf } from '../../src/components/home/useStageWidth';
@@ -15,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { breakAddress, breakClockText, breakPathFree, guardBreak, safeBreakFrom } from '../../src/app/break/guard';
 import { guardRoute, type EntrySource } from '../../src/app/router/guard';
 import { houseLockedOf } from '../../src/app/router/houseLock';
+import { safeShopFrom, shopAddress } from '../../src/app/shop/input';
 import { emptyDay } from '../../src/engine/day/section';
 import type { Status } from '../../src/app/save/session';
 import type { EntryInput } from '../../src/engine/players/entry';
@@ -87,10 +89,15 @@ describe('сцена-масштаб (К7)', () => {
 
     const header = src('src/components/shell/ShellHeader.vue');
     expect(header).toContain('props.inset === undefined ? stageInsetOf(stageWidth.value) : props.inset');
+    expect(header).toContain('paddingLeft: `${10 + effectiveInset}px`');
+    expect(header).toContain('paddingRight: `${8 + effectiveInset}px`');
+    expect(header).not.toContain('left: `${effectiveInset}px`');
 
     const headCss = src('src/styles/kit/head.css');
     expect(headCss).toContain('left: calc(var(--stage-inset, 0px) + 16px);');
     expect(headCss).toContain('right: calc(var(--stage-inset, 0px) + 16px);');
+    expect(headCss).toContain('.kb-stats .kb-chip');
+    expect(headCss).toContain('min-width: 112px;');
 
     expect(src('src/components/home/HomeScene.vue')).toContain('stageInsetOf(props.width)');
     expect(src('src/components/home/HomeScene.vue')).toContain('sceneLeftOf(props.width)');
@@ -371,5 +378,89 @@ describe('шапка первого запуска (067 Т22, Р288)', () => {
     const card = source('src/components/club/CoachCard.vue');
     expect(card).toContain('.ccard.sel');
     expect(card).toContain('border-color: #fff');
+  });
+});
+
+describe('072 Т35 (Ц3.2): единые шапки, честный возврат Лавки и «Закрыть · Esc» в модалках', () => {
+  const source = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+  it('К13 072 Т35: честный возврат Лавки помнит экран-источник, не допускает /shop→/shop и внешних адресов', () => {
+    // Ловит: возврат из Лавки всегда на /home, петлю /shop?from=/shop и открытый редирект.
+    expect(shopAddress('/school')).toBe('/shop?from=%2Fschool');
+    expect(shopAddress('/locker?view=players')).toBe('/shop?from=%2Flocker%3Fview%3Dplayers');
+    expect(shopAddress('/base')).toBe('/shop?from=%2Fbase');
+    expect(shopAddress('/home')).toBe('/shop');
+    expect(shopAddress('/shop')).toBe('/shop');
+    expect(shopAddress('/shop?from=/school')).toBe('/shop');
+
+    expect(safeShopFrom('/school')).toBe('/school');
+    expect(safeShopFrom('/locker?view=players')).toBe('/locker?view=players');
+    expect(safeShopFrom(undefined)).toBe('/home');
+    for (const bad of ['', '/shop', '/shop?x=1', 'https://evil.example', '//evil.example', '/\\evil', ['/school']]) {
+      expect(safeShopFrom(bad), String(bad)).toBe('/home');
+    }
+    expect(source('src/components/league/ScreenHead.vue')).toContain('shopAddress(route.fullPath)');
+    expect(source('src/screens/shop/ShopScreen.vue')).toContain('safeShopFrom(route.query.from)');
+  });
+
+  it('К13 072 Т35: единая правая кнопка «Назад · Esc» во всех зданиях и играх Базы, исключение — TourScreen; Школа без «Дом › »', () => {
+    // Ловит: возврат разнобоя «Дом · Esc» / «На Базу · Esc», потерю «Выйти из тура» и лишний префикс «Дом › » в Школе.
+    const screens = [
+      'src/screens/shop/ShopScreen.vue',
+      'src/screens/album/LockerScreen.vue',
+      'src/screens/school/SchoolScreen.vue',
+      'src/screens/museum/MuseumScreen.vue',
+      'src/screens/base/BaseScreen.vue',
+      'src/screens/coach/CoachScreen.vue',
+    ];
+    for (const file of screens) {
+      const code = source(file);
+      expect(code, file).toContain('`${ru.kit.back} · ${ru.kit.esc}`');
+      expect(code, file).not.toContain('`${ru.frame.menu.home} · ${ru.kit.esc}`');
+      expect(code, file).not.toContain('`${ru.learn.end.base} · ${ru.kit.esc}`');
+    }
+    expect(source('src/screens/fun/FunHead.vue')).toContain('{{ ru.kit.back }} · {{ ru.kit.esc }}');
+    expect(source('src/screens/school/TourScreen.vue')).toContain('{{ t.exit }} <kbd>{{ ru.kit.esc }}</kbd>');
+    expect(source('src/screens/school/SchoolScreen.vue')).toContain(':title="ru.home.houses.school"');
+    expect(source('src/screens/school/SchoolScreen.vue')).not.toContain('ru.frame.menu.home} ›');
+  });
+
+  it('К13 072 Т35: системная кнопка «Закрыть · Esc» в шапке HandsHelpModal (+ .seg 44px) и в активном раунде LearnWindow', () => {
+    // Ловит: пропажу кнопки закрытия мышью в #head справки, узкую 8px зону клика .seg и слепую зону в play-шаге LearnWindow.
+    const help = source('src/components/keyboard/HandsHelpModal.vue');
+    expect(help).toContain('<template #head>');
+    expect(help).toContain('{{ ru.kit.close }}');
+    expect(help).toContain('.seg::before');
+    expect(help).toContain('height: 44px;');
+
+    const learn = source('src/components/learn/LearnWindow.vue');
+    expect(learn).toContain("v-if=\"f.step === 'play'\"");
+    expect(learn).toContain('{{ ru.kit.close }}');
+  });
+
+  it('К13 072 Т36: кликабельный логотип в ShellHeader ведёт на #/ вне матча/тура/раунда и заблокирован в игре; PlayerMenu открывает общее окно «Что нового»', () => {
+    // Ловит: логотип не кликается с Дома/Карты, выкидывает ребёнка посреди матча/тура/мини-игры или пункт «Что нового» в PlayerMenu снова стал неактивной строкой.
+    for (const r of ['home', 'map', 'cup', 'path', 'club', 'locker', 'shop', 'museum', 'school', 'base', 'coach']) {
+      expect(logoCanGoSplash({ match: false, firstRun: false, routeName: r }), r).toBe(true);
+    }
+    expect(logoCanGoSplash({ match: true, firstRun: false, routeName: 'match' })).toBe(false);
+    expect(logoCanGoSplash({ match: false, firstRun: true, routeName: 'start' })).toBe(false);
+    for (const active of ['match', 'school-tour', 'school-kicks', 'base-game']) {
+      expect(logoCanGoSplash({ match: false, firstRun: false, routeName: active }), active).toBe(false);
+    }
+
+    const header = source('src/components/shell/ShellHeader.vue');
+    expect(header).toContain('href="#/"');
+    expect(header).toContain('logoCanGoSplash');
+    expect(header).toContain('ru.frame.logoHome');
+
+    const menu = source('src/components/shell/PlayerMenu.vue');
+    expect(menu).toContain('openWhatsNew');
+    expect(menu).not.toContain('class="ver"');
+
+    const modal = source('src/components/shell/WhatsNewModal.vue');
+    expect(modal).toContain('<template #head>');
+    expect(modal).toContain('{{ ru.kit.close }}');
+    expect(modal).toContain('{{ ru.home.buildingClose }}');
   });
 });

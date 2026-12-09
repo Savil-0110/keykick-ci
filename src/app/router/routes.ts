@@ -40,7 +40,8 @@ const WAVE4_SCREENS: Partial<Record<(typeof WAVE4_ROUTES)[number][0], () => Prom
 const title = (id: string): string => (id in ru.frame.menu ? ru.frame.menu[id as keyof typeof ru.frame.menu] : ru.shell.building);
 
 export const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/home' },
+  // Титульная заставка входа v2 (072 Т36, Момент 12, П17): без обычной шапки (свой SoundButton в углу).
+  { path: '/', name: 'splash', meta: { bare: true }, component: () => import('../../screens/start/SplashScreen.vue') },
   // `title` получает только заглушка: у живых экранов проп уходил бы атрибутом на корень (всплывала подсказка «Клуб» над экраном)
   ...MENU_ROUTES.map((id) => {
     const screen = id === 'home' ? () => import('../../screens/home/HomeScreen.vue') : id === 'path' ? () => import('../../screens/path/PathScreen.vue') : id === 'map' ? () => import('../../screens/map/MapScreen.vue') : id === 'club' ? () => import('../../screens/club/ClubScreen.vue') : id === 'cup' ? () => import('../../screens/cup/CupScreen.vue') : null;

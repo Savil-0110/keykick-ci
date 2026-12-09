@@ -20,7 +20,7 @@ import { MAX_PLAYERS, type EntryInput } from '../../engine/players/entry';
 import { normalizePlayerName } from '../../engine/players/name';
 import { channelOf, prefix } from '../../engine/release/keys';
 import { APP_VERSION, createPlayer, writePlayer, type Envelope } from '../../engine/save/envelope';
-import { withPlayer, type Device } from '../../engine/save/device';
+import { withLastPlayer, withPlayer, type Device } from '../../engine/save/device';
 import type { SectionDef } from '../../engine/save/section';
 import { createBreakController, type BreakController, type BreakError, type BreakScheduler } from '../break/controller';
 import type { BreakSettings } from '../../engine/break/model';
@@ -198,6 +198,16 @@ export function createSession(deps: SessionDeps): Session {
     if (granted.fresh.length > 0 && save({ album: granted.album }).ok) entryPrizes = granted.fresh;
   }
 
+  /** Запоминает последнего открытого игрока в `device.lastPid` (072 Т36): идемпотентно, только под замком `held`. */
+  function rememberLastPlayer(pid: string): void {
+    const cur = device.value;
+    if (cur.kind !== 'ok') return;
+    const next = withLastPlayer(cur.value, pid);
+    if (next === cur.value) return;
+    const wrote = store.saveDevice(next, cur.value.rev);
+    if (wrote.ok) device.value = { kind: 'ok', value: next };
+  }
+
   async function pick(pid: string): Promise<void> {
     const d = device.value;
     if (d.kind !== 'ok' || !d.value.players.some((p) => p.pid === pid)) return;
@@ -219,7 +229,10 @@ export function createSession(deps: SessionDeps): Session {
     if (loaded.kind === 'ok') {
       diskRev = loaded.env.rev;
       player.value = { kind: 'ok', pid, env: loaded.env };
-      if (got.kind === 'held') grantBackdated(loaded.env);
+      if (got.kind === 'held') {
+        rememberLastPlayer(pid);
+        grantBackdated(loaded.env);
+      }
     } else if (loaded.kind === 'newer') {
       player.value = { kind: 'newer', pid };
     } else {

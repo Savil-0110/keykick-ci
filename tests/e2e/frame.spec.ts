@@ -304,12 +304,18 @@ test('4.20: на широком окне фон заполняет «уши», �
   expect(art.x).toBeGreaterThan(100)
   expect(coach.x).toBeGreaterThanOrEqual(art.x)
   expect(league.x + league.width).toBeLessThanOrEqual(art.x + art.width + 1)
-  await expectInsideScene(scene, [page.locator('.kb-top')])
+  const wideHead = await box(page.locator('.kb-top'))
+  expect(wideHead.x).toBeCloseTo(0, 0)
+  expect(wideHead.x + wideHead.width).toBeCloseTo(1918, 0)
+  await expectInsideScene(scene, [page.locator('.kb-top .logo'), page.locator('.kb-top .kb-tools')])
 
   await frameShot(page, 'home.mid', { width: 2560, height: 1080 }, 'home-2560x1080-dpr1')
   await expect(scene).toBeVisible()
   await expect(page.locator('.home .fill')).toHaveCount(1)
-  await expectInsideScene(scene, [page.locator('.kb-top')])
+  const ultraHead = await box(page.locator('.kb-top'))
+  expect(ultraHead.x).toBeCloseTo(0, 0)
+  expect(ultraHead.x + ultraHead.width).toBeCloseTo(2560, 0)
+  await expectInsideScene(scene, [page.locator('.kb-top .logo'), page.locator('.kb-top .kb-tools')])
 
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1024, height: 640 }]) {
     await frameShot(page, 'home.mid', viewport, `home-${viewport.width}x${viewport.height}-dpr1`)
@@ -471,14 +477,11 @@ for (const item of LIVE_RESIZE_SCENES) {
       else await expect.poll(mask).toBe('none')
 
       const head = await frameBox(page.locator('.kb-top'))
+      // 072 Т35 (Момент 2): подложка шапки всегда от края до края viewport, а логотип и кнопки справа — внутри колонны 16:9.
+      expect(head.x).toBeCloseTo(0, 0)
+      expect(head.x + head.width).toBeCloseTo(viewport.width, 0)
       if (wide) {
-        const art = await frameBox(scene)
-        expect(head.x).toBeCloseTo(art.x, 0)
-        expect(head.x + head.width).toBeCloseTo(art.x + art.width, 0)
-      } else {
-        // На обычных размерах сцена может обрезаться окном: принятая шапка совпадает с его краями.
-        expect(head.x).toBeCloseTo(0, 0)
-        expect(head.x + head.width).toBeCloseTo(viewport.width, 0)
+        await expectInsideScene(scene, [page.locator('.kb-top .logo'), page.locator('.kb-top .kb-tools')])
       }
     }
   })
@@ -504,14 +507,12 @@ for (const area of ['map', 'path', 'museum'] as const) {
         if (wide) expect(mask).toContain('48px')
         else expect(mask).toBe('none')
         const shellHead = page.locator('.kb-top')
+        const headBox = await frameBox(shellHead)
+        // 072 Т35 (Момент 2): подложка .kb-top всегда от края до края, а содержимое шапки на широком окне остаётся внутри сцены.
+        expect(headBox.x).toBeCloseTo(0, 0)
+        expect(headBox.x + headBox.width).toBeCloseTo(viewport.width, 0)
         if (wide) {
-          // 071 Т19: вся общая шапка, а не отдельные пункты, стоит между фактическими краями основной картинки.
-          await expectInsideScene(scene, [shellHead])
-        } else {
-          // Нулевой inset: геометрия шапки на обычных размерах не меняется.
-          const headBox = await frameBox(shellHead)
-          expect(headBox.x).toBeCloseTo(0, 0)
-          expect(headBox.x + headBox.width).toBeCloseTo(viewport.width, 0)
+          await expectInsideScene(scene, [page.locator('.kb-top .logo'), page.locator('.kb-top .kb-tools')])
         }
         const head = page.locator(`${root} .kb-head`)
         if (area === 'map') {

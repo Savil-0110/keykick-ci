@@ -24,7 +24,7 @@ export interface ClubCard {
   tasks: number;
   /** Лучшая скорость, знаков в минуту, среди всех уроков; 0 — ещё не играл. */
   bestSpeed: number;
-  /** До трёх клавиш заглавными, без повторов. */
+  /** До трёх клавиш строчными, без повторов. */
   hard: string[];
   /** Клавиши для подписи «подтянет «Минута тренера»» — первые две. */
   minute: string[];
@@ -37,11 +37,11 @@ export function bestSpeed(course: Pick<CourseProgress, 'lessons' | 'archive'>): 
   return best;
 }
 
-/** Не больше `HARD_SHOWN` разных непустых клавиш заглавными, порядок сохраняется. */
+/** Не больше `HARD_SHOWN` разных непустых клавиш строчными, порядок сохраняется. */
 export function hardKeysOf(keys: readonly string[]): string[] {
   const out: string[] = [];
   for (const k of keys) {
-    const key = k.trim().toUpperCase();
+    const key = k.trim().toLowerCase();
     if (key !== '' && !out.includes(key)) out.push(key);
   }
   return out.slice(0, HARD_SHOWN);

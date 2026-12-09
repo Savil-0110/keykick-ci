@@ -90,153 +90,166 @@ const putFrame = (keepCup: boolean): Promise<void> =>
 
 <template>
   <section class="pa-blk pr">
-    <h2>{{ t.title }}</h2>
-    <p class="pa-hint">
-      {{ t.lead }}
-    </p>
-    <p
-      v-if="pid === ''"
-      class="pa-note"
+    <details
+      open
+      class="pr-det"
     >
-      {{ t.noPlayers }}
-    </p>
-    <p
-      v-else-if="order.length === 0"
-      class="pa-note"
-    >
-      {{ t.loading }}
-    </p>
-    <template v-else>
-      <div class="pr-grid">
-        <label class="pa-fld">{{ ru.start.lost.lesson }}
-          <select
-            v-model.number="lesson"
-            class="pr-in"
-            data-probe="lesson"
-          >
-            <option
-              v-for="(label, i) in lessons"
-              :key="i"
-              :value="i + 1"
-            >{{ label }}</option>
-          </select>
-        </label>
-        <label class="pa-fld">{{ t.stars }}
-          <select
-            v-model.number="stars"
-            class="pr-in"
-          >
-            <option
-              v-for="(label, n) in t.starsOpt"
-              :key="n"
-              :value="n"
-            >{{ label }}</option>
-          </select>
-        </label>
-        <label class="pa-fld">{{ ru.frame.menu.cup }}
-          <select
-            v-model="cup"
-            class="pr-in"
-            data-probe="cup"
-          >
-            <option
-              v-for="c in CUP_STATES"
-              :key="c"
-              :value="c"
-            >{{ t.cupOpt[c] }}</option>
-          </select>
-        </label>
-        <label class="pa-fld">{{ ru.start.lost.coins }}
-          <input
-            v-model.number="coins"
-            class="pr-in"
-            type="number"
-            min="0"
-          >
-        </label>
-        <label class="pa-fld">{{ t.fans }}
-          <input
-            v-model.number="fans"
-            class="pr-in"
-            type="number"
-            min="0"
-          >
-        </label>
-        <label class="pa-fld">{{ ru.parent.facts.days }}
-          <input
-            v-model.number="day"
-            class="pr-in"
-            type="number"
-            min="1"
-            @input="dayEdited = true"
-          >
-        </label>
-        <label class="pa-fld">{{ t.todayN }}
-          <input
-            v-model.number="todayN"
-            class="pr-in"
-            type="number"
-            min="0"
-          >
-        </label>
-      </div>
-      <label class="pr-check"><input
-        v-model="bought"
-        type="checkbox"
-      >{{ t.bought }}</label>
-      <div class="pa-row">
-        <KeyButton
-          md
-          :state="busy ? 'off' : undefined"
-          @click="put"
-        >
-          {{ t.set }}
-        </KeyButton>
-        <label class="pa-fld">{{ t.frameCode }}
-          <input
-            v-model="code"
-            class="pr-in pr-code"
-            type="text"
-            data-probe="code"
-            autocomplete="off"
-            @keydown.enter="putFrame(false)"
-          >
-        </label>
-        <KeyButton
-          md
-          :state="busy ? 'off' : undefined"
-          data-probe="as-frame"
-          @click="putFrame(false)"
-        >
-          {{ t.asFrame }}
-        </KeyButton>
-        <KeyButton
-          md
-          :state="busy ? 'off' : undefined"
-          data-probe="as-frame-cup"
-          @click="putFrame(true)"
-        >
-          {{ t.asFrameCup }}
-        </KeyButton>
-        <a
-          class="pa-link"
-          href="#/home"
-        >{{ t.go }}</a>
-      </div>
-      <p
-        v-if="note"
-        class="pa-note"
-        :class="{ 'pr-bad': !ok }"
-        role="status"
-      >
-        {{ note }}
+      <summary class="pr-sum">
+        <h2>{{ t.title }}</h2>
+      </summary>
+      <p class="pa-hint">
+        {{ t.lead }}
       </p>
-    </template>
-    <component :is="ProbeReport" />
+      <p
+        v-if="pid === ''"
+        class="pa-note"
+      >
+        {{ t.noPlayers }}
+      </p>
+      <p
+        v-else-if="order.length === 0"
+        class="pa-note"
+      >
+        {{ t.loading }}
+      </p>
+      <template v-else>
+        <div class="pr-grid">
+          <label class="pa-fld">{{ ru.start.lost.lesson }}
+            <select
+              v-model.number="lesson"
+              class="pr-in"
+              data-probe="lesson"
+            >
+              <option
+                v-for="(label, i) in lessons"
+                :key="i"
+                :value="i + 1"
+              >{{ label }}</option>
+            </select>
+          </label>
+          <label class="pa-fld">{{ t.stars }}
+            <select
+              v-model.number="stars"
+              class="pr-in"
+            >
+              <option
+                v-for="(label, n) in t.starsOpt"
+                :key="n"
+                :value="n"
+              >{{ label }}</option>
+            </select>
+          </label>
+          <label class="pa-fld">{{ ru.frame.menu.cup }}
+            <select
+              v-model="cup"
+              class="pr-in"
+              data-probe="cup"
+            >
+              <option
+                v-for="c in CUP_STATES"
+                :key="c"
+                :value="c"
+              >{{ t.cupOpt[c] }}</option>
+            </select>
+          </label>
+          <label class="pa-fld">{{ ru.start.lost.coins }}
+            <input
+              v-model.number="coins"
+              class="pr-in"
+              type="number"
+              min="0"
+            >
+          </label>
+          <label class="pa-fld">{{ t.fans }}
+            <input
+              v-model.number="fans"
+              class="pr-in"
+              type="number"
+              min="0"
+            >
+          </label>
+          <label class="pa-fld">{{ ru.parent.facts.days }}
+            <input
+              v-model.number="day"
+              class="pr-in"
+              type="number"
+              min="1"
+              @input="dayEdited = true"
+            >
+          </label>
+          <label class="pa-fld">{{ t.todayN }}
+            <input
+              v-model.number="todayN"
+              class="pr-in"
+              type="number"
+              min="0"
+            >
+          </label>
+        </div>
+        <label class="pr-check"><input
+          v-model="bought"
+          type="checkbox"
+        >{{ t.bought }}</label>
+        <div class="pa-row">
+          <KeyButton
+            md
+            :state="busy ? 'off' : undefined"
+            @click="put"
+          >
+            {{ t.set }}
+          </KeyButton>
+          <label class="pa-fld">{{ t.frameCode }}
+            <input
+              v-model="code"
+              class="pr-in pr-code"
+              type="text"
+              data-probe="code"
+              autocomplete="off"
+              @keydown.enter="putFrame(false)"
+            >
+          </label>
+          <KeyButton
+            md
+            :state="busy ? 'off' : undefined"
+            data-probe="as-frame"
+            @click="putFrame(false)"
+          >
+            {{ t.asFrame }}
+          </KeyButton>
+          <KeyButton
+            md
+            :state="busy ? 'off' : undefined"
+            data-probe="as-frame-cup"
+            @click="putFrame(true)"
+          >
+            {{ t.asFrameCup }}
+          </KeyButton>
+          <a
+            class="pa-link"
+            href="#/home"
+          >{{ t.go }}</a>
+        </div>
+        <p
+          v-if="note"
+          class="pa-note"
+          :class="{ 'pr-bad': !ok }"
+          role="status"
+        >
+          {{ note }}
+        </p>
+      </template>
+      <component :is="ProbeReport" />
+    </details>
   </section>
 </template>
 
 <style scoped>
+.pr-det { margin: 0; }
+.pr-sum { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.pr-sum::-webkit-details-marker { display: none; }
+.pr-sum::before { content: '▸'; font-size: 14px; transition: transform 0.15s ease; }
+.pr-det[open] > .pr-sum::before { transform: rotate(90deg); }
+.pr-sum h2 { margin: 0; }
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 14px; }
 .pr-in { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--paper-border); border-radius: 10px; background: var(--paper-field); color: inherit; font: inherit; }
 .pa-fld { font-weight: 700; font-size: 12px; }

@@ -54,8 +54,8 @@ const comma = (n: number): string => String(n).replace('.', ',');
 /** Точность буквы: «89,3 %» (тысячные → проценты, запятая); нажатий ещё нет — пусто. */
 export const pct = (permille: number | null): string => (permille === null ? '' : `${comma(permille / 10)} %`);
 
-/** Клавиши заглавными через «и» для строки тренера: «Ы и Ж». */
-export const keysText = (keys: string): string => Array.from(keys).map((k) => k.toUpperCase()).join(ru.club.hardAnd);
+/** Клавиши строчными в ёлочках через «и» для строки тренера: «ы» и «ж». */
+export const keysText = (keys: string): string => Array.from(keys).map((k) => `«${k.toLowerCase()}»`).join(ru.club.hardAnd);
 
 /** Подсказка под рангом: «до «запас»: ещё 0,7 %»; порог буквы уже взят — «держи эту точность» (067-Р281); высший ранг — пусто. */
 export function tileLine(t: KeyTile): string {

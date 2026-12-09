@@ -8,7 +8,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { comebackLesson, dictionaryOf, buildStart, feed, hold, isWhistle, prepareLessonRun, release, keyEventOf, lessonsOf, sync, ui, type Run, type UiAction } from '../../app/match/run';
-import { quiet, shownOf, type Shown } from '../../app/match/effects';
+import { clearGoal, quiet, shownOf, type Shown } from '../../app/match/effects';
 import { frameRun, type FrameMatch } from '../../app/match/frame';
 import { finishRun, matchRead } from '../../app/match/finish';
 import { stageOf } from '../../engine/home/yard';
@@ -42,6 +42,7 @@ import { starsTotal } from '../../engine/album/prizes';
 import { wornLook } from '../../app/album/locker';
 import { ruCourseDef } from '../../engine/course/section';
 import { dayDef } from '../../engine/day/section';
+import { shopDef } from '../../engine/shop/section';
 import { typedMs } from '../../engine/typing/typing';
 import { useMatchWarmup } from '../../app/day/useMatchWarmup';
 import Warmup from '../../components/day/Warmup.vue';
@@ -79,6 +80,8 @@ const sec = <T,>(def: { name: string; empty(): T }): T => (player.value?.env.sec
 const club = computed<Club>(() => sec(clubDef));
 /** Надетая форма и её отделка (072 Т2, 3.4): матч играет в ней, а не в палитре клуба. */
 const worn = computed(() => wornLook(sec(albumDef), club.value.kit, starsTotal(sec(ruCourseDef))));
+/** Купленное в Лавке улучшение «анимация гола на табло» (072 Т39 Момент 4). */
+const hasGoalAnim = computed(() => sec(shopDef).bought.includes('goal-anim'));
 
 // --- ход матча
 const shown = ref<Shown>(quiet());
@@ -117,7 +120,16 @@ function begin(): void {
   if (props.frame) {
     run.value = frameRun(buildStart(lesson, props.frame.seed, dictionaryOf()), props.frame.spec);
     started.value = props.frame.started;
-    shown.value = { ...quiet(), shout: props.frame.shout ?? null };
+    const scoredRow = run.value.state.phase !== 'idle'
+      ? run.value.state.plan[run.value.state.at - 1]?.rows.at(-1) ?? null
+      : null;
+    const shout = props.frame.shout ?? null;
+    shown.value = {
+      ...quiet(),
+      shout,
+      bump: shout === 'goal' ? 'us' : shout === 'concede' ? 'rival' : null,
+      goalText: shout === 'goal' ? scoredRow : null,
+    };
     if (props.frame.show?.task !== undefined) flow.value = frameFlow(props.frame.show);
   } else run.value = prepareLessonRun(lesson, t0 % 2147483647, player.value.env.sections);
   lessonId = lesson.id;
@@ -179,12 +191,17 @@ function show(s: Shown): void {
   if (s.shout === null && s.bump === null) return;
   shown.value = s;
   globalThis.clearTimeout(hide);
-  hide = globalThis.setTimeout(() => void (shown.value = { shout: null, bump: null, sounds: [], penalty: false }), 1600);
+  // Гол держится до первого нажатия следующей строки (`clearGoal`, 072 Т39 Момент 4); остальные возгласы гаснут через 1,6 с.
+  if (s.shout !== 'goal') hide = globalThis.setTimeout(() => void (shown.value = quiet()), 1600);
 }
 /** Результат шага движка → состояние, звук, авто-пенальти и свисток. */
-function apply(out: { run: Run; effects: Parameters<typeof shownOf>[0] }, kicked = false): void {
+function apply(
+  out: { run: Run; effects: Parameters<typeof shownOf>[0] },
+  kicked = false,
+  goalMeta: { goalText?: string | null; prevScore?: number | null } = {},
+): void {
   run.value = out.run;
-  const s = shownOf(out.effects, { warmupEnd: kicked, mute: !soundOn.value });
+  const s = shownOf(out.effects, { warmupEnd: kicked, mute: !soundOn.value, ...goalMeta });
   show(s);
   playMatchEffects(out.effects);
   if (out.run.state.phase === 'penalty') {
@@ -333,10 +350,13 @@ function onKey(e: KeyboardEvent): void {
   const ev = keyEventOf({ code: e.code, key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, caps: e.getModifierState('CapsLock') }, now());
   if (!ev) return;
   e.preventDefault();
+  if (shown.value.shout === 'goal') shown.value = clearGoal(shown.value);
   const before = r.state;
+  const scoredLine = before.phase !== 'idle' ? before.typing?.text ?? null : null;
+  const prevMe = before.phase !== 'idle' ? before.score.me : null;
   const out = feed(r, ev);
   const kicked = before.phase === 'warmup' && out.run.state.phase !== 'idle' && (out.run.state.phase !== 'warmup' || out.run.state.at !== before.at);
-  apply(out, kicked);
+  apply(out, kicked, { goalText: scoredLine, prevScore: prevMe });
 }
 
 function tick(): void {
@@ -401,6 +421,9 @@ const matchSound = computed(() => matchSoundScene({
         :layout="flow || learnOpen || (cupInfo && !started) || (!started && (warm.open.value || frame?.warm !== undefined)) ? undefined : state.layout"
         :shout="seriesUi ? seriesUi.shout : shown.shout"
         :bump="shown.bump"
+        :goal-text="shown.goalText"
+        :prev-score="shown.prevScore"
+        :goal-anim="hasGoalAnim"
         :lit="started ? [] : litCodes(newKeys, state.keymap, state.layout)"
         :ball="shown.shout === null && !flow"
         :intro="!started"

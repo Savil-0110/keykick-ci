@@ -6,7 +6,6 @@
  * плашка ворот Района («строится» / «открыт» с анонсом, 067-Р12), «Ты здесь» с флагом клуба у стадиона. Камера = выбор = Двор (054-Р1).
  */
 import { computed, onUnmounted, ref, watch } from 'vue';
-import cfg from '../../content/map-yard.json';
 import courseText from '../../content/courses/ru/text/ru.json';
 import { artFiles } from '../../art/assets';
 import { fill } from '../../app/home/texts';
@@ -16,7 +15,7 @@ import KitTag from '../../components/kit/KitTag.vue';
 import ClubFlag from '../../components/league/ClubFlag.vue';
 import PlaceTag from '../../components/league/PlaceTag.vue';
 import { isNarrowStage } from '../../components/shell/stageScale';
-import { CITY_RECT, DISTRICT_RECT, pathZoomDir, type PathView, type PathZoomDir } from '../../engine/path';
+import { CITY_RECT, DISTRICT_RECT, FLIGHT_MS, flightSample, pathZoomDir, startFlagFlight, type FlagFlight, type PathView, type PathZoomDir } from '../../engine/path';
 import type { League } from '../../engine/nav';
 import { ru } from '../../i18n/ru';
 import { gateOf, gateX as gateXOf, H, IW, offOf, pointOf, type Pt } from '../../components/home/yardGeometry';
@@ -41,16 +40,8 @@ const props = defineProps<{
 
 const t = ru.path;
 const base = import.meta.env.BASE_URL;
-const ZOOM_MS = 580;
+const ZOOM_MS = FLIGHT_MS;
 
-/** Точки флага клуба на пяти принятых картинках Э7 (`tools/mock-path/scale/marks.mjs`, MARK_AT_E). */
-const LEVEL_MARK: Record<Exclude<League, 'yard'>, readonly [number, number]> = {
-  district: [0.765, 0.49],
-  city: [0.805, 300 / 1072 + 0.49 / 3],
-  country: [0.5094, 0.4964],
-  europe: [0.72, 0.3755],
-  world: [0.3775, 0.3837],
-};
 const CUPS: Record<League, string> = {
   yard: courseText.cups['cup-yard'],
   district: courseText.cups['cup-district'],
@@ -65,11 +56,34 @@ const zoomDir = ref<PathZoomDir | null>(null);
 const zoomSeq = ref(0);
 let zoomTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
 
+/** Активный 580-мс перелёт флага клуба и мягкое приглушение «Ты здесь» (072 Т41, Момент 8). */
+const flight = ref<FlagFlight | null>(null);
+const flightNow = ref(0);
+let flightRaf = 0;
+
+function stopFlight(): void {
+  if (flightRaf) globalThis.cancelAnimationFrame?.(flightRaf);
+  flightRaf = 0;
+  flight.value = null;
+}
+
+function tickFlight(ts: number): void {
+  flightNow.value = ts;
+  const f = flight.value;
+  if (!f || flightSample(f, props.level, ts).done) {
+    flight.value = null;
+    flightRaf = 0;
+    return;
+  }
+  flightRaf = globalThis.requestAnimationFrame(tickFlight);
+}
+
 function clearZoom(): void {
   globalThis.clearTimeout(zoomTimer);
   zoomTimer = undefined;
   prevLevel.value = null;
   zoomDir.value = null;
+  stopFlight();
 }
 
 watch(
@@ -89,6 +103,12 @@ watch(
     prevLevel.value = prev;
     zoomDir.value = dir;
     zoomSeq.value += 1;
+    const now = globalThis.performance?.now?.() ?? 0;
+    flightNow.value = now;
+    flight.value = startFlagFlight(flight.value, prev, next, now, false);
+    if (flight.value && !flightRaf && globalThis.requestAnimationFrame) {
+      flightRaf = globalThis.requestAnimationFrame(tickFlight);
+    }
     zoomTimer = globalThis.setTimeout(() => {
       prevLevel.value = null;
       zoomDir.value = null;
@@ -99,6 +119,7 @@ watch(
 
 onUnmounted(() => {
   globalThis.clearTimeout(zoomTimer);
+  stopFlight();
 });
 
 const yard = computed(() => (props.view.done ? 'full' : props.built === 0 ? 'empty' : null));
@@ -125,7 +146,8 @@ const nextRows = computed(() => {
   const status = pathStatus(props.view, 'district');
   return status ? [`${status} · ${CUPS.district}`] : [CUPS.district];
 });
-const glow = computed(() => props.level === 'country' || props.level === 'europe' || props.level === 'world');
+const sample = computed(() => flightSample(flight.value, props.level, flightNow.value));
+const glowOpacity = computed(() => sample.value.glow);
 const glowScale = computed(() => (isNarrowStage(props.width) ? 0.83 / 0.93 : 1 / 1.4));
 /** Отъезд от Дома (М8): картинка приближена в `k` раз вокруг точки `origin` (доли кадра); ярлыки и обвязка стоят на местах. */
 const zoomStyle = computed(() => (props.zoom ? { transform: `scale(${props.zoom.k})`, transformOrigin: `${offOf(props.width) + props.zoom.origin[0] * IW}px ${props.zoom.origin[1] * H}px` } : {}));
@@ -140,8 +162,12 @@ const layerOrigin = computed(() => {
   return `${off.value + (rect.x + rect.w / 2) * IW}px ${(rect.y + rect.w / 2) * H}px`;
 });
 const layerOriginStyle = computed(() => ({ transformOrigin: layerOrigin.value }));
-/** Основание флага клуба (содержание карты Двора); ярлык «Ты здесь» — над ним. */
-const flagAt = computed(() => pointOf(props.width, props.level === 'yard' ? cfg.clubAt : LEVEL_MARK[props.level]));
+/** Основание флага клуба (плавно летит между уровнями за 580 мс); ярлык «Ты здесь» — над ним. */
+const flagAt = computed(() => pointOf(props.width, sample.value.at));
+const hereAt = computed(() => pointOf(props.width, sample.value.hereAt));
+const effectiveGateOp = computed(() => props.gateOp * sample.value.localOpacity);
+const effectiveHereOp = computed(() => props.hereOp * sample.value.hereOpacity);
+const nextOp = computed(() => sample.value.localOpacity);
 /** Размер флага в px сцены на единицу полотна 56×80: на 1920 сцена увеличена в 1,6875 раза, флаг крупнее в 1,4 (flagK), на 1024 — 0,93 (макет marks.mjs, scaleOf). */
 const fk = computed(() => (isNarrowStage(props.width) ? 0.93 : 1.4 / 1.6875));
 /** Сдвиг обвязки входа в px: на t = 0 флаг и «Ты здесь» стоят у стадиона на картинке Дома, к концу идут на место (054-Р10). */
@@ -177,6 +203,8 @@ const rows = computed(() =>
         :level="prevLevel"
         :width="width"
         :yard="yard"
+        :lesson="view.lesson"
+        :done="view.done"
         :open="open"
         :uid="`leave-${zoomSeq}-${prevLevel}`"
         leaving
@@ -190,6 +218,8 @@ const rows = computed(() =>
         :level="level"
         :width="width"
         :yard="yard"
+        :lesson="view.lesson"
+        :done="view.done"
         :open="open"
         :uid="`cur-${level}`"
       />
@@ -201,7 +231,8 @@ const rows = computed(() =>
         :style="flagStyle"
         :fill="flag"
         :scale="fk"
-        :glow="glow"
+        :glow="glowOpacity > 0"
+        :glow-opacity="glowOpacity"
         :glow-scale="glowScale"
       />
     </div>
@@ -218,7 +249,7 @@ const rows = computed(() =>
       v-if="level === 'yard'"
       kind="ref"
       class="own"
-      :style="{ opacity: gateOp }"
+      :style="{ opacity: effectiveGateOp }"
       :x="gateX"
       :y="gate[1] - 84"
       :name="ru.league.names.district"
@@ -234,6 +265,7 @@ const rows = computed(() =>
       v-if="level === 'district'"
       kind="near"
       class="next"
+      :style="{ opacity: nextOp }"
       :x="nextAt[0]"
       :y="nextAt[1]"
       :name="ru.league.names.district"
@@ -249,7 +281,7 @@ const rows = computed(() =>
     </PlaceTag>
     <div
       class="here"
-      :style="{ left: `${flagAt[0] + walkPx[0]}px`, top: `${flagAt[1] + walkPx[1] - 80 * fk - 4}px`, opacity: hereOp }"
+      :style="{ left: `${hereAt[0] + walkPx[0]}px`, top: `${hereAt[1] + walkPx[1] - 80 * fk - 4}px`, opacity: effectiveHereOp }"
     >
       <PlaceTag
         kind="cur"

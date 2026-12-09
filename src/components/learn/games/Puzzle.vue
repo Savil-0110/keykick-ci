@@ -23,7 +23,7 @@ const keys = computed(() =>
     const ch = b.key.chars === null ? '' : (b.key.chars[props.layout]?.[0] ?? '');
     const tray = props.s.tray.includes(ch);
     const placed = props.s.placed.includes(ch);
-    return { code: b.key.code, ch, service: b.key.chars === null, tray, placed, finger: b.key.finger, label: b.key.chars === null ? b.key.label : ch.toUpperCase(), x: FX + PAD + b.x * U, y: KY + b.y * U, w: b.w * U, h: b.h * U };
+    return { code: b.key.code, ch, service: b.key.chars === null, tray, placed, finger: b.key.finger, label: b.key.chars === null ? b.key.label : ch, x: FX + PAD + b.x * U, y: KY + b.y * U, w: b.w * U, h: b.h * U };
   }),
 );
 const rest = computed(() => props.s.tray.filter((l) => !props.s.placed.includes(l)));
@@ -138,14 +138,14 @@ function onKey(e: MouseEvent, ch: string): void {
         font-size="23"
         font-weight="800"
         fill="#1d2330"
-      >{{ l.toUpperCase() }}</text>
+      >{{ l }}</text>
     </g>
   </svg>
   <span
     v-if="drag && Math.hypot(drag.x - drag.fx, drag.y - drag.fy) >= 6"
     class="ghost"
     :style="{ left: `${drag.x}px`, top: `${drag.y}px` }"
-  >{{ drag.letter.toUpperCase() }}</span>
+  >{{ drag.letter }}</span>
 </template>
 
 <style scoped>

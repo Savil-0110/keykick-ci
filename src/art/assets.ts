@@ -6,6 +6,8 @@
 export const artFiles = {
   logo: 'art/logo.webp',
   menuBg: 'art/menu-bg.webp',
+  // Фон титульной заставки входа v2 (072 Т36, макет П17 Э9.01–04).
+  splashBg: 'art/splash-bg.webp',
   // Экран матча: вид с точки пенальти на ворота; мяч — вырезан из логотипа.
   matchBg: 'art/match-bg.webp',
   // Фон внутренних экранов (клуб, шкафчик, пак, пенальти): раздевалка вечером, центр свободен.
@@ -169,6 +171,11 @@ export const artFiles = {
   learnIconScoreboard: 'art/learn/icon-scoreboard.webp',
   learnIconSquadPick: 'art/learn/icon-squad-pick.webp',
   learnIconTabDefenders: 'art/learn/icon-tab-defenders.webp',
+  // 3D-медали ступеней учебных игр (072 Т39, d-games-r1): золото, серебро, бронза с лентой и пустой диск.
+  learnMedalGold: 'art/learn/medal-gold.webp',
+  learnMedalSilver: 'art/learn/medal-silver.webp',
+  learnMedalBronze: 'art/learn/medal-bronze.webp',
+  learnMedalEmpty: 'art/learn/medal-empty.webp',
   // База (067 Т9): фон, поле, кольцо, Саша, соперники, реквизит, судья, тренер в рост.
   baseBgBase: 'art/base/bg-base.webp',
   baseBgKeeper: 'art/base/bg-keeper.webp',
@@ -326,11 +333,12 @@ export const screenArt: Record<ScreenArtId, readonly ArtKey[]> = {
     'coachPickYoung', 'coachPickVeteran', 'coachPickPonytail', 'coachPickBigbeard', 'kitZones', 'kitShade', 'kitBackZones',
     'kitBackShade', 'shortsZones', 'shortsShade', 'socksZones', 'socksShade',
   ],
-  // Учебные игры: поле, три арены, восемь значков, судья, тренер.
+  // Учебные игры: поле, три арены, восемь значков, четыре 3D-медали ступеней, судья, тренер.
   learn: [
     'baseFieldGoals', 'learnArenaPairsBoard', 'learnArenaScoreboard', 'learnArenaSheetBoard', 'learnIconKeyboardBuild',
     'learnIconMatchSheet', 'learnIconPairs', 'learnIconPassArrows', 'learnIconPassMouse', 'learnIconScoreboard',
-    'learnIconSquadPick', 'learnIconTabDefenders', 'baseRefereeThumbsUp', 'baseRefereeHead', 'coachFace',
+    'learnIconSquadPick', 'learnIconTabDefenders', 'learnMedalGold', 'learnMedalSilver', 'learnMedalBronze', 'learnMedalEmpty',
+    'baseRefereeThumbsUp', 'baseRefereeHead', 'coachFace',
     'coachFaceVeteran', 'coachFacePonytail', 'coachFaceBigbeard',
   ],
 };
@@ -340,7 +348,7 @@ export const screenArt: Record<ScreenArtId, readonly ArtKey[]> = {
  * «не пережимать ради веса»). Основы Дома и Карты (`art/home/base-N`, `art/map/base`) тест берёт из манифеста печи.
  */
 export const artBackgrounds: readonly ArtKey[] = [
-  'menuBg', 'matchBg', 'matchBgB', 'lockerBg', 'baseBgBase', 'baseBgKeeper', 'baseFieldAll', 'baseFieldBare',
+  'menuBg', 'splashBg', 'matchBg', 'matchBgB', 'lockerBg', 'baseBgBase', 'baseBgKeeper', 'baseFieldAll', 'baseFieldBare',
   'baseFieldGoals', 'baseFieldWorn', 'baseFieldPatch', 'albumLockerIn', 'albumMuseumIn', 'albumMuseumGold', 'schoolClass',
   'pathCity', 'pathDistrict', 'pathP2CountryEve', 'pathP2EuropeEve', 'pathP3GlobeEve',
 ];

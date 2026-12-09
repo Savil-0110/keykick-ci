@@ -3,7 +3,8 @@
  * сегодняшний день и порядок уроков приходят снаружи, хранилища и Vue нет.
  */
 import { restoreFacts, type Fact } from '../club/start';
-import { lessonPassed, type CourseProgress } from '../course/reconcile';
+import type { CourseProgress } from '../course/reconcile';
+import type { Day } from '../day/section';
 import type { Envelope } from '../save/envelope';
 import type { ImportPlan } from '../save/import';
 import type { Pick } from '../save/restore';
@@ -42,23 +43,45 @@ export function progressFacts(env: Envelope, order: readonly string[]): Progress
 }
 
 /**
- * «Поставить урок» (018-Р31, 071-Т65-Р1): только на первый непройденный или дальше по `order`.
- * Пропущенным без отметки добавляется проход без звёзд с `back`; существующие отметки, архив и защёлки лиг не меняются.
- * Отказ — `null`, вход и `order` не мутируются; валидный повтор без новых отметок возвращает прежний объект.
+ * «Поставить урок» (Момент 11, 08.12): двусторонний переход по всему курсу `order` (1–32).
+ * Вперёд (`at > cur`): пропущенным без отметки добавляется проход без звёзд с `back: true`; существующие отметки не меняются.
+ * Назад (`at < cur`): `current = target`, отметки прохождения у уроков с индексом `≥ at` очищаются; архив и `leaguesDone` сохраняются.
+ * Отказ — `null`, вход и `order` не мутируются; повтор текущего урока возвращает прежний объект.
  */
 export function setLesson(progress: CourseProgress, target: string, order: readonly string[], day: string): CourseProgress | null {
-  const first = order.findIndex((id) => !lessonPassed(Object.hasOwn(progress.lessons, id) ? progress.lessons[id] : undefined));
   const at = order.indexOf(target);
-  if (order.length === 0 || first < 0 || at < first) return null;
+  if (order.length === 0 || at < 0) return null;
+  if (progress.current === target) return progress;
+  const cur = order.indexOf(progress.current);
   let lessons = progress.lessons;
-  for (let i = first; i < at; i += 1) {
+  if (cur >= 0 && at < cur) {
+    for (let i = at; i < order.length; i += 1) {
+      const id = order[i]!;
+      if (!Object.hasOwn(lessons, id)) continue;
+      if (lessons === progress.lessons) lessons = { ...lessons };
+      delete lessons[id];
+    }
+    return { ...progress, current: target, lessons };
+  }
+  for (let i = 0; i < at; i += 1) {
     const id = order[i]!;
     if (Object.hasOwn(lessons, id)) continue;
     if (lessons === progress.lessons) lessons = { ...lessons };
     lessons[id] = { stars: 0, best: 0, tries: 0, done: day, back: true };
   }
-  if (progress.current === target && lessons === progress.lessons) return progress;
   return { ...progress, current: target, lessons };
+}
+
+/**
+ * Безопасный сброс незавершённой серии в `day` при откате урока назад на `target`:
+ * если `day.series` указывает на урок с индексом `≥ target`, сбрасывается только `series` (дни, матчи, история и время сохраняются).
+ */
+export function trimDaySeries(day: Day | undefined, target: string, order: readonly string[]): Day | undefined {
+  if (day === undefined || day.series === undefined || day.series === null) return undefined;
+  const at = order.indexOf(target);
+  const seriesAt = order.indexOf(day.series.lessonId);
+  if (at < 0 || seriesAt < at) return undefined;
+  return { ...day, series: null };
 }
 
 export type LastFile = { kind: 'never' } | { kind: 'today' } | { kind: 'ago'; days: number };

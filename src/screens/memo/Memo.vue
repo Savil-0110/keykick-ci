@@ -128,10 +128,10 @@ const recordText = computed(() => fill(t.record, { v: best.value === null ? k.no
           >
             <template v-if="c.face === 'down'">
               <MemoEmblem class="em" />
-              <span class="key">{{ c.key.toUpperCase() }}</span>
+              <span class="key">{{ c.key }}</span>
             </template>
             <template v-else>
-              <i class="ck">{{ c.key.toUpperCase() }}</i>
+              <i class="ck">{{ c.key }}</i>
               <em
                 v-if="c.face === 'done'"
                 class="ok"

@@ -2,6 +2,8 @@
  * Вид Пути клуба во Дворе (067 Т10, design §4): что показать, чего не показывать. Чистая функция: урок и «открыт ли Район» приходят снаружи.
  * Камера = выбор = Двор (054-Р1, П-З1); Район — силуэт «Район строится» (067-Р12, П-З3); выше — туман, кубок мира виден (ТЗ-1.3).
  */
+import mapCfg from '../../content/map-yard.json';
+import { yardFogStages } from '../map/fog';
 import { LEAGUES, leagueIndex, shiftLeague, type League } from '../nav';
 
 export const YARD_LESSONS = 32;
@@ -91,6 +93,64 @@ export function isPathLockedStep(level: League, gate: PathView['gate'], dir: 'in
   if (dir !== 'out') return false;
   const maxOpen = gate === 'open' ? leagueIndex('district') : leagueIndex('yard');
   return leagueIndex(level) >= maxOpen;
+}
+
+export interface MaskEllipse {
+  /** Центр по X в долях ширины картинки (0..1). */
+  cx: number;
+  /** Центр по Y в долях высоты картинки (0..1). */
+  cy: number;
+  /** Полуось по X в долях ширины картинки. */
+  rx: number;
+  /** Полуось по Y в долях высоты картинки. */
+  ry: number;
+}
+
+export interface HoleMask {
+  /** Неразведанные участки внутри окна Двора (рисуются `#000` в SVG-маске `open-hole`). */
+  hide: MaskEllipse[];
+  /** Открытые дворы и наш стадион (рисуются `#fff` поверх `hide`, чтобы тёплое окно не гасло на границе). */
+  reveal: MaskEllipse[];
+}
+
+/**
+ * Прогресс-маска окна вложенного Двора на уровне 2 «Район» (и «Город» до открытия Района, 072 Т41, Момент 9):
+ * подсвечивает только реально открытую часть квартала, оставляя закрытые дворы в сером приглушении `muted`.
+ */
+export function districtHoleMask(
+  hole: { x: number; y: number; w: number },
+  lesson: number,
+  done: boolean,
+  open: boolean,
+): HoleMask {
+  if (done) return { hide: [], reveal: [] };
+  const fogged = new Set(yardFogStages(lesson, false));
+  const hide: MaskEllipse[] = [];
+  const reveal: MaskEllipse[] = [];
+  for (const y of mapCfg.yards) {
+    const cx = hole.x + y.pic[0]! * hole.w;
+    const cy = hole.y + y.pic[1]! * hole.w;
+    if (fogged.has(y.stage)) {
+      hide.push({ cx, cy, rx: 0.115 * hole.w, ry: 0.125 * hole.w });
+    } else {
+      reveal.push({ cx, cy, rx: 0.085 * hole.w, ry: 0.095 * hole.w });
+    }
+  }
+  if (!open) {
+    hide.push({
+      cx: hole.x + mapCfg.gateAt[0]! * hole.w,
+      cy: hole.y + mapCfg.gateAt[1]! * hole.w,
+      rx: 0.13 * hole.w,
+      ry: 0.14 * hole.w,
+    });
+  }
+  reveal.push({
+    cx: hole.x + mapCfg.home.at[0]! * hole.w,
+    cy: hole.y + mapCfg.home.at[1]! * hole.w,
+    rx: 0.12 * hole.w,
+    ry: 0.13 * hole.w,
+  });
+  return { hide, reveal };
 }
 
 /** Что сказать о делении при наведении: Район — «через N уроков» (или «открыт»/«строится» на пройденном Дворе), дальше — «откроется после …», Двор — ничего. */

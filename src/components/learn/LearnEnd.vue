@@ -19,7 +19,8 @@ const lines = computed(() => endLines(props.end, props.name, props.goldTime));
       <div class="row">
         <TierMedal
           :tier="end.tier || 1"
-          :size="92"
+          :size="108"
+          full
           :class="{ 'medal-pop': end.tier > 0 && !staticMotion }"
         />
         <div class="lines">

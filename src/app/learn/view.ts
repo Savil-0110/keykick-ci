@@ -202,7 +202,7 @@ export function leadOf(f: LearnFlow): { bold: string; rest: string } {
   }
   if (p.game === 'tab') return { bold: '', rest: g.tab.task.replace('{num}', String(p.s.numbers[p.s.target] ?? '')) };
   if (isFormsPlay(p)) return { bold: '', rest: formHint(p.s.tasks[Math.min(p.s.round, p.s.tasks.length - 1)]!) };
-  return { bold: '', rest: g.keyboard.task.replace('{letters}', p.s.tray.filter((l) => !p.s.placed.includes(l)).map((l) => l.toUpperCase()).join(' ')) };
+  return { bold: '', rest: g.keyboard.task.replace('{letters}', p.s.tray.filter((l) => !p.s.placed.includes(l)).join(' ')) };
 }
 
 /** Нажатие клавиши окна: что нужно знать для разбора (без DOM). `plainButton` — фокус на кнопке, кроме главной. */

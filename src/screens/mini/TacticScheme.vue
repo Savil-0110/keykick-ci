@@ -35,6 +35,7 @@ const chip = (p: { x: number; y: number }): string => `translate(${p.x} ${p.y}) 
     <MiniTurf
       :built="built"
       :gold="gold"
+      turf="baseFieldGoals"
     />
     <template
       v-for="(a, i) in arrows"

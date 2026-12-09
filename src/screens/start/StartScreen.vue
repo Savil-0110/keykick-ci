@@ -6,7 +6,7 @@
  * Сцена под окнами — размытый Дом дня 1 без тренера (`components/home/HomeBackdrop`, 063-Р49).
  */
 import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { hasV1Keys } from '../../app/players/v1';
 import { useSession } from '../../app/save/session';
 import { browserLocal, createKeyValue } from '../../app/save/storage';
@@ -35,8 +35,10 @@ const props = defineProps<{ frame?: { step: Step } }>();
 const session = useSession();
 const transfer = session.transfer;
 let lastPlan: ImportPlan | undefined;
+const route = useRoute();
 const router = useRouter();
-const step = ref<Step>(props.frame?.step ?? 'new');
+const queryStep = route.query.step === 'club' || route.query.step === 'load' ? route.query.step : undefined;
+const step = ref<Step>(props.frame?.step ?? queryStep ?? 'new');
 const draft = reactive(defaultDraft(Math.random));
 const bubble = ref(true);
 const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
@@ -327,7 +329,7 @@ globalThis.addEventListener('keydown', onEsc);
       v-model:draft="draft"
       first-run
       @save="go('coach')"
-      @cancel="go('back')"
+      @cancel="queryStep === 'club' ? router.push('/') : go('back')"
     />
 
     <CoachPick

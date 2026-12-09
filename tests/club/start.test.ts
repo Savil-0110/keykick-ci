@@ -263,10 +263,10 @@ describe('карточка клуба (067 Т11 §6, ТЗ-1.13)', () => {
     expect(clubCard({ played: 0, goals: 0, solved: 0, course: { lessons: {}, archive: {} }, hardKeys: [] })).toMatchObject({ matches: 0, goals: 0, tasks: 0, bestSpeed: 0, hard: [], minute: [] });
   });
 
-  it('067 Т11 §6: трудных клавиш не больше трёх, без повторов и пустых, заглавными; «Минута тренера» берёт первые две', () => {
+  it('067 Т11 §6: трудных клавиш не больше трёх, без повторов и пустых, строчными (072 Т37); «Минута тренера» берёт первые две', () => {
     // Ловит: четвёртая клавиша в окне; «ы» и «Ы» дважды; подпись называет все три (регрессия Р44) вместо двух.
-    expect(hardKeysOf(['ы', 'Ы', ' ', 'ж', 'д', 'ф'])).toEqual(['Ы', 'Ж', 'Д']);
-    expect(clubCard({ played: 0, goals: 0, solved: 0, course, hardKeys: ['ы', 'ж', 'д'] }).minute).toEqual(['Ы', 'Ж']);
+    expect(hardKeysOf(['ы', 'Ы', ' ', 'ж', 'д', 'ф'])).toEqual(['ы', 'ж', 'д']);
+    expect(clubCard({ played: 0, goals: 0, solved: 0, course, hardKeys: ['ы', 'ж', 'д'] }).minute).toEqual(['ы', 'ж']);
   });
 
   it('К13 067 Т24б: Клуб показывает три худшие по точности буквы из раздела coach; порог — 50 нажатий; раздела или нажатий нет — пусто («пока нет»)', () => {
@@ -274,7 +274,7 @@ describe('карточка клуба (067 Т11 §6, ТЗ-1.13)', () => {
     const win = (miss: number, n = 60) => '1'.repeat(n - miss) + '0'.repeat(miss);
     const coach = { keys: { а: win(1), ж: win(12), д: win(8), ы: win(18), п: win(25, 30), т: win(0) } };
     expect(providedHardKeys({ coach })).toEqual(['ы', 'ж', 'д']);
-    expect(clubCard({ played: 0, goals: 0, solved: 0, course, hardKeys: providedHardKeys({ coach }) }).hard).toEqual(['Ы', 'Ж', 'Д']);
+    expect(clubCard({ played: 0, goals: 0, solved: 0, course, hardKeys: providedHardKeys({ coach }) }).hard).toEqual(['ы', 'ж', 'д']);
     expect(providedHardKeys({ coach: { keys: { п: win(25, 30), т: win(0) } } })).toEqual([]);
     expect(providedHardKeys({ coach: { keys: {} } })).toEqual([]);
     expect(providedHardKeys({ coach: null })).toEqual([]);

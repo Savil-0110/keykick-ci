@@ -24,10 +24,10 @@ test('родитель ставит урок 30 и Кубок «финал» →
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
 
-  // игрок: первый запуск до Дома (как в сквозном пути), комикс «Новый клуб» пропускаем
+  // игрок: первый запуск до Дома (с заставки #/ → #/start?step=club), комикс «Новый клуб» пропускаем
   await page.goto('./')
-  await expect(page).toHaveURL(/#\/start/)
   await page.getByRole('button', { name: ru.start.fresh.go }).click()
+  await expect(page).toHaveURL(/#\/start/)
   await page.getByRole('button', { name: ru.start.club.save }).click()
   await page.getByRole('button', { name: ru.start.coach.pick }).click()
   await page.getByRole('button', { name: ru.start.coach.next }).click()

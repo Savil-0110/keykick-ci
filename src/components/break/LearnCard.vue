@@ -40,7 +40,8 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
   >
     <TierMedal
       :tier="end.tier || 1"
-      :size="52"
+      :size="64"
+      full
       :class="{ 'medal-pop': end.tier > 0 && !staticMotion }"
     />
     <div class="rtxt">
@@ -97,12 +98,7 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
       <span class="ft">
         <span class="tier">
           <TierMedal
-            v-if="rec || card.step > 0"
-            :tier="rec ? 3 : medalTier(card.step)"
-          />
-          <i
-            v-else
-            class="none"
+            :tier="rec ? 3 : card.step > 0 ? medalTier(card.step) : 0"
           />
           <b v-if="rec">{{ t.goldRecord.replace('{time}', mmss(card.best ?? 0)) }}</b>
           <b v-else>{{ card.step > 0 ? ru.school.medal[card.step] : t.noTier }}</b>
@@ -136,7 +132,6 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
 .foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 0.15); }
 .ft { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tier { display: flex; align-items: center; gap: 7px; font-size: 15px; }
-.none { display: inline-block; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid rgb(255 255 255 / 0.7); border-radius: 50%; }
 .note { font-size: 13px; font-weight: 600; color: var(--text-muted); }
 .stake { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
 .stake b { display: inline-flex; align-items: center; gap: 4px; font-size: 17px; font-weight: 800; white-space: nowrap; }

@@ -14,6 +14,7 @@ import MapFestive from './MapFestive.vue';
 import cfg from '../../content/map-yard.json';
 import { fill } from '../../app/home/texts';
 import YardGround from '../../components/home/YardGround.vue';
+import YardClouds from '../../components/map/YardClouds.vue';
 import KitChip from '../../components/kit/KitChip.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
 import PlaceTag from '../../components/league/PlaceTag.vue';
@@ -93,14 +94,13 @@ watch(
 );
 onUnmounted(() => clearTimers.forEach((id) => globalThis.clearTimeout(id)));
 
-const fogs = computed(() => yards.value
+const fogStages = computed(() => yards.value
   .filter((q) => q.n.state === 'fog' || (q.n.state === 'near' && q.n.stage === props.opening) || clearing.value.includes(q.n.stage))
-  .map((q) => ({ stage: q.n.stage, c: pointOf(props.width, q.y.pic), part: q.n.state === 'near' && q.n.stage === props.opening, clear: clearing.value.includes(q.n.stage) })));
+  .map((q) => ({ stage: q.n.stage, part: q.n.state === 'near' && q.n.stage === props.opening, clear: clearing.value.includes(q.n.stage) })));
 const gate = computed(() => gateOf(props.width));
 const gateX = computed(() => gateXOf(props.width));
 const homeAt = computed(() => pointOf(props.width, cfg.home.at));
 const yard = computed(() => (props.end ? 'full' : props.built === 0 ? 'empty' : null));
-const cloudSrc = (i: number, j: number): string => `${base}art/map/cloud-${((i * 2 + j) % 6) + 1}.webp`;
 
 const name = (n: YardNode): string => fill(t.yard, { street: n.street });
 const open = (n: YardNode): boolean => n.state === 'done' || n.state === 'cur';
@@ -172,30 +172,11 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
       />
     </svg>
 
-    <template
-      v-for="f in fogs"
-      :key="`fog${f.stage}`"
-    >
-      <img
-        v-for="j in 2"
-        :key="j"
-        class="cloud"
-        :class="{ part: f.part, 'clear-l': f.clear && j === 1, 'clear-r': f.clear && j === 2 }"
-        :src="cloudSrc(f.stage - 1, j - 1)"
-        :style="{ left: `${f.c[0] + (j - 1 ? 34 : -40) + (f.part ? (j - 1 ? 70 : -70) : 0)}px`, top: `${f.c[1] + (j - 1 ? 12 : -16)}px`, width: `${150 - (j - 1) * 30}px` }"
-        alt=""
-      >
-    </template>
-    <template v-if="!region && !end">
-      <img
-        v-for="j in 2"
-        :key="`g${j}`"
-        class="cloud"
-        :src="cloudSrc(3, j - 1)"
-        :style="{ left: `${gate[0] + 40 + (j - 1 ? 34 : -40)}px`, top: `${gate[1] - 10 + (j - 1 ? 12 : -16)}px`, width: `${190 - (j - 1) * 30}px` }"
-        alt=""
-      >
-    </template>
+    <YardClouds
+      :width="width"
+      :stages="fogStages"
+      :gate-fog="!region && !end"
+    />
 
     <PlaceTag
       kind="home"
@@ -400,23 +381,6 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
 }
 .bus.rival {
   filter: hue-rotate(28deg) saturate(1.15) drop-shadow(0 4px 6px rgb(0 0 0 / 0.5));
-}
-.cloud {
-  position: absolute;
-  transform: translate(-50%, -50%); /* left/top — центр облака, как `.ycloud` макета */
-  /* туман — самое яркое пятно Карты; приглушён ниже ярлыков (макет Р38): прозрачность, яркость и тень — из `.ycloud` */
-  opacity: 0.9;
-  filter: brightness(0.68) saturate(0.85) drop-shadow(0 6px 10px rgb(10 9 32 / 0.45));
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cloud.clear-l { animation: fog-part-l 460ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards; }
-  .cloud.clear-r { animation: fog-part-r 460ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) forwards; }
-}
-@keyframes fog-part-l { to { transform: translate(calc(-50% - 76px * var(--motion-k, 1)), -50%); opacity: 0; } }
-@keyframes fog-part-r { to { transform: translate(calc(-50% + 76px * var(--motion-k, 1)), -50%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .cloud.clear-l, .cloud.clear-r { animation: none; opacity: 0; }
 }
 .fogname {
   position: absolute;

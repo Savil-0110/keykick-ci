@@ -9,7 +9,7 @@ import type { Cup } from '../../src/engine/cup/types';
 import { bracketScreen, flightOf, hoverPop, motionRound, wonKoCount } from '../../src/app/cup/bracketView';
 import { cupGeo } from '../../src/components/cup/cupGeo';
 import { ru } from '../../src/i18n/ru';
-import { fill, rivalName } from '../../src/app/home/texts';
+import { fill } from '../../src/app/home/texts';
 import { ctx, playGroup } from './model';
 
 const geo = cupGeo(1137.7778);
@@ -80,15 +80,24 @@ describe('068-Т5: вкладка «Сетка» — вид', () => {
     expect(hoverPop(late.view, 'Нет такой', late.bs, geo)).toBeNull();
   });
 
-  it('4.18: в сетке совпавшая с клубом команда подписана двором, а не вторым именем клуба', () => {
+  it('4.18 / К40.2: в двухстрочных ячейках сетки (1/8–1/2) nameClash — «Двор» + «на <улице>», в однострочном Финале — компактно «на <улице>»', () => {
+    // Ловит: пустую вторую строку sub в 1/8–1/2 при nameClash или обрезание «двор на …» в компактной ячейке Финала.
     const view = cupView(emptyCup(), ctx({ cur: 10, dayN: 3, seed: 1 }));
     const bs = bracketScreen(view, emptyCup(), { cur: 10, dayN: 3 }, 'Импульс', geo, false);
     const slots = bs.pairs.flatMap((p) => p.slots).filter((s) => s !== null);
     const clash = slots.find((s) => s.id === 'impuls')!;
-    expect(clash.name).toBe(rivalName('Озёрной'));
-    expect(clash.sub).toBe('');
+    expect(clash.name).toBe(ru.match.board.rivalShort);
+    expect(clash.sub).toBe('на Озёрной');
     expect(slots.find((s) => s.our)!.name).toBe('Импульс');
     expect(hoverPop(view, clash.name, bs, geo)!.place).toBe(fill(ru.home.rival, { street: 'Озёрной' }));
+
+    // Финал (однострочная ячейка kind: 'f') против «Рассвета» при клубе «Рассвет»: компактно «на Яблоневой»
+    const sfCup = win(won(), 3);
+    const finView = cupView(sfCup, ctx({ cur: 32, dayN: 8, seed: 1 }));
+    const finBs = bracketScreen(finView, sfCup, { cur: 32, dayN: 8 }, 'Рассвет', geo, false);
+    const finPair = finBs.pairs.find((p) => p.round === 'f')!;
+    const finRival = finPair.slots.find((s) => s !== null && !s.our)!;
+    expect(finRival.name).toBe('на Яблоневой');
   });
 
   it('068-Т5-К25 М3: движение — только если с прошлого показа выигран ровно один раунд до финала; полёт — из 1/8 в 1/4', () => {

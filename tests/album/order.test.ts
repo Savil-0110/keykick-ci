@@ -278,11 +278,11 @@ describe('К6: игроки (067 Т13, ТЗ-5.11, 5.12)', () => {
   it('К6 игроки: 8 карточек в порядке клавиатуры, приход по урокам, «набор N/300» до 50 нажатий', () => {
     // Ловит: порядок Ф Ы В А | О Л Д Ж, приход не по урокам, число при коротком окне.
     const cards = playersView(emptyForm(), 3);
-    expect(cards.map((c) => c.key).join('')).toBe('ФЫВАОЛДЖ');
-    expect(cards.filter((c) => c.here).map((c) => c.key).join('')).toBe('ВАОЛ');
+    expect(cards.map((c) => c.key).join('')).toBe('фываолдж');
+    expect(cards.filter((c) => c.here).map((c) => c.key).join('')).toBe('ваол');
     expect(cards.every((c) => c.rank === 0 && c.acc === null && c.fill === 0)).toBe(true);
     const f = { fingers: { li: { w: '1'.repeat(40), max: 0, cand: { rank: 0, n: 0 } } } };
-    expect(playersView(f, 3).find((c) => c.key === 'А')).toMatchObject({ acc: null, n: 40, window: 300 });
+    expect(playersView(f, 3).find((c) => c.key === 'а')).toMatchObject({ acc: null, n: 40, window: 300 });
   });
 
   it('К6 игроки: полоса — между порогом своего ранга и следующего; ранг не падает; звезда — полная', () => {
@@ -294,10 +294,10 @@ describe('К6: игроки (067 Т13, ТЗ-5.11, 5.12)', () => {
       li: { w: win(150, 300), max: 4, cand: { rank: 0, n: 0 } },
     };
     const by = (k: string) => playersView({ fingers }, 99).find((c) => c.key === k)!;
-    expect(by('Ф')).toMatchObject({ acc: 90, fill: 1, next: 90, kept: false });
-    expect(by('Ы')).toMatchObject({ rank: 1, kept: false, next: 95 });
-    expect(by('В')).toMatchObject({ rank: 2, kept: true, fill: 0, next: 97 });
-    expect(by('А')).toMatchObject({ rank: 4, fill: 1, next: null, kept: true });
+    expect(by('ф')).toMatchObject({ acc: 90, fill: 1, next: 90, kept: false });
+    expect(by('ы')).toMatchObject({ rank: 1, kept: false, next: 95 });
+    expect(by('в')).toMatchObject({ rank: 2, kept: true, fill: 0, next: 97 });
+    expect(by('а')).toMatchObject({ rank: 4, fill: 1, next: null, kept: true });
   });
 });
 

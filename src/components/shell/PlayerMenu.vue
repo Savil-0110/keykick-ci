@@ -7,9 +7,11 @@
  */
 import { computed, ref } from 'vue';
 import { useSession } from '../../app/save/session';
+import { openWhatsNew } from '../../app/versions/whatsNew';
 import cfg from '../../content/support.json';
 import { playerMenu, type ParentLinkKind } from '../../engine/support';
 import { APP_VERSION } from '../../engine/save/envelope';
+import { shortVersionOf } from '../../engine/versions/news';
 import { ru } from '../../i18n/ru';
 import { clipName, oldVersionUrl } from './footer';
 import { usePopover } from './usePopover';
@@ -18,12 +20,17 @@ const session = useSession();
 const name = computed(() => (session.player.value.kind === 'ok' ? session.player.value.env.name : ''));
 const menu = computed(() => playerMenu({ telegram: ru.system.telegram.url, form: ru.system.form.url, donate: cfg.donate.url }));
 const label = (k: ParentLinkKind): string => (k === 'telegram' ? ru.support.feedback : k === 'form' ? ru.support.form : ru.support.donate);
-const version = APP_VERSION.split('.').slice(0, 2).join('.');
+const version = shortVersionOf(APP_VERSION);
 const oldUrl = computed(() => oldVersionUrl(import.meta.env.BASE_URL, name.value || undefined));
 
 const root = ref<HTMLElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
 const { open, close, onFocusOut } = usePopover(root, button);
+
+function onNews(): void {
+  close();
+  openWhatsNew();
+}
 </script>
 
 <template>
@@ -61,12 +68,14 @@ const { open, close, onFocusOut } = usePopover(root, button);
           href="#/who"
           @click="close()"
         >{{ ru.frame.playerMenu.change }}</a>
-        <p
+        <button
           v-else-if="a === 'news'"
-          class="ver"
+          type="button"
+          class="kb-who-item"
+          @click="onNews"
         >
           {{ ru.frame.footer.news }} · v{{ version }}
-        </p>
+        </button>
         <a
           v-else
           :href="oldUrl"
@@ -113,7 +122,8 @@ const { open, close, onFocusOut } = usePopover(root, button);
   white-space: nowrap;
 }
 .kb-who-btn:focus-visible,
-.kb-who-panel a:focus-visible {
+.kb-who-panel a:focus-visible,
+.kb-who-panel .kb-who-item:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
@@ -134,15 +144,25 @@ const { open, close, onFocusOut } = usePopover(root, button);
   font-size: 13px;
   white-space: nowrap;
 }
-.kb-who-panel a {
+.kb-who-panel a,
+.kb-who-panel .kb-who-item {
   display: block;
+  width: 100%;
+  box-sizing: border-box;
   padding: 6px 10px;
+  border: 0;
   border-radius: 6px;
+  background: transparent;
   color: var(--text);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
   text-decoration: none;
   font-weight: 700;
+  cursor: pointer;
 }
-.kb-who-panel a:hover {
+.kb-who-panel a:hover,
+.kb-who-panel .kb-who-item:hover {
   background: rgb(255 255 255 / 0.12);
 }
 .kb-who-panel p {

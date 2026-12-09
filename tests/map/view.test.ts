@@ -5,7 +5,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { clampSel, defaultSel, enterLesson, mapView, navigate, pickYard, type MapInput, type MapKey, type MapSel } from '../../src/engine/map';
+import { clampSel, cloudVariant, defaultSel, enterLesson, mapView, navigate, pickYard, yardFogStages, type MapInput, type MapKey, type MapSel } from '../../src/engine/map';
 import { busFacing, leagueSheet, SHEET_LEFT_FROM, travelOf, type SheetInput } from '../../src/engine/map';
 import { alongPath } from '../../src/screens/map/geometry';
 import { findNewlyClearedFog, fogIdsOf, fogScopeOf } from '../../src/screens/map/fog';
@@ -281,22 +281,37 @@ describe('Ц2.6 · безпрыжковая карточка уроков PickCa
     expect(css).toContain('.pickcard .pick-foot');
   });
 
-  it('К13 (Ц2.8) MapBoard / MapScreen: расхождение тумана (≤ 480 мс, один раз, pointer-events: none, без стенда)', () => {
-    // Ловит: блокировку клика туманом, повторное рассеивание, запуск на стенде или игнор prefers-reduced-motion.
+  it('К13 (Ц2.8, 072 Т41) MapBoard / YardClouds / MapScreen: общие облака тумана и расхождение (≤ 480 мс, один раз, pointer-events: none, без стенда)', () => {
+    // Ловит: блокировку клика туманом, повторное рассеивание, запуск на стенде, игнор prefers-reduced-motion или расхождение облаков Карты/Пути.
     const board = readFileSync('src/screens/map/MapBoard.vue', 'utf8');
+    const clouds = readFileSync('src/components/map/YardClouds.vue', 'utf8');
     const screen = readFileSync('src/screens/map/MapScreen.vue', 'utf8');
     expect(screen).toContain(':static-motion="stand !== null"');
-    expect(board).toContain('clear-l');
-    expect(board).toContain('clear-r');
-    expect(board).toContain('@keyframes fog-part-l');
-    expect(board).toContain('@keyframes fog-part-r');
-    expect(board).toContain('460ms');
-    expect(board).toContain('pointer-events: none');
-    expect(board).toContain('@media (prefers-reduced-motion: no-preference)');
-    expect(board).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(board).toContain('var(--motion-k, 1)');
+    expect(board).toContain('YardClouds');
     expect(board).toContain('lastFogByScope');
     expect(board).toContain('findNewlyClearedFog');
+    expect(board).toContain('pointer-events: none');
+    expect(clouds).toContain('clear-l');
+    expect(clouds).toContain('clear-r');
+    expect(clouds).toContain('@keyframes fog-part-l');
+    expect(clouds).toContain('@keyframes fog-part-r');
+    expect(clouds).toContain('460ms');
+    expect(clouds).toContain('pointer-events: none');
+    expect(clouds).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(clouds).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(clouds).toContain('var(--motion-k, 1)');
+  });
+
+  it('К13 (072 Т41) yardFogStages совпадает с туманными узлами mapView для всех уроков 1..33', () => {
+    // Ловит: рассинхрон тумана на уровне 1 Пути клуба и на Карте Двора.
+    for (let cur = 1; cur <= 32; cur++) {
+      const fromMap = mapView(input(cur)).nodes.filter((n) => n.state === 'fog').map((n) => n.stage);
+      expect(yardFogStages(cur, false), `cur ${cur}`).toEqual(fromMap);
+    }
+    expect(yardFogStages(32, true)).toEqual([]);
+    expect(yardFogStages(33, false)).toEqual([]);
+    expect(cloudVariant(0, 0)).toBe(1);
+    expect(cloudVariant(3, 1)).toBe(2);
   });
 
   it('К13 (Ц2.8) findNewlyClearedFog: первый вход и повтор без открытий молчат; после матча открытые из fog узлы возвращаются ровно один раз', () => {

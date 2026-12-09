@@ -8,14 +8,18 @@ import { computed } from 'vue';
 import { artFiles } from '../../art/assets';
 import SceneFill from '../../components/home/SceneFill.vue';
 import YardGround from '../../components/home/YardGround.vue';
+import YardClouds from '../../components/map/YardClouds.vue';
 import { H, IW, offOf } from '../../components/home/yardGeometry';
+import { yardFogStages } from '../../engine/map';
 import type { League } from '../../engine/nav';
-import { CITY_RECT, DISTRICT_RECT } from '../../engine/path';
+import { CITY_RECT, DISTRICT_RECT, districtHoleMask } from '../../engine/path';
 
 const props = defineProps<{
   level: League;
   width: number;
   yard: 'full' | 'empty' | null;
+  lesson: number;
+  done: boolean;
   open: boolean;
   uid: string;
   leaving?: boolean;
@@ -46,6 +50,12 @@ const hole = computed(() => {
     w: DISTRICT_RECT.w * CITY_RECT.w,
   };
 });
+const yardFog = computed(() => yardFogStages(props.lesson, props.done).map((stage) => ({ stage })));
+const holeMask = computed(() => {
+  const h = hole.value;
+  if (!h || (props.level === 'city' && props.open)) return { hide: [], reveal: [] };
+  return districtHoleMask(h, props.lesson, props.done, props.open);
+});
 const blurId = computed(() => `path-hole-blur-${props.uid}`);
 const maskId = computed(() => `path-hole-mask-${props.uid}`);
 </script>
@@ -55,13 +65,19 @@ const maskId = computed(() => `path-hole-mask-${props.uid}`);
     class="level-layer"
     :data-layer-level="level"
   >
-    <YardGround
-      v-if="level === 'yard'"
-      :width="width"
-      :yard="yard"
-      shade="none"
-      :leaving="leaving"
-    />
+    <template v-if="level === 'yard'">
+      <YardGround
+        :width="width"
+        :yard="yard"
+        shade="none"
+        :leaving="leaving"
+      />
+      <YardClouds
+        :width="width"
+        :stages="yardFog"
+        :gate-fog="!open && !done"
+      />
+    </template>
     <template v-else-if="levelSrc">
       <SceneFill
         :active="off > 0 && !leaving"
@@ -98,15 +114,36 @@ const maskId = computed(() => `path-hole-mask-${props.uid}`);
             :width="IW"
             :height="H"
           >
-            <rect
-              :x="hole.x * IW + 3"
-              :y="hole.y * H + 3"
-              :width="hole.w * IW - 6"
-              :height="hole.w * H - 6"
-              rx="8"
-              fill="#fff"
-              :filter="`url(#${blurId})`"
-            />
+            <g :filter="`url(#${blurId})`">
+              <rect
+                :x="hole.x * IW + 3"
+                :y="hole.y * H + 3"
+                :width="hole.w * IW - 6"
+                :height="hole.w * H - 6"
+                rx="8"
+                fill="#fff"
+              />
+              <ellipse
+                v-for="(e, idx) in holeMask.hide"
+                :key="`h-${idx}`"
+                class="hole-hide"
+                :cx="e.cx * IW"
+                :cy="e.cy * H"
+                :rx="e.rx * IW"
+                :ry="e.ry * H"
+                fill="#000"
+              />
+              <ellipse
+                v-for="(e, idx) in holeMask.reveal"
+                :key="`r-${idx}`"
+                class="hole-reveal"
+                :cx="e.cx * IW"
+                :cy="e.cy * H"
+                :rx="e.rx * IW"
+                :ry="e.ry * H"
+                fill="#fff"
+              />
+            </g>
           </mask>
         </defs>
         <image

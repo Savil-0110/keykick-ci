@@ -289,7 +289,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
     <ScreenHead
       class="lhead"
       :title="mode === 'players' ? ru.album.playersView.title : ru.home.houses.locker"
-      :chips="[`${mode === 'players' ? ru.handsHelp.back : ru.frame.menu.home} · ${ru.kit.esc}`]"
+      :chips="[`${ru.kit.back} · ${ru.kit.esc}`]"
       :input="input"
       sub="club"
       @chip="onChip"

@@ -21,7 +21,7 @@ const rows = computed(() => [
   [t.tasks, String(props.card.tasks)],
   [t.speed, fill(t.speedValue, { n: props.card.bestSpeed, unit: plural(props.card.bestSpeed, ru.home.signs) })],
 ]);
-const note = computed(() => fill(t.hardNote, { keys: props.card.minute.join(t.hardAnd) }));
+const note = computed(() => fill(t.hardNote, { keys: props.card.minute.map((k) => `«${k}»`).join(t.hardAnd) }));
 </script>
 
 <template>

@@ -243,6 +243,15 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
         </button>
       </div>
 
+      <component
+        :is="ProbeBlock"
+        v-if="ProbeBlock && ready && !standing"
+        :pid="player?.pid ?? ''"
+        :order="order"
+        :names="names"
+        @changed="refresh"
+      />
+
       <div class="pa-cols">
         <div>
           <h3
@@ -378,14 +387,6 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
             />
           </ParentBin>
           <ParentProtect />
-          <component
-            :is="ProbeBlock"
-            v-if="ProbeBlock && ready && !standing"
-            :pid="player?.pid ?? ''"
-            :order="order"
-            :names="names"
-            @changed="refresh"
-          />
         </div>
       </div>
 

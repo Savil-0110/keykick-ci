@@ -34,7 +34,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
+  check:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'mutate'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -50,18 +51,71 @@ jobs:
       - name: Установка зависимостей
         run: npm ci --no-audit --no-fund || npm install --no-package-lock --no-audit --no-fund
 
-      - name: Полная проверка (npm run check)
-        if: github.event_name != 'workflow_dispatch' || inputs.suite == 'check'
+      - name: Полная проверка и сборка dist (npm run check)
+        env:
+          VITE_KK_CHANNEL: next
         run: npm run check
 
-      - name: Браузерные проверки (e2e)
-        if: github.event_name == 'workflow_dispatch' && inputs.suite == 'e2e'
+      - name: Сохранить dist для шардов e2e
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist
+          retention-days: 1
+
+  e2e:
+    needs: check
+    if: github.event_name == 'push' || inputs.suite == 'e2e'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci --no-audit --no-fund || npm install --no-package-lock --no-audit --no-fund
+
+      - name: Скачать собранный dist
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-bundle
+          path: dist
+
+      - name: Проверить Chrome и прогнать e2e (шард ${{ matrix.shard }}/4)
+        env:
+          PW_DIST_DIR: dist
         run: |
           which google-chrome || npx playwright install chrome
-          npm run e2e
+          node tools/e2e.mjs --no-build --shard=${{ matrix.shard }}/4
+
+  mutate:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'mutate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Установка зависимостей
+        run: npm ci --no-audit --no-fund || npm install --no-package-lock --no-audit --no-fund
 
       - name: Проверка мутантом (tools/mutate.mjs)
-        if: github.event_name == 'workflow_dispatch' && inputs.suite == 'mutate'
         env:
           MUTANT_FILE: ${{ inputs.mutant_file }}
           MUTANT_FIND: ${{ inputs.mutant_find }}

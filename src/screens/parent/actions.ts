@@ -8,8 +8,9 @@ import { saveTextFile } from '../../app/parent/download';
 import type { Session } from '../../app/save/session';
 import type { SetResult } from '../../app/save/transfer';
 import type { BreakSettings } from '../../engine/break/model';
+import type { Day } from '../../engine/day/section';
 import type { MatchSettings } from '../../engine/match/section';
-import { defaultPicks, setLesson } from '../../engine/parent/progress';
+import { defaultPicks, setLesson, trimDaySeries } from '../../engine/parent/progress';
 import type { CourseProgress } from '../../engine/course/reconcile';
 import { ru } from '../../i18n/ru';
 
@@ -47,13 +48,19 @@ export function useParentOps(session: Session, refresh: () => void) {
   return {
     notes,
     working,
-    /** «Поставить урок»: только вперёд (`setLesson`); звёзды, рекорды и клуб не меняются. */
+    /** «Поставить урок»: вперёд или назад по курсу (`setLesson`); монеты, клуб, формы, рекорды и время не меняются. */
     lesson: (pid: string, courseKey: string, course: CourseProgress, target: string, order: readonly string[]) =>
       run('lesson', async () => {
         if (course.current === target) return p.lesson.same;
         const next = setLesson(course, target, order, day());
         if (next === null) return p.lesson.refused;
-        return settle(await session.transfer.updateSections(pid, { [courseKey]: next }), p.lesson.done);
+        const patch: Record<string, unknown> = { [courseKey]: next };
+        if (order.indexOf(target) < order.indexOf(course.current)) {
+          const curDay = session.transfer.here().players.find((e) => e.pid === pid)?.sections.day?.data as Day | undefined;
+          const trimmed = trimDaySeries(curDay, target, order);
+          if (trimmed !== undefined) patch.day = trimmed;
+        }
+        return settle(await session.transfer.updateSections(pid, patch), p.lesson.done);
       }),
     rule: (pid: string, next: MatchSettings) => run('rule', async () => settle(await session.transfer.updateSections(pid, { match: next }), '')),
     rest: (next: BreakSettings) => run('rest', () => (session.setBreakSettings(next).ok ? '' : p.rest.fail)),

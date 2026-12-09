@@ -2,7 +2,7 @@
  * Страница родителя (071-Т65, кадры Э6.47–50): чистые подсказки для блоков «Поставить урок», «Время игры» и «Правило атаки».
  * Хранилища и Vue нет: курс, порядок уроков и сводка приходят снаружи.
  */
-import { lessonPassed, type CourseProgress } from '../course/reconcile';
+import type { CourseProgress } from '../course/reconcile';
 import type { ActivityMs } from '../day/section';
 import { customSettings, methodSettings } from '../match/rules';
 import type { MatchSettings } from '../match/section';
@@ -17,6 +17,7 @@ export interface LessonChoice {
   id: string;
   no: number;
   name: string;
+  current: boolean;
 }
 
 /** Курс игрока из раздела `course:*`; не той формы — `null` (блока урока нет, а не «0»). */
@@ -24,12 +25,10 @@ export function courseOf(data: unknown): CourseProgress | null {
   return isObj(data) && typeof data.current === 'string' && isObj(data.lessons) ? (data as unknown as CourseProgress) : null;
 }
 
-/** «Поставить урок» — только вперёд (018-Р31): с первого непройденного и дальше; всё, что до него, выбрать нельзя. */
+/** «Поставить урок» — все уроки курса вперёд и назад (Момент 11, 08.12); текущий помечен `current: true`. */
 export function lessonChoices(course: CourseProgress | null, order: readonly string[], names: Readonly<Record<string, string>>): LessonChoice[] {
   if (course === null) return [];
-  const first = order.findIndex((id) => !lessonPassed(Object.hasOwn(course.lessons, id) ? course.lessons[id] : undefined));
-  if (first < 0) return [];
-  return order.slice(first).map((id, i) => ({ id, no: first + i + 1, name: names[id] ?? id }));
+  return order.map((id, i) => ({ id, no: i + 1, name: names[id] ?? id, current: id === course.current }));
 }
 
 /** Целые минуты для таблицы и столбиков: меньше полминуты — 0. */

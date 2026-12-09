@@ -11,7 +11,7 @@ import KeyboardHands from '../../components/keyboard/KeyboardHands.vue';
 import type { ClubKit } from '../../engine/club/section';
 import type { KitDeco } from '../../engine/club/paint';
 import type { Layout } from '../../engine/typing/keymap';
-import type { Shown } from '../../app/match/effects';
+import { goalLetters, type Shown } from '../../app/match/effects';
 import { storyArtUrl } from '../../app/art/storyArt';
 import type { StoryArtKey } from '../../app/art/storyArt';
 import { cupResultKeeper } from '../../app/cup/resultScene';
@@ -39,6 +39,12 @@ const props = defineProps<{
   layout?: Layout | undefined;
   shout: Shown['shout'];
   bump: Shown['bump'];
+  /** Реальная забитая строка в честном регистре для веера букв-«снарядов» гола (072 Т39 Момент 4). */
+  goalText?: string | null;
+  /** Предыдущий счёт наших до гола — для кроссфейда цифры счёта на табло (Э1.М5). */
+  prevScore?: number | null;
+  /** Купленное в Лавке улучшение «анимация гола на табло» (072 Т39 Момент 4). */
+  goalAnim?: boolean;
   lit?: readonly string[];
   /** Мяч у ворот (не в разминке без удара и не после гола). */
   ball?: boolean;
@@ -77,6 +83,7 @@ const reserve = computed(() => t.status.reserve);
 const finger = computed(() => (props.view.target === null ? '' : props.view.target.finger));
 const resultKeeper = computed(() => cupResultKeeper(props.cupResult));
 const warm = computed(() => props.view.phase === t.phase.warmup);
+const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? goalLetters(props.goalText) : []));
 </script>
 
 <template>
@@ -129,6 +136,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
     <div
       v-if="!noBoard"
       class="board"
+      :class="{ 'goal-anim': shout === 'goal' && goalAnim }"
     >
       <span class="cap l">{{ view.phase }}</span>
       <span class="team"><span class="mini"><img
@@ -141,7 +149,16 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
         :kit="kit"
         :deco="deco ?? {}"
       /></span>{{ us.name }}</span>
-      <span class="score"><span :class="{ bump: bump === 'us' }">{{ view.score.me }}</span> : <span :class="{ 'opp-bump': bump === 'rival' }">{{ view.score.opp }}</span></span>
+      <span class="score"><span
+        v-if="bump === 'us' && prevScore !== null && prevScore !== undefined && !staticMotion"
+        class="score-dig"
+      ><span
+        class="score-old"
+        aria-hidden="true"
+      >{{ prevScore }}</span><span class="bump score-new">{{ view.score.me }}</span></span><span
+        v-else
+        :class="{ bump: bump === 'us' }"
+      >{{ view.score.me }}</span> : <span :class="{ 'opp-bump': bump === 'rival' }">{{ view.score.opp }}</span></span>
       <span class="team r">{{ cup ? cup.rivalShort : t.board.rivalShort }}<span class="mini"><img
         v-if="cup"
         class="em"
@@ -300,18 +317,59 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
       </template>
       <template v-else-if="shout === 'goal'">
         <div
+          class="goal-halo"
+          aria-hidden="true"
+        />
+        <div
           v-if="!staticMotion"
           class="goal-flash"
           aria-hidden="true"
         />
-        <img
-          class="ball goal-ball"
-          :src="artUrl('ball')"
-          alt=""
-          style="left: 473px; top: 45px; width: 34px; height: 34px"
+        <div
+          class="goal-ripple r1"
+          aria-hidden="true"
+        />
+        <div
+          class="goal-ripple r2"
+          aria-hidden="true"
+        />
+        <svg
+          class="goal-arc-svg"
+          width="740"
+          height="160"
+          aria-hidden="true"
         >
+          <path
+            class="goal-arc"
+            d="M372 136 Q 410 30 490 62"
+          />
+        </svg>
+        <span
+          v-for="(l, i) in flyLetters"
+          :key="i"
+          class="goal-fly"
+          aria-hidden="true"
+          :style="{
+            left: `${l.x}px`,
+            top: `${l.y}px`,
+            fontSize: `${l.size}px`,
+            '--op': String(l.opacity),
+            '--rot': `${l.rot}deg`,
+            '--i': String(l.stagger),
+          }"
+        >{{ l.ch }}</span>
+        <span class="goal-ball-wrap">
+          <img
+            class="ball goal-ball"
+            :src="artUrl('ball')"
+            alt=""
+          >
+        </span>
       </template>
-      <div class="shout">
+      <div
+        class="shout"
+        :class="{ 'goal-anim': shout === 'goal' && goalAnim }"
+      >
         {{ shoutText }}
       </div>
     </div>
@@ -409,6 +467,7 @@ const warm = computed(() => props.view.phase === t.phase.warmup);
         typing
         :layout="layout"
         :target="intro ? null : (view.target?.code ?? null)"
+        :target-shift="!intro && (view.target?.shift ?? false)"
         :thumb="view.target?.thumb ?? null"
         :lit="lit ?? []"
       />

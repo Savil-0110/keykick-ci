@@ -6,7 +6,7 @@ import { SECTIONS } from '../../src/app/save/sections';
 import { newDevice } from '../../src/app/save/store';
 import { createTransfer } from '../../src/app/save/transfer';
 import { key, setup } from '../fixtures/storageKit';
-import { binNoteKey, changeRows, defaultPicks, lastFile, progressFacts, setLesson } from '../../src/engine/parent/progress';
+import { binNoteKey, changeRows, defaultPicks, lastFile, progressFacts, setLesson, trimDaySeries } from '../../src/engine/parent/progress';
 import type { CourseProgress } from '../../src/engine/course/reconcile';
 import { binLeftNames, deviceRow, repairNoteKey, stuckRows } from '../../src/engine/parent/repair';
 import { createPlayer, writePlayer } from '../../src/engine/save/envelope';
@@ -35,7 +35,7 @@ describe('К11 progressFacts: плитки игрока', () => {
   });
 });
 
-describe('К13 (071-Т65-Р1) setLesson: «Поставить урок» только вперёд', () => {
+describe('К13 / К40.3 (Момент 11) setLesson: «Поставить урок» вперёд и назад', () => {
   const mark = { stars: 3, best: 480, bestAcc: 995, tries: 2, done: '2026-11-01' } as const;
   const base = (): CourseProgress => ({
     current: 'b',
@@ -44,8 +44,8 @@ describe('К13 (071-Т65-Р1) setLesson: «Поставить урок» тол�
     leaguesDone: { yard: '2026-11-20' },
   });
 
-  it('К13 первый непройденный доступен, текущий без новых отметок возвращает прежний объект; существующая отметка не переписана', () => {
-    // Ловит: первый непройденный ошибочно запрещён; повтор без изменений создаёт запись; неудачные tries/best стёрты.
+  it('К13 текущий урок возвращает прежний объект; движение вперёд не переписывает существующую отметку', () => {
+    // Ловит: повтор текущего урока создаёт запись; неудачные tries/best стёрты при движении вперёд.
     const p = base();
     const next = setLesson(p, 'b', ['a', 'b', 'c'], '2026-11-25');
     expect(next).toBe(p);
@@ -71,13 +71,36 @@ describe('К13 (071-Т65-Р1) setLesson: «Поставить урок» тол�
     expect(JSON.stringify(p)).toBe(before);
   });
 
-  it('К13 граница назад: цель раньше первого непройденного — отказ, прогресс прежний; все уроки пройдены — тоже отказ', () => {
-    // Ловит: родитель откатывает current без снятия passed, карта и указатель расходятся; пройденный курс получает ложный пропуск.
-    const p = base();
+  it('К40.3 откат назад (target < current): ставит current = target, очищает отметки ≥ target, сохраняет более ранние, archive и leaguesDone, не мутирует вход', () => {
+    // Ловит: откат назад заблокирован или оставляет старые звёзды на уроках ≥ target; затирает более ранние отметки или архив.
+    const p: CourseProgress = {
+      current: 'd',
+      lessons: {
+        a: mark,
+        b: { stars: 2, best: 200, tries: 1, done: '2026-11-02' },
+        c: { stars: 3, best: 250, tries: 1, done: '2026-11-03' },
+        d: { stars: 1, best: 180, tries: 2, done: '2026-11-04' },
+      },
+      archive: { old: { stars: 2, best: 300, tries: 4, done: '2026-10-01' } },
+      leaguesDone: { yard: '2026-11-20' },
+    };
     const before = JSON.stringify(p);
-    expect(setLesson(p, 'a', ['a', 'b', 'c'], '2026-11-25')).toBeNull();
-    expect(setLesson(p, 'a', ['a'], '2026-11-25')).toBeNull();
+    const rolled = setLesson(p, 'b', ['a', 'b', 'c', 'd'], '2026-11-25');
+    expect(rolled?.current).toBe('b');
+    expect(rolled?.lessons).toEqual({ a: mark });
+    expect(rolled?.archive).toBe(p.archive);
+    expect(rolled?.leaguesDone).toBe(p.leaguesDone);
     expect(JSON.stringify(p)).toBe(before);
+  });
+
+  it('К40.3 trimDaySeries: при откате назад сбрасывает series на уроке ≥ target, сохраняя статистику и время; раннюю series не трогает', () => {
+    // Ловит: при откате назад остаётся незавершённая серия на более позднем уроке или теряются сыгранные дни и история времени.
+    const history: DayHistory[] = [{ day: '2026-11-25', ms: [120_000, 0, 0, 0], acc: [950], late: false }];
+    const d = { ...emptyDay(), played: 12, days: 4, today: '2026-11-25', todayN: 2, typedMs: 600_000, history, series: { lessonId: 'c', day: '2026-11-25', n: 2 } };
+    const trimmed = trimDaySeries(d, 'b', ['a', 'b', 'c', 'd']);
+    expect(trimmed).toEqual({ ...d, series: null });
+    expect(trimDaySeries(d, 'd', ['a', 'b', 'c', 'd'])).toBeUndefined();
+    expect(trimDaySeries({ ...d, series: null }, 'a', ['a', 'b', 'c'])).toBeUndefined();
   });
 
   it('К13 пустой order и чужой id — отказ без изменений', () => {
@@ -246,12 +269,17 @@ describe('К12 (063-Р65) repair: что показать про игроков 
 describe('К13 (071-Т65-Р1/Р2/Р6): подсказки блоков страницы родителя', () => {
   const course = (lessons: CourseProgress['lessons']): CourseProgress => ({ current: 'ru.yard.fj', lessons, archive: {}, leaguesDone: {} });
 
-  it('К13 lessonChoices: выбор — с первого непройденного и дальше; пройденные и всё до них не предлагаются; нет курса — пусто', () => {
-    // Ловит: «Поставить урок» предлагает уроки назад (откат прогресса) или называет номер не по порядку курса.
+  it('К40.3 lessonChoices: возвращает все уроки курса (вперёд и назад) с пометкой current, даже если все пройдены; нет курса — пусто', () => {
+    // Ловит: «Поставить урок» прячет пройденные уроки или пустеет после прохождения всех 32 уроков.
     const c = course({ 'ru.yard.ao': { stars: 3, best: 1, tries: 1 } });
-    expect(lessonChoices(c, ORDER, { 'ru.yard.fj': 'Ы и Д' })).toEqual([{ id: 'ru.yard.fj', no: 2, name: 'Ы и Д' }, { id: 'ru.yard.dk', no: 3, name: 'ru.yard.dk' }]);
+    expect(lessonChoices(c, ORDER, { 'ru.yard.ao': 'А и О', 'ru.yard.fj': 'Ы и Д' })).toEqual([
+      { id: 'ru.yard.ao', no: 1, name: 'А и О', current: false },
+      { id: 'ru.yard.fj', no: 2, name: 'Ы и Д', current: true },
+      { id: 'ru.yard.dk', no: 3, name: 'ru.yard.dk', current: false },
+    ]);
     expect(lessonChoices(null, ORDER, {})).toEqual([]);
-    expect(lessonChoices(course({ 'ru.yard.ao': { stars: 1, best: 1, tries: 1 }, 'ru.yard.fj': { stars: 1, best: 1, tries: 1 }, 'ru.yard.dk': { stars: 1, best: 1, tries: 1 } }), ORDER, {})).toEqual([]);
+    const allDone = course({ 'ru.yard.ao': { stars: 1, best: 1, tries: 1 }, 'ru.yard.fj': { stars: 1, best: 1, tries: 1 }, 'ru.yard.dk': { stars: 1, best: 1, tries: 1 } });
+    expect(lessonChoices(allDone, ORDER, {})).toHaveLength(3);
     expect(courseOf({ current: 5 })).toBeNull();
     expect(courseOf(c)).toBe(c);
   });
@@ -297,8 +325,8 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     return { ...s, store, transfer: createTransfer({ store, defs: SECTIONS, app: '2.0.0' }) };
   }
 
-  it('К13 setLesson → updateSections: курс идёт вперёд, пропущенные получают проход, кошелёк и прежние звёзды на месте; назад — отказ', async () => {
-    // Ловит: «Поставить урок» затирает звёзды/рекорды/монеты или пишет весь конверт заново вместо названного раздела.
+  it('К13 / К40.3 setLesson → updateSections: курс идёт вперёд и откатывается назад; кошелёк, клуб и время на месте', async () => {
+    // Ловит: «Поставить урок» затирает монеты/клуб или не умеет откатывать назад с очисткой отметок ≥ target.
     const w = world();
     const env = w.transfer.here().players[0]!;
     const next = setLesson(COURSE, 'ru.yard.dk', ORDER, '2026-11-18');
@@ -311,7 +339,12 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     expect(got.lessons['ru.yard.fj']).toEqual({ stars: 0, best: 0, tries: 0, done: '2026-11-18', back: true });
     expect(progressFacts(after, ORDER).coins).toBe(55);
     expect(after.rev).toBe(env.rev + 1);
-    expect(setLesson(got, 'ru.yard.ao', ORDER, '2026-11-18')).toBeNull();
+    const back = setLesson(got, 'ru.yard.ao', ORDER, '2026-11-18');
+    expect(back).not.toBeNull();
+    expect(back!.current).toBe('ru.yard.ao');
+    expect(back!.lessons).toEqual({});
+    expect(await w.transfer.updateSections('p-a', { 'course:ru': back })).toEqual({ ok: true });
+    expect(progressFacts(w.transfer.here().players[0]!, ORDER).coins).toBe(55);
   });
 
   it('К13 copies(pid): существующие c1…c3 по порядку, битая — broken, без записи на диск; чужого игрока нет', () => {
