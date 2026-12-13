@@ -194,7 +194,8 @@ for (const frame of lockerFrames) {
     await expect(bootButtons).toHaveCount(frame.boots)
     await expect(scope.getByRole('button', { name: `Надеть бутсы: ${ru.album.locker.boots.cup}`, exact: true })).toHaveCount(0)
     const prize = frame.id === 'locker.prize-ystars'
-    await expect(scope.locator(`img[src$="${prize ? 'boots-box' : 'boots-yard'}.webp"]`)).toHaveCount(2)
+    // 072 Т55 Момент 2: все 4 слота бутс видны сразу; слот «за Кубок» тоже использует boots-yard.webp (на вешалке + yard + cup = 3).
+    await expect(scope.locator(`img[src$="${prize ? 'boots-box' : 'boots-yard'}.webp"]`)).toHaveCount(prize ? 2 : 3)
     if (prize) await expect(scope.getByText('Жёлтые звёзды', { exact: true }).first()).toBeVisible()
     expect(errors).toEqual([])
   })
@@ -219,7 +220,7 @@ test('Ловит: @click.stop на KeyButton получает undefined — «Р
   await expect(view).toHaveCount(0)
 
   // Повторный выбор и «Надеть» тоже мышью: всплытие не должно переносить фокус на соседнюю карточку.
-  await magpies.locator('b').click()
+  await magpies.locator('.set').click()
   await magpies.getByRole('button', { name: /Надеть/ }).click()
   await expect(magpies).toHaveClass(/focus/)
   await expect(magpies).toContainText(ru.album.locker.worn)

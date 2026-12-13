@@ -363,7 +363,7 @@ async function clickAddedArea(page: Page, target: Locator): Promise<void> {
 
 async function tabTo(page: Page, target: Locator): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  for (let i = 0; i < 45; i++) {
+  for (let i = 0; i < 70; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return
     await page.keyboard.press('Tab')
   }

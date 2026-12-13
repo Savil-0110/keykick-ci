@@ -79,10 +79,11 @@ async function passChain(page: Page): Promise<void> {
 }
 
 /** С итога матча дальше: «Итог дня» (если предложен) и кнопка выхода с карточки; цепочку ведёт `passChain`. */
-async function passResult(page: Page, exit: 'home' | 'next' = 'home'): Promise<void> {
+async function passResult(page: Page, exit: 'home' | 'next' | 'pack' = 'home'): Promise<void> {
   const summary = page.getByRole('button', { name: ru.day.act.summary })
   if (await summary.isVisible()) await summary.click()
-  await page.getByRole('button', { name: ru.result[exit] }).click()
+  const label = exit === 'pack' ? ru.album.pack.openBtn : ru.result[exit]
+  await page.getByRole('button', { name: label }).click()
 }
 
 test('4.7: справка сама один раз, пять шагов стрелками, стенд и F5 без автопоказа', async ({ page }) => {
@@ -356,7 +357,7 @@ test('К13 4.17: Esc на закрытом → F5 на Доме → повтор
       return true
     },
   })
-  await passResult(page, 'next')
+  await passResult(page, 'pack')
   await expect(page).toHaveURL(/#\/pack\?source=cup$/)
   await expect(label).toHaveText('За первую победу в раунде Кубка')
   await page.reload()
@@ -528,7 +529,7 @@ test('второй матч строит ступень → итог → Дом 
   expect(await grew()).toBe(0)
   // матч 2: после 2-го урока строятся «ворота» — праздник «ступень» ведёт в Дом, там играет М4
   await playOne(page)
-  await passResult(page, 'next') // «Дальше» ведёт на Карту; праздник «ступень» перебивает её и ведёт на Дом (071-Р61)
+  await passResult(page, 'pack') // «Открыть пак» при ожидающем паке ведёт в цепочку; праздник «ступень» перебивает её и ведёт на Дом (071-Р61)
   await passChain(page)
   await expect.poll(grew).toBeGreaterThan(0)
   const seen = await grew()

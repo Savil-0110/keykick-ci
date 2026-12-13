@@ -195,7 +195,7 @@ test('4.13 Школа: поле ответа получает фокус при 
   // Ловит: активен BODY, цифры не попадают в поле без мыши; повторный фокус не отнимает Tab у кнопки «Ответить».
   await page.clock.install()
   await page.goto('./#/dev/frame/school-task.tour-b2')
-  const fields = page.locator('.pf-fld')
+  const fields = page.getByRole('textbox')
   const answer = fields.first()
   await expect(answer).toBeFocused()
   for (const [i, value] of ['9', '9', '99'].entries()) {
@@ -261,7 +261,7 @@ test('1.10-Б: призрак ворот первого Дома подсвеч�
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1024, height: 640 }]) {
     await page.setViewportSize(viewport)
     await page.goto('#/f/Э2.01')
-    const hit = page.locator('.home .scene .hit')
+    const hit = page.locator('.home .scene .hit').first()
     await expect(hit).toBeVisible()
     const box = await hit.boundingBox()
     if (!box) throw new Error('нет рамки наведения ворот')

@@ -156,9 +156,9 @@ test('К4.2 Э5.28: поражение в группе сохраняет мет
 })
 
 const CUP_PLAYING = [
-  { code: 'Э5.25', id: 'cup-match.play', phase: '1-й тайм', detail: 'Атака 2 из 4', score: '1 : 0', row: 'Строка 2 из 4' },
+  { code: 'Э5.25', id: 'cup-match.play', phase: '1-й тайм', detail: 'Атака 2 из 6', score: '1 : 0', row: 'Строка 2 из 4' },
   { code: 'Э5.29', id: 'cup-match.extra', phase: 'Доп. время', detail: '1/8 · ответный', score: '1 : 1', row: 'Строка 1 из 1' },
-  { code: 'Э5.36', id: 'cup-match.final', phase: '2-й тайм', detail: 'Атака 3 из 4', score: '1 : 1', row: 'Строка 2 из 4' },
+  { code: 'Э5.36', id: 'cup-match.final', phase: '2-й тайм', detail: 'Атака 3 из 5', score: '1 : 1', row: 'Строка 2 из 4' },
 ] as const
 
 for (const item of CUP_PLAYING) {
@@ -417,7 +417,7 @@ test('К13 Э8.28: старт повтора на Базе сохраняет с
   const win = frame.locator('[role="dialog"]')
   await expect(win.locator('.best')).toHaveText('лучшая: серебро · 0:41')
   await expect(win.locator('.new')).toHaveCount(0)
-  await expect(win.locator('.stake')).toContainText('За игру — +3 монеты')
+  await expect(win.locator('.stake')).toHaveText(/За игру — до \+3\s+\(по медали\), пока нет золота/u)
   expect(await actions(win, '.foot button')).toEqual(['ИгратьEnter', 'На БазуEsc'])
   await expect(win.getByText(/Игру можно пропустить/u)).toHaveCount(0)
   await expectAssets(win, ['icon-pass-arrows.webp'])
