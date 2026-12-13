@@ -7,6 +7,7 @@ import { createBin } from '../../src/app/save/bin';
 import { newDevice, type Store } from '../../src/app/save/store';
 import { binEntries, canDelete, clearConfirmed, clearPhrase, halfDeleted, restoreCheck, trashName } from '../../src/engine/save/bin';
 import { deviceProblems, resolveLastPlayer, withBinCleared, withLastPlayer, withPlayer, withoutPlayer, type Device } from '../../src/engine/save/device';
+import { MAX_PLAYERS } from '../../src/engine/save/import';
 import { createPlayer } from '../../src/engine/save/envelope';
 import type { LocksApi } from '../../src/app/save/locks';
 import { P, defs, fakeLocks, player, setup } from '../fixtures/storageKit';
@@ -68,14 +69,14 @@ describe('К14: корзина — правила движка', () => {
     expect(clearConfirmed([{ pid: 'p7', name: null, day: null, days: null }, entry('p2', 'Миша')], 'миша p7')).toBe(true);
   });
 
-  it('К14: последнего игрока не удалить; вернуть нельзя при 4 игроках (063-Р11) и тому, кто уже в списке', () => {
-    // Ловит: «Удалить» у единственного игрока (клуб остаётся без игроков); возврат пятого игрока сверх лимита.
+  it('К14: последнего игрока не удалить; вернуть нельзя при MAX_PLAYERS (16, 072-Р5) и тому, кто уже в списке', () => {
+    // Ловит: «Удалить» у единственного игрока (клуб остаётся без игроков); возврат 17-го игрока сверх лимита.
     expect(canDelete({ players: [{ pid: 'p1', order: 0 }] })).toBe(false);
     expect(canDelete({ players: [{ pid: 'p1', order: 0 }, { pid: 'p2', order: 1 }] })).toBe(true);
-    const four = { players: ['p1', 'p2', 'p3', 'p4'].map((pid, order) => ({ pid, order })) };
-    expect(restoreCheck(four, 'p5')).toBe('limit');
-    expect(restoreCheck({ players: four.players.slice(0, 3) }, 'p5')).toBe('ok');
-    expect(restoreCheck(four, 'p1')).toBe('listed');
+    const full = { players: Array.from({ length: MAX_PLAYERS }, (_, order) => ({ pid: `p${order + 1}`, order })) };
+    expect(restoreCheck(full, 'extra')).toBe('limit');
+    expect(restoreCheck({ players: full.players.slice(0, MAX_PLAYERS - 1) }, 'extra')).toBe('ok');
+    expect(restoreCheck(full, 'p1')).toBe('listed');
   });
 
   it('К14: строки корзины — свежее выше, дни хранения от «сегодня»; имя читается из сырого, битое — null', () => {
@@ -119,19 +120,21 @@ describe('К14: корзина — запись через хранилище', 
     expect(bin.list('2026-11-18')).toEqual([]);
   });
 
-  it('К14: вернуть при 4 игроках — отказ limit, игрок остаётся в корзине', async () => {
-    // Ловит: возврат сверх лимита 4 (в списке 5) или потеря игрока при отказе.
+  it('К14: вернуть при MAX_PLAYERS (16, 072-Р5) — отказ limit, игрок остаётся в корзине', async () => {
+    // Ловит: возврат сверх лимита MAX_PLAYERS или потеря игрока при отказе.
     const { store } = setup();
-    club(store, ['p1', 'p2', 'p3', 'p4']);
+    const pids = Array.from({ length: MAX_PLAYERS }, (_, i) => `p${i + 1}`);
+    const last = pids[pids.length - 1]!;
+    club(store, pids);
     const bin = createBin({ store });
-    expect(await bin.remove('p4', '2026-11-18')).toEqual({ ok: true });
-    expect(store.savePlayer('p5', createPlayer({ pid: 'p5', name: 'Вера' }, defs), null)).toEqual({ ok: true });
+    expect(await bin.remove(last, '2026-11-18')).toEqual({ ok: true });
+    expect(store.savePlayer('extra', createPlayer({ pid: 'extra', name: 'Вера' }, defs), null)).toEqual({ ok: true });
     const d = store.loadDevice();
     if (d.kind !== 'ok') throw new Error('device');
-    expect(store.saveDevice(withPlayer(d.device, 'p5'), d.device.rev)).toEqual({ ok: true });
-    expect(bin.restore('p4')).toEqual({ ok: false, why: 'limit' });
-    expect(listed(store)).toEqual(['p1', 'p2', 'p3', 'p5']);
-    expect(bin.list('2026-11-18').map((e) => e.pid)).toEqual(['p4']);
+    expect(store.saveDevice(withPlayer(d.device, 'extra'), d.device.rev)).toEqual({ ok: true });
+    expect(bin.restore(last)).toEqual({ ok: false, why: 'limit' });
+    expect(listed(store)).toEqual([...pids.slice(0, -1), 'extra']);
+    expect(bin.list('2026-11-18').map((e) => e.pid)).toEqual([last]);
   });
 
   it('К13 (063-Р70) очистка в хранилище по тому же правилу, что на экране: два игрока в корзине — имена в обратном порядке принимаются, одно имя — phrase', async () => {

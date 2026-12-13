@@ -89,7 +89,7 @@ describe('К4: стенд учебных игр 1–8 (067 Т17, Т18)', () => {
     expect(a?.kind === 'match' ? a.left : []).toEqual(['lp', 'li', 'ri', 'rp']);
     const pick = learnStandOf(files['../fixtures/accepted/learn-pick.start.json']!)!.flow.play ?? learnStandOf(files['../fixtures/accepted/learn-pick.play.json']!)!.flow.play!;
     const q = isFormsPlay(pick) ? pick.s.tasks[0]!.answer : null;
-    expect(q?.kind === 'choice' ? q.options : []).toEqual(['Игрок В', 'Игрок А', 'Игрок О']);
+    expect(q?.kind === 'choice' ? q.options : []).toEqual(['Игрок «в»', 'Игрок «а»', 'Игрок «о»']);
     for (const g of ['pick', 'board', 'sheet', 'pairs']) expect(learnStandOf(files[`../fixtures/accepted/learn-${g}.start.json`]!)!.stake, g).toBe(3);
   });
 

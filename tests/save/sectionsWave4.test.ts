@@ -52,14 +52,14 @@ describe('разделы волны 4 (067 Т1, К7)', () => {
   });
 
   it('К7: school.check — журнал туров, решённые, медаль: границы', () => {
-    // Ловит: журнал длиннее 400 туров, решённых больше 500, медаль 4 проходят в сохранение.
+    // Ловит: журнал длиннее 400 туров, решённых больше SOLVED_MAX (2000), медаль 4 проходят в сохранение.
     const tour = { n: 1, kind: 'a', medal: 3, first: 0, day: '2026-02-03' };
     const sc = (o: object) => schoolDef.check({ ...schoolDef.empty(), ...o });
     expect(sc({ tours: Array.from({ length: 400 }, () => tour) })).toEqual([]);
     expect(sc({ tours: Array.from({ length: 401 }, () => tour) })).toEqual(['tours']);
     expect(sc({ tours: [{ ...tour, medal: 4 }] })).toEqual(['tours']);
-    expect(sc({ solved: Array.from({ length: 500 }, () => 'ru.a') })).toEqual([]);
-    expect(sc({ solved: Array.from({ length: 501 }, () => 'ru.a') })).toEqual(['solved']);
+    expect(sc({ solved: Array.from({ length: 2000 }, () => 'ru.a') })).toEqual([]);
+    expect(sc({ solved: Array.from({ length: 2001 }, () => 'ru.a') })).toEqual(['solved']);
   });
 });
 

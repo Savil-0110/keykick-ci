@@ -9,7 +9,7 @@ import { computed } from 'vue';
 import { fill } from '../../app/home/texts';
 import { artUrl, type ArtKey } from '../../art/assets';
 import { useKitSprites } from '../../components/home/crowdTint';
-import { playersView, rankLadder } from '../../engine/album/players';
+import { playersView, rankLadder, type PlayerCard } from '../../engine/album/players';
 import type { ClubKit } from '../../engine/club/section';
 import type { FormState } from '../../engine/form/rank';
 import { ru } from '../../i18n/ru';
@@ -22,6 +22,13 @@ const cards = computed(() => playersView(props.form, props.cur));
 const ladder = rankLadder();
 const sprite = useKitSprites(() => cards.value.map((c) => artUrl(`albumPlayer0${c.fig}` as ArtKey)), () => props.kit);
 const fig = (n: number): string => sprite(artUrl(`albumPlayer0${n}` as ArtKey));
+function nextLine(c: PlayerCard): string {
+  if (c.gate === 'top' || c.next === null) return t.top;
+  const name = names[c.rank + 1] ?? '';
+  if (c.gate === 'presses') return fill(t.nextPresses, { name, n: c.n, w: c.window });
+  if (c.gate === 'confirm') return fill(t.nextConfirm, { name, left: c.confirmLeft, n: c.next });
+  return fill(t.next, { name, n: c.next });
+}
 </script>
 
 <template>
@@ -37,7 +44,13 @@ const fig = (n: number): string => sprite(artUrl(`albumPlayer0${n}` as ArtKey));
         :class="FRAMES[l.rank]"
       >
         <em class="rank">{{ names[l.rank] }}</em>
-        <span>{{ l.rank === 0 ? fill(t.ladderJunior, { n: l.to }) : fill(t.ladderFrom, { n: l.from }) }}</span>
+        <div class="linfo">
+          <span>{{ l.rank === 0 ? fill(t.ladderJunior, { n: l.to }) : fill(t.ladderFrom, { n: l.from }) }}</span>
+          <small
+            v-if="l.fullWindow"
+            class="lnote"
+          >{{ fill(t.fromPresses, { w: l.window }) }}</small>
+        </div>
       </div>
     </div>
     <div class="pad">
@@ -64,7 +77,7 @@ const fig = (n: number): string => sprite(artUrl(`albumPlayer0${n}` as ArtKey));
             <u :style="{ width: `${Math.round(c.fill * 100)}%` }" />
           </div>
           <span class="now">{{ c.acc === null ? fill(t.set, { n: c.n, w: c.window }) : fill(t.now, { acc: String(c.acc).replace('.', ',') }) }}</span>
-          <small>{{ c.next === null ? t.top : fill(t.next, { name: names[c.rank + 1] ?? '', n: c.next }) }}</small>
+          <small>{{ nextLine(c) }}</small>
           <small
             v-if="c.kept"
             class="kept"
@@ -79,8 +92,11 @@ const fig = (n: number): string => sprite(artUrl(`albumPlayer0${n}` as ArtKey));
 /* числа — единицы макета Э2К (collection-e.css, collection-e-players.css): контейнер с 96 (ниже шапки ScreenHead), лестница 96+8=104, колонки 96+66=162 высотой 420 */
 .players { position: absolute; left: 0; right: 0; top: 96px; bottom: 0; z-index: 5; color: var(--text); }
 .lad { position: absolute; left: 16px; right: 16px; top: 8px; display: flex; gap: 10px; z-index: 4; }
-.ls { box-sizing: border-box; flex: 1 1 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 13px; background: #1a1c45; border: 3px solid #d8dbe6; box-shadow: 0 8px 18px #0006; }
-.ls > span { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.ls { box-sizing: border-box; flex: 1 1 0; height: 46px; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 13px; background: #1a1c45; border: 3px solid #d8dbe6; box-shadow: 0 8px 18px #0006; }
+.linfo { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.linfo > span { font-size: 14px; font-weight: 800; white-space: nowrap; }
+.lnote { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+.gold .lnote { color: #d7f2e1; }
 .ls .rank { font-size: 14px; padding: 2px 14px; }
 .pad { position: absolute; left: 16px; right: 16px; top: 66px; height: 420px; display: flex; gap: 6px; z-index: 4; }
 .pc { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 6px; border-radius: 16px; background: #1a1c45; border: 3px solid #d8dbe6; text-align: center; box-shadow: 0 12px 26px #0007; }

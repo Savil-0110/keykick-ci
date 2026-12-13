@@ -7,6 +7,7 @@ import { createKeyValue } from '../../src/app/save/storage';
 import { enter, type EntryInput } from '../../src/engine/players/entry';
 import { createPlayer } from '../../src/engine/save/envelope';
 import { SECTIONS } from '../../src/app/save/sections';
+import { buildPlayerCards, lessonNumberOf, pluralRu, safeBackPath } from '../../src/app/players/cards';
 import { buildSplashCards, pickSplashPlayer } from '../../src/screens/start/splashModel';
 import { MemStorage } from '../fixtures/storageKit';
 
@@ -102,6 +103,34 @@ describe('живая заставка входа П17 (072 Т36)', () => {
     expect(pickSplashPlayer(dev, cards, 'p1')?.pid).toBe('p1');
     expect(pickSplashPlayer({ ...dev, lastPid: 'missing' }, cards)?.pid).toBe('p1');
     expect(pickSplashPlayer(null, [])).toBeNull();
+  });
+
+  it('К13 072 Т52: карточки П16 #/who отдают спину формы, лицо тренера, номер урока, безопасный возврат и склонение мест', () => {
+    // Ловит: на П16 пропадают имя/номер на спине, аватар тренера или номер урока; safeBackPath уводит на #/parent или внешнюю ссылку; неверное склонение мест.
+    const p1 = createPlayer({ pid: 'p1', name: 'Саша' }, SECTIONS);
+    const club = p1.sections.club!.data as Record<string, unknown>;
+    p1.sections.club = { ...p1.sections.club!, data: { ...club, name: 'Фрегат', backName: 'Саша', backNumber: 10, coach: 'veteran' } };
+    const course = p1.sections['course:ru']!.data as { current: string; lessons: Record<string, { stars: number }> };
+    p1.sections['course:ru'] = { ...p1.sections['course:ru']!, data: { ...course, current: 'ru.yard.l3', lessons: { 'ru.yard.ao': { stars: 3 }, 'ru.yard.vl': { stars: 2 } } } };
+
+    const cards = buildPlayerCards(null, [p1], ['ru.yard.ao', 'ru.yard.vl', 'ru.yard.l3']);
+    expect(cards[0]?.back).toEqual({ name: 'Саша', number: 10 });
+    expect(cards[0]?.coachAvatar).toBe('coachFaceVeteran');
+    expect(cards[0]?.lessonNo).toBe(3);
+    expect(lessonNumberOf({ lessons: { a: { stars: 3 }, b: { stars: 1 } } })).toBe(3);
+    expect(lessonNumberOf({ current: 'ru.yard.vl', lessons: {} }, ['ru.yard.ao', 'ru.yard.vl'])).toBe(2);
+
+    expect(safeBackPath('/', false)).toBe('/');
+    expect(safeBackPath('/home', true)).toBe('/home');
+    expect(safeBackPath('/map?tab=1', true)).toBe('/map?tab=1');
+    expect(safeBackPath('/who', true)).toBe('/home');
+    expect(safeBackPath('/parent', true)).toBe('/home');
+    expect(safeBackPath('//evil.example', false)).toBe('/');
+    expect(safeBackPath(undefined, true)).toBe('/home');
+    expect(safeBackPath(undefined, false)).toBe('/');
+
+    const forms = ['место', 'места', 'мест'] as const;
+    expect([1, 2, 4, 5, 11, 14, 16].map((n) => pluralRu(n, forms))).toEqual(['место', 'места', 'места', 'мест', 'мест', 'мест', 'мест']);
   });
 });
 

@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import { kitTint, recolorCrowd, recolorSprite, tintKey, type SpriteSource, type SpriteTint } from '../../engine/club/crowd';
-import { lookKey, repaintDecor, type DecorLook } from '../../engine/club/decor';
+import { lookKey, repaintDecor, repaintGoldLayer, type DecorLook } from '../../engine/club/decor';
 import type { ClubKit } from '../../engine/club/section';
 
 const cache = new Map<string, Promise<string>>();
@@ -43,6 +43,9 @@ export const tintedSprite = (src: string, hue: number): Promise<string> => repai
 
 /** Убранство: зелёное → оттенок клуба, золото → серебро у синего семейства. */
 export const decorSprite = (src: string, look: DecorLook): Promise<string> => repaintedSprite(src, `d${lookKey(look)}`, (d) => repaintDecor(d, look));
+
+/** Золотой слой ступени (`gold-*.webp`) у синего семейства: сплошное холодное серебро (Момент 21, ТАБУ 071-Р91). */
+export const goldSilverSprite = (src: string): Promise<string> => repaintedSprite(src, 'gold-silver', (d) => repaintGoldLayer(d));
 
 const byTint = (src: string, source: SpriteSource, tint: SpriteTint): Promise<string> =>
   repaintedSprite(src, `${source[0]}${tintKey(tint)}`, (d) => recolorSprite(d, source, tint));

@@ -6,6 +6,7 @@
  * (в матче меню нет вовсе). Пока меню открыто, Esc гасится здесь и до окон экрана не доходит. Цвет — белый, фокус — белая обводка (ТАБУ).
  */
 import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useSession } from '../../app/save/session';
 import { openWhatsNew } from '../../app/versions/whatsNew';
 import cfg from '../../content/support.json';
@@ -14,10 +15,15 @@ import { APP_VERSION } from '../../engine/save/envelope';
 import { shortVersionOf } from '../../engine/versions/news';
 import { ru } from '../../i18n/ru';
 import { clipName, oldVersionUrl } from './footer';
-import { usePopover } from './usePopover';
+import { usePopover } from '../kit/usePopover';
 
 const session = useSession();
+const route = useRoute();
 const name = computed(() => (session.player.value.kind === 'ok' ? session.player.value.env.name : ''));
+const whoHref = computed(() => {
+  const from = route?.fullPath ?? '';
+  return from.startsWith('/') && from !== '/who' ? `#/who?from=${encodeURIComponent(from)}` : '#/who';
+});
 const menu = computed(() => playerMenu({ telegram: ru.system.telegram.url, form: ru.system.form.url, donate: cfg.donate.url }));
 const label = (k: ParentLinkKind): string => (k === 'telegram' ? ru.support.feedback : k === 'form' ? ru.support.form : ru.support.donate);
 const version = shortVersionOf(APP_VERSION);
@@ -65,7 +71,7 @@ function onNews(): void {
       >
         <a
           v-if="a === 'change'"
-          href="#/who"
+          :href="whoHref"
           @click="close()"
         >{{ ru.frame.playerMenu.change }}</a>
         <button

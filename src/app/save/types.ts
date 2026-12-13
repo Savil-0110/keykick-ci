@@ -71,6 +71,12 @@ export interface Store {
   putCopy(pid: string, env: Envelope): Done<CopyErr | 'invalid'>;
   /** Существующие сырые c1…c3 игрока, без открытия, миграции, карантина и записи (071-Т65-Р7). */
   readCopies(pid: string): Got<RawCopy[], 'denied'>;
+  /** Удалить резервные копии одного игрока или всех игроков устройства (Момент 5, 13.12). */
+  clearCopies(pid?: string): Got<number, 'denied'>;
+  /** Полностью удалить файлы, копии, корзину и карантин одного игрока мимо корзины (тестовый пульт, Момент 5). */
+  purgePlayer(pid: string): Done<'denied' | 'busy'>;
+  /** Удалить все ключи сборки с префиксом `prefix` и `tabPid` (тестовый пульт, Момент 5). */
+  wipeAll(): Done<'denied'>;
   /** Сырые версии из карантина владельца (pid игрока или `device`), свежая первой: в выгрузку полем `quarantine` (063-Р10). */
   quarantined(owner: string): string[];
   /** Замок игрока. Занят другой вкладкой — запись этого игрока отказывает `readonly`, пока замок не взят. */

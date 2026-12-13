@@ -173,7 +173,7 @@ function stepOf(view: CupView, ctx: { cur: number; dayN: number }, club: string,
   const top = geo.top + 46;
   if (n.action) return { ...base, kind: 'plain', lead: `${n.phase} · ${n.withOpp}`, sub: [n.where, ...(n.note ? [n.note] : [])], action: n.action, emblem: n.emblem, top };
   // «игры — после урока 9» / «в следующий раз»: одна строка, без соперника
-  if (n.status === ru.home.cup.before || n.status === ru.cup.card.later) return { ...base, kind: 'wait', lead: n.status, sub: [], action: null, emblem: null, top };
+  if (n.status === ru.home.cup.before) return { ...base, kind: 'wait', lead: n.status, sub: [], action: null, emblem: null, top };
   const flag = view.next.flag ?? 0;
   const draw = view.next.round === 'g3' ? [s.drawEnough] : [];
   return { ...base, kind: 'plain', lead: `${n.phase} — ${fill(s.afterLesson, { n: flag })}`, sub: [`${n.withOpp} · ${n.where}`, ...draw], action: null, emblem: n.emblem, top };

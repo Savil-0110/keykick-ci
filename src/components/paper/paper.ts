@@ -1,5 +1,6 @@
 /** Лист задачи (ЭБ.21): общие типы и чистые шаги ввода компонентов `components/paper/` (тест — tests/school/answers.test.ts). */
 import type { AnswerKind } from '../../engine/school/answers';
+import { ART_TASK_PIC } from '../../engine/school/tasks';
 import { ru } from '../../i18n/ru';
 
 /** Строка клавиш под листом по виду ответа: у цифр, соединялки и списка свои клавиши (Школа берёт её отсюда). */
@@ -17,6 +18,8 @@ export interface PaperVerdict {
   text: string;
   badge?: string;
   next: string;
+  /** Подпись клавиши-бейджа `<kbd>` на кнопке продолжения (Момент 8, 13.12). */
+  nextKey?: string;
 }
 
 /** Какое поле рисует вид ответа: по одному на вид, кроме «выбор одного/нескольких/картинок» — они делят поле вариантов. */
@@ -43,6 +46,13 @@ export const isComponentField = (f: FieldName): f is ComponentField => f === 'se
 
 /** Картинка из контента для `<img src>`: SVG как данные, не разметка страницы (ревью 067 Т3: безопасность). */
 export const svgSrc = (svg: string): string => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+/** Источник рисунка задачи (`figure` или `pictures`): встроенный `<svg>` или растр `art/tasks/*.webp` от `BASE_URL`. */
+export function figSrc(raw: string, baseUrl: string = import.meta.env.BASE_URL): string {
+  if (raw.startsWith('<svg')) return svgSrc(raw);
+  if (ART_TASK_PIC.test(raw)) return `${baseUrl}${raw}`;
+  return '';
+}
 
 /** Цифра-клавиша 1…6 → номер варианта с нуля; нет такой цифры, не хватает вариантов или зажат модификатор — null. */
 export function digitIndex(e: { key: string; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }, count: number): number | null {

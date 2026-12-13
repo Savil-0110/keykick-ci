@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import yard from '../../content/home-yard.json';
-import { homeSpriteKind, type Piece, type Scene } from '../../app/home/scene';
+import { bannerText, homeSpriteKind, type Piece, type Scene } from '../../app/home/scene';
 import { tabloLine } from '../../app/home/texts';
 import { crowdHue, kitTint, tintKey } from '../../engine/club/crowd';
 import { decorOf, lookKey, needsRepaint } from '../../engine/club/decor';
@@ -13,8 +13,8 @@ import type { ClubKit } from '../../engine/club/section';
 import type { HomeInput } from '../../engine/home';
 import type { HomeView } from '../../engine/home/view';
 import { ru } from '../../i18n/ru';
-import { decorSprite, teamSprite, tintedSprite } from './crowdTint';
-import { K, pieceStyle, sceneLeftOf, stepBoxOf } from './geometry';
+import { decorSprite, goldSilverSprite, teamSprite, tintedSprite } from './crowdTint';
+import { K, pieceStyle, sceneLeftOf, stepHitsOf } from './geometry';
 import { stageInsetOf } from '../shell/stageScale';
 import SceneFill from './SceneFill.vue';
 
@@ -30,6 +30,9 @@ const props = defineProps<{
   kit: ClubKit | null;
   /** Надетая форма из Раздевалки (`wornLook.kit`): вратарь и полевые на газоне; не передана — как `kit`. */
   teamKit?: ClubKit | null;
+  /** Город и название клуба игрока для живой надписи на растяжке (Момент 20). */
+  clubCity?: string | undefined;
+  clubName?: string | undefined;
 }>();
 const emit = defineEmits<{ 'update:peek': [v: boolean]; grown: [] }>();
 const t = ru.home;
@@ -44,7 +47,7 @@ const teamTag = computed(() => (teamTint.value ? tintKey(teamTint.value) : ''));
 /** Убранство в цвет клуба (071 Т10): зелёное — в оттенок формы, золото — в серебро у синего семейства; формы нет — как нарисовано. */
 const look = computed(() => decorOf(props.kit));
 const lookTag = computed(() => lookKey(look.value));
-/** Способ перекраски слоя: ключ готовой картинки и запуск; `null` — слой идёт как есть (баннер сектора, музей, окна, основа, контур `team-o`). */
+/** Способ перекраски слоя: ключ готовой картинки и запуск; `null` — слой идёт как есть (золото у не-синих, баннер сектора, музей, основа, контур `team-o`). */
 function recipe(file: string): { key: string; run: () => Promise<string> } | null {
   const src = `${base}${file}`;
   const kind = homeSpriteKind(file);
@@ -55,6 +58,10 @@ function recipe(file: string): { key: string; run: () => Promise<string> } | nul
   if (kind === 'fan' && hue.value !== null) {
     const h = hue.value;
     return { key: `h${h}|${file}`, run: () => tintedSprite(src, h) };
+  }
+  if (kind === 'gold') {
+    if (look.value.metal !== 'silver') return null;
+    return { key: `gs|${file}`, run: () => goldSilverSprite(src) };
   }
   if (kind === 'decor' && needsRepaint(look.value)) {
     const l = look.value;
@@ -83,9 +90,17 @@ const sceneLeft = computed(() => sceneLeftOf(props.width));
 /** Боковой отступ единой рабочей колонны 16:9: на широком окне сцена 1920×1072 обрезается до STAGE_WIDE_MAX, не сдвигая внутренние координаты. */
 const inset = computed(() => stageInsetOf(props.width));
 const tabloAt = yard.text.tablo;
-const box = computed(() => stepBoxOf(props.view.stadium.built));
+const hits = computed(() => stepHitsOf(props.view.stadium.built));
 const tabloShown = computed(() => props.view.stadium.tablo.kind !== 'none' || props.input.cur >= 33);
 const tabloText = computed(() => tabloLine(props.view.stadium.tablo, props.input.cur));
+const bannerPiece = computed(() => props.scene.over.find((p) => p.key === 'item-banner') ?? null);
+const bannerLabel = computed(() => bannerText(props.clubCity, props.clubName));
+const bannerStyle = computed(() => {
+  const p = bannerPiece.value;
+  if (!p) return {};
+  const fs = Math.min(28, Math.max(16, Math.round(760 / Math.max(1, bannerLabel.value.length))));
+  return { left: `${p.x + 20}px`, top: `${p.y + 12}px`, width: `${p.w - 62}px`, height: `${p.h - 38}px`, fontSize: `${fs}px` };
+});
 
 /** 8 искр М4 вокруг растущего стадиона (px сцены 1920×1072, шаг stagger 70 мс; у синего клуба — серебристые, ТАБУ). */
 const SPARKS: readonly { x: number; y: number; i: number }[] = [
@@ -162,13 +177,23 @@ function onCamEnd(e: AnimationEvent): void {
             :style="pieceStyle(p)"
             alt=""
           >
+          <template v-if="scene.ghost && hits.length">
+            <div
+              v-for="(hit, idx) in hits"
+              :key="idx"
+              class="hit"
+              :style="{ left: `${hit[0]}px`, top: `${hit[1]}px`, width: `${hit[2] - hit[0]}px`, height: `${hit[3] - hit[1]}px` }"
+              @mouseenter="emit('update:peek', true)"
+              @mouseleave="emit('update:peek', false)"
+            />
+          </template>
           <div
-            v-if="box && scene.ghost"
-            class="hit"
-            :style="{ left: `${box[0]}px`, top: `${box[1]}px`, width: `${box[2] - box[0]}px`, height: `${box[3] - box[1]}px` }"
-            @mouseenter="emit('update:peek', true)"
-            @mouseleave="emit('update:peek', false)"
-          />
+            v-if="bannerPiece && bannerLabel"
+            class="banner-txt"
+            :style="bannerStyle"
+          >
+            {{ bannerLabel }}
+          </div>
           <div
             v-if="tabloShown"
             class="tablo"
@@ -242,6 +267,17 @@ function onCamEnd(e: AnimationEvent): void {
 }
 .hit {
   position: absolute;
+}
+.banner-txt {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  color: #e4e4da;
+  font: 800 28px/1 var(--font-ui, system-ui);
+  white-space: nowrap;
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  pointer-events: none;
 }
 /* табличка полного двора на борту трибуны: тёмно-зелёная с золотой кромкой, белый текст (зелёное с золотым — разрешено) */
 .plaque {

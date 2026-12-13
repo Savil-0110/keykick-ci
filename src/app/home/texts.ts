@@ -80,7 +80,8 @@ export function houseText(h: HouseView): { rows: string[]; mark: string } {
   }
   const s = h.sub;
   if (!s) return { rows: [], mark };
-  const rows = s.key === 'afterMatch' ? [t.afterMatch] : s.key === 'tourWaits' ? [t.tourWaits] : s.key === 'emblem' ? [fill(t.emblem, { n: s.n ?? 0 })] : s.key === 'goldAward' ? [t.goldAward] : [s.event?.key ?? ''];
+  const evText = s.event?.key === 'pendingPack' ? fill(ru.album.locker.openPack, { n: s.event.params?.n ?? 1 }) : (s.event?.key ?? '');
+  const rows = s.key === 'afterMatch' ? [t.afterMatch] : s.key === 'tourWaits' ? [t.tourWaits] : s.key === 'emblem' ? [fill(t.emblem, { n: s.n ?? 0 })] : s.key === 'goldAward' ? [t.goldAward] : [evText];
   return { rows, mark };
 }
 
@@ -95,14 +96,32 @@ export function stadiumText(v: HomeView, i: HomeInput): { line: string; note: st
   return { line, note };
 }
 
-/** Мечта в шапке: подсказка и доля копилки. */
-export function dreamText(v: HomeView): { text: string; pct: number } {
+/** Мечта в шапке: подсказка (включая доступную открытую покупку Лавки, Момент 17), доля копилки и точка-индикатор `canBuy`. */
+export function dreamText(v: HomeView): { text: string; pct: number; canBuy: boolean } {
   const d = v.dream;
-  if (d.kind === 'done') return { text: t.dream.done, pct: 100 };
-  const name = t.items[d.item] ?? d.item;
-  if (d.kind === 'locked') return { text: fill(t.dream.locked, { name, from: d.from }), pct: 0 };
-  if (d.kind === 'buy') return { text: fill(t.dream.buy, { name }), pct: 100 };
-  return { text: fill(t.dream.save, { name, left: d.left }), pct: d.pct };
+  let base: string;
+  let pct: number;
+  if (d.kind === 'done') {
+    base = t.dream.done;
+    pct = 100;
+  } else {
+    const name = t.items[d.item] ?? d.item;
+    if (d.kind === 'locked') {
+      base = fill(t.dream.locked, { name, from: d.from });
+      pct = d.pct;
+    } else if (d.kind === 'buy') {
+      base = fill(t.dream.buy, { name });
+      pct = 100;
+    } else {
+      base = fill(t.dream.save, { name, left: d.left });
+      pct = d.pct;
+    }
+  }
+  const offer = v.shopOffer;
+  if (!offer) return { text: base, pct, canBuy: v.canBuyShop };
+  const offerName = t.items[offer.item] ?? offer.item;
+  const extra = offer.canBuy ? fill(t.dream.openBuy, { name: offerName }) : fill(t.dream.openSave, { name: offerName, left: offer.left });
+  return { text: `${base}\n${extra}`, pct, canBuy: v.canBuyShop };
 }
 
 /** Улица двора-соперника урока — для окна «что построят» и подсказок. */

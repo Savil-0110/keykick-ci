@@ -4,28 +4,34 @@
  * (слот, имя, номер записи, версия игры) — даты и причины создания копии в формате нет и не выдумываются.
  * «Восстановить» спрашивает подтверждение здесь же; сама запись — на странице (`transfer.plan/apply`, обычные замки).
  */
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { ru } from '../../i18n/ru';
 import KeyButton from '../kit/KeyButton.vue';
 import type { CopyGroup } from './types';
 
 export type { CopyGroup };
 
-defineProps<{ groups: readonly CopyGroup[]; busy?: boolean }>();
-const emit = defineEmits<{ file: [pid: string, slot: 1 | 2 | 3]; restore: [pid: string, slot: 1 | 2 | 3] }>();
+const props = defineProps<{ groups: readonly CopyGroup[]; busy?: boolean }>();
+const emit = defineEmits<{ file: [pid: string, slot: 1 | 2 | 3]; restore: [pid: string, slot: 1 | 2 | 3]; clear: [] }>();
 
 const t = ru.parent.copies;
 const asking = ref('');
 const root = ref<HTMLElement | null>(null);
+const hasCopies = computed(() => props.groups.some((g) => g.copies.length > 0));
 const key = (pid: string, slot: number): string => `${pid}:${slot}`;
-async function ask(pid: string, slot: 1 | 2 | 3): Promise<void> {
-  asking.value = key(pid, slot);
+async function askKey(next: string): Promise<void> {
+  asking.value = next;
   await nextTick();
   root.value?.querySelector<HTMLElement>('[role="alertdialog"] [data-cancel]')?.focus();
 }
+const ask = (pid: string, slot: 1 | 2 | 3): Promise<void> => askKey(key(pid, slot));
 function confirm(pid: string, slot: 1 | 2 | 3): void {
   asking.value = '';
   emit('restore', pid, slot);
+}
+function confirmClear(): void {
+  asking.value = '';
+  emit('clear');
 }
 </script>
 
@@ -46,7 +52,7 @@ function confirm(pid: string, slot: 1 | 2 | 3): void {
         :key="g.pid"
         class="pa-grp"
       >
-        <h4>{{ g.name }}</h4>
+        <h4>{{ g.name }}<small v-if="g.sub"> · {{ g.sub }}</small></h4>
         <p
           v-if="g.copies.length === 0"
           class="pa-hint"
@@ -107,6 +113,47 @@ function confirm(pid: string, slot: 1 | 2 | 3): void {
             </div>
           </li>
         </ul>
+      </div>
+    </div>
+    <div
+      v-if="hasCopies"
+      class="pa-row"
+    >
+      <KeyButton
+        md
+        quiet
+        :state="busy ? 'off' : undefined"
+        data-copies="clear"
+        @click="askKey('clear')"
+      >
+        {{ t.clear }}
+      </KeyButton>
+    </div>
+    <div
+      v-if="asking === 'clear'"
+      class="pa-flow"
+      role="alertdialog"
+    >
+      <h3>{{ t.clearAsk }}</h3>
+      <p>{{ t.clearTail }}</p>
+      <div class="pa-row">
+        <KeyButton
+          md
+          class="pa-red"
+          :state="busy ? 'off' : undefined"
+          data-copies="clear-yes"
+          @click="confirmClear"
+        >
+          {{ t.clear }}
+        </KeyButton>
+        <KeyButton
+          md
+          quiet
+          data-cancel
+          @click="asking = ''"
+        >
+          {{ ru.start.club.cancel }}
+        </KeyButton>
       </div>
     </div>
   </section>

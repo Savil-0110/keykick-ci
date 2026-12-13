@@ -296,7 +296,7 @@ describe('пакет ru.yard (060-Т4а)', () => {
     const ctx = { lang: 'ru', layout: 'jcuken-win', keymap, league: 'yard', lessons: 32 };
     const lessons = parseLessons(pack(), ctx);
     expect(lessons.map((l) => l.id)).toEqual(yardLessons.order);
-    expect(lessons[0]).toMatchObject({ id: 'ru.yard.ao', league: 'yard', name: yardText.lessons['ru.yard.ao'].name, attacks: [16, 18, 20, 22], layout: 'jcuken-win' });
+    expect(lessons[0]).toMatchObject({ id: 'ru.yard.ao', league: 'yard', name: yardText.lessons['ru.yard.ao'].name, attacks: [16, 18, 20], layout: 'jcuken-win' });
     expect(lessons[0]!.tips).toEqual([yardText.lessons['ru.yard.ao'].tip].flat());
     expect(() => parseLessons(pack(), { ...ctx, lang: 'en' })).toThrow(/no text/);
   });

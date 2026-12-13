@@ -12,6 +12,6 @@
   "keepy": { "lives": 3, "fallMs": 1800, "minFallMs": 900, "speedUpMs": 30, "zone": 0.3, "why": "067-Р23" },
   "memo": { "maxPairs": 8, "hideMs": 900, "why": "067-Р23" },
   "keeper": { "shots": 20, "windowMs": 2500, "why": "067-Р23" },
-  "mini": { "matchMs": 90000, "minPasses": 1, "holdMs": 4000, "holdPerRankMs": 500, "foeMs": 30000, "stealsPerGoal": 3, "shotBase": 0.18, "shotPerRank": 0.03, "sizes": [{ "after": 10, "n": 4 }, { "after": 6, "n": 3 }], "tactics": { "wing": { "tour": 4, "shotBonus": 0.03 }, "press": { "tour": 8, "stealsPerGoal": 4 }, "short": { "tour": 12, "foeBonusMs": 15000 }, "counter": { "tour": 16, "restartAtForward": true } }, "why": "067-Р23" },
+  "mini": { "matchMs": 90000, "minPasses": 1, "holdMs": 5500, "holdPerRankMs": 500, "foeMs": 36000, "stealsPerGoal": 3, "shotBase": 0.55, "shotPerRank": 0.06, "sizes": [{ "after": 10, "n": 4 }, { "after": 6, "n": 3 }], "tactics": { "wing": { "tour": 4, "shotBonus": 0.08 }, "press": { "tour": 8, "stealsPerGoal": 4 }, "short": { "tour": 12, "foeBonusMs": 15000 }, "counter": { "tour": 16, "restartAtForward": true } }, "why": "067-Р23" },
   "free": { "shots": 5, "wordMs": 10000, "warnMs": 3000, "minWordLen": 2, "maxWordLen": 5, "why": "067-Р23" }
 }

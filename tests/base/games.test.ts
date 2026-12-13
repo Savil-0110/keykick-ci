@@ -198,16 +198,20 @@ describe('К5 · Мини-футбол', () => {
     expect(startMini({ keys: ['а'], cur: 11 }, 1).over).toBe(true);
   });
 
-  it('Ловит: буква партнёра — пас; неверная клавиша (своя, чужая, Пробел до ворот) — отбор', () => {
+  it('К13 Момент 25: буква партнёра — пас; своя и чужая клавиша — отбор; Пробел до ворот — НЕ отбор', () => {
     const s = startMini(ctx(4), 3);
     const p = stepMini(s, key(s.team[1] as string), 100);
     expect(p.holder).toBe(1);
     expect(p.passes).toBe(1);
-    for (const bad of [s.team[0] as string, 'я', ' ']) {
+    for (const bad of [s.team[0] as string, 'я']) {
       const r = stepMini(s, key(bad), 100);
       expect(r.steals).toBe(1);
       expect(r.passes).toBe(0);
     }
+    const early = stepMini(s, key(' '), 100);
+    expect(early.steals).toBe(0);
+    expect(early.holder).toBe(s.holder);
+    expect(early.passes).toBe(0);
   });
 
   it('Ловит: у ворот — нападающий (последний в составе) после пасов; номер бьющего отдаёт движок', () => {
@@ -290,12 +294,11 @@ describe('К5 · Мини-футбол', () => {
   };
   const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
 
-  it('Ловит: средний ребёнок (клавиша в 1,5 с, 5 % ошибок) выигрывает с разницей 1–2; колотящий по клавишам проигрывает (067-Р52)', () => {
+  it('К13 Момент 25: средний ребёнок (клавиша в 1,5 с, 5 % ошибок) уверенно выигрывает при shotBase=0.55; колотящий по клавишам проигрывает', () => {
     const diffs = seeds.map((x) => { const s = play(x, 1500, 0.05); return s.us - s.them; });
     const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    expect(mean).toBeGreaterThanOrEqual(1);
-    expect(mean).toBeLessThanOrEqual(2);
-    expect(diffs.filter((d) => d > 0).length).toBeGreaterThanOrEqual(16);
+    expect(mean).toBeGreaterThanOrEqual(4);
+    expect(diffs.filter((d) => d > 0).length).toBeGreaterThanOrEqual(25);
     const mash = seeds.map((x) => play(x, 300, 0, true));
     expect(mash.filter((m) => m.us > m.them)).toHaveLength(0);
   });

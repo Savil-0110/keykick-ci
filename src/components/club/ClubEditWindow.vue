@@ -18,8 +18,10 @@ import { ru } from '../../i18n/ru';
 import { CLUB_WINDOW } from './places';
 
 const draft = defineModel<Draft>('draft', { required: true });
+const grade = defineModel<number | null>('grade', { default: null });
 withDefaults(defineProps<{ firstRun?: boolean }>(), { firstRun: false });
 const emit = defineEmits<{ save: []; cancel: [] }>();
+const GRADES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 const kit = computed(() => draftKit(draft.value));
 const back = computed(() => ({ name: draft.value.backName, number: draft.value.backNumber }));
@@ -101,6 +103,31 @@ function number(e: Event): void {
             autocomplete="off"
             @input="number"
           >
+        </ClubRow>
+        <ClubRow
+          v-if="firstRun"
+          :label="ru.school.grade.label"
+        >
+          <div
+            class="gchips"
+            role="radiogroup"
+            :aria-label="`${ru.school.grade.label} (${ru.school.grade.hint})`"
+          >
+            <button
+              v-for="g in GRADES"
+              :key="g"
+              type="button"
+              class="gchip"
+              :class="{ sel: grade === g }"
+              role="radio"
+              :aria-checked="grade === g"
+              :data-grade="g"
+              @click="grade = g"
+            >
+              {{ g }}
+            </button>
+          </div>
+          <span class="ghint">{{ ru.school.grade.hint }}</span>
         </ClubRow>
         <p
           v-if="problems.includes('name')"
@@ -213,5 +240,34 @@ function number(e: Event): void {
 .bad {
   margin: 0;
   color: var(--error);
+}
+.gchips {
+  display: flex;
+  gap: 4px;
+}
+.gchip {
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid #2b2f72;
+  border-radius: 8px;
+  background: #1a1c45;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.gchip.sel,
+.gchip:focus-visible {
+  background: #fff;
+  color: #1c1c48;
+  border-color: #fff;
+  outline: none;
+}
+.ghint {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 </style>

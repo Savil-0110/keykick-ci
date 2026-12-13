@@ -6,7 +6,7 @@ import { SECTIONS } from '../../src/app/save/sections';
 import { newDevice } from '../../src/app/save/store';
 import { createTransfer } from '../../src/app/save/transfer';
 import { key, setup } from '../fixtures/storageKit';
-import { binNoteKey, changeRows, defaultPicks, lastFile, progressFacts, setLesson, trimDaySeries } from '../../src/engine/parent/progress';
+import { binNoteKey, changeRows, defaultPicks, lastFile, playerSubtitle, progressFacts, setLesson, trimDaySeries } from '../../src/engine/parent/progress';
 import type { CourseProgress } from '../../src/engine/course/reconcile';
 import { binLeftNames, deviceRow, repairNoteKey, stuckRows } from '../../src/engine/parent/repair';
 import { createPlayer, writePlayer } from '../../src/engine/save/envelope';
@@ -14,7 +14,7 @@ import type { ImportPlan } from '../../src/engine/save/import';
 import { ru } from '../../src/i18n/ru';
 import { emptyDay, type DayHistory } from '../../src/engine/day/section';
 import { timeSummary } from '../../src/engine/parent/time';
-import { barSegments, canStep, courseOf, lessonChoices, methodStep, minutesOf, stepRule } from '../../src/engine/parent/view';
+import { barSegments, canStep, courseOf, isSubMinute, isTotalSubMinute, lessonChoices, methodStep, minutesOf, stepRule } from '../../src/engine/parent/view';
 import { emptyMatch } from '../../src/engine/match/section';
 
 const kid = (pid: string, name: string, patch: Record<string, unknown> = {}) => writePlayer(createPlayer({ pid, name }, SECTIONS), patch);
@@ -308,6 +308,13 @@ describe('К13 (071-Т65-Р1/Р2/Р6): подсказки блоков стра�
     // Ловит: пустая история даёт NaN-высоты, а минуты считаются усечением вместо округления.
     expect(minutesOf(29_999)).toBe(0);
     expect(minutesOf(30_000)).toBe(1);
+    expect(isSubMinute(0)).toBe(false);
+    expect(isSubMinute(1)).toBe(true);
+    expect(isSubMinute(59_999)).toBe(true);
+    expect(isSubMinute(60_000)).toBe(false);
+    expect(isTotalSubMinute([10_000, 20_000, 0, 0])).toBe(true);
+    expect(isTotalSubMinute([0, 0, 0, 0])).toBe(false);
+    expect(isTotalSubMinute([30_000, 30_000, 0, 0])).toBe(false);
     const day = { day: '2026-11-10', ms: [600_000, 0, 0, 0] as [number, number, number, number], totalMs: 600_000, late: false, accDrop: false };
     expect(barSegments([day, { ...day, ms: [300_000, 0, 0, 0], totalMs: 300_000 }], 64).map((b) => b.px[0])).toEqual([64, 32]);
     expect(barSegments([{ ...day, ms: [0, 0, 0, 0], totalMs: 0 }]).map((b) => b.px)).toEqual([[0, 0, 0, 0]]);
@@ -374,5 +381,59 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     expect(await w.transfer.rename('p-a', 'Миша Н')).toEqual({ ok: true });
     expect(w.transfer.here().players[0]!.rev).toBe(after.rev);
     expect(after.rev).toBe(rev0 + 1);
+  });
+
+  it('К60.4 (Момент 5) playerSubtitle: подпись клуба и урока различает одноимённых игроков, без клуба — пустая строка', () => {
+    // Ловит: одноимённые «Саша» выглядят одинаково во вкладках и копиях, или пустой клуб падает.
+    const s1 = kid('p-1', 'Саша', {
+      club: { name: 'Фрегат', city: 'Тверь', kit: { body: 0, sleeve: 0, trim: 0, pattern: 0 } },
+      'course:ru': { current: 'ru.yard.fj', lessons: {}, archive: {}, leaguesDone: {} },
+    });
+    const s2 = kid('p-2', 'Саша', {
+      club: { name: 'Вымпел', city: 'Тверь', kit: { body: 0, sleeve: 0, trim: 0, pattern: 0 } },
+      'course:ru': { current: 'ru.yard.dk', lessons: {}, archive: {}, leaguesDone: {} },
+    });
+    const fresh = kid('p-3', 'Саша');
+    expect(playerSubtitle(s1, ORDER)).toEqual({ club: 'Фрегат', lessonNo: 2 });
+    expect(playerSubtitle(s2, ORDER)).toEqual({ club: 'Вымпел', lessonNo: 3 });
+    expect(playerSubtitle(fresh, ORDER)).toEqual({ club: '', lessonNo: 1 });
+    expect(playerSubtitle(s1, [])).toEqual({ club: 'Фрегат', lessonNo: null });
+  });
+
+  it('К60.5 (Момент 5) clearCopies, purgePlayers, clearCopiesAndBin, wipeAll: уборка копий и пульта', async () => {
+    // Ловит: «Очистить копии» трогает живых игроков или корзину; «Удалить игрока/остальных» уносит в корзину вместо прямого удаления; wipeAll стирает чужой префикс.
+    const w = world();
+    const p2 = kid('p-b', 'Миша', { wallet: { coins: 12, rest: 0, paid: [] } });
+    const p3 = kid('p-c', 'Дима', { wallet: { coins: 20, rest: 0, paid: [] } });
+    expect(w.store.savePlayer('p-b', p2, null)).toEqual({ ok: true });
+    expect(w.store.savePlayer('p-c', p3, null)).toEqual({ ok: true });
+    expect(w.store.saveDevice({ ...newDevice(), rev: 2, players: [{ pid: 'p-a', order: 0 }, { pid: 'p-b', order: 1 }, { pid: 'p-c', order: 2 }] }, 1)).toEqual({ ok: true });
+    expect(w.store.putCopy('p-a', kid('p-a', 'Саша', { wallet: { coins: 1, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    expect(w.store.putCopy('p-b', kid('p-b', 'Миша', { wallet: { coins: 2, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    // Релизная кнопка «Очистить копии»: стирает копии, живые игроки на месте
+    expect(w.transfer.clearCopies()).toEqual({ ok: true, count: 2 });
+    expect(w.transfer.copies('p-a')).toEqual({ ok: true, value: [] });
+    expect(w.transfer.copies('p-b')).toEqual({ ok: true, value: [] });
+    expect(w.transfer.here().players.map((e) => e.pid)).toEqual(['p-a', 'p-b', 'p-c']);
+    // Быстрая уборка «Удалить остальных» (остаётся только p-a, мимо корзины)
+    expect(await w.transfer.purgePlayers(['p-b', 'p-c'])).toEqual({ ok: true });
+    expect(w.transfer.here().players.map((e) => e.pid)).toEqual(['p-a']);
+    expect(w.store.trashed()).toEqual({ ok: true, value: [] });
+    // Быстрая уборка «Начать клуб с нуля»: сбрасывает клуб, форму и сюжет до пустого старта
+    expect(await w.transfer.setSections('p-a', {}, [])).toEqual({ ok: true });
+    const resetEnv = w.transfer.here().players[0]!;
+    expect(playerSubtitle(resetEnv, ORDER)).toEqual({ club: '', lessonNo: 1 });
+    expect(resetEnv.sections.story?.data).toEqual({ comics: {}, papers: {}, adviceDay: 0, tiredDay: 0 });
+    // Быстрая уборка «Очистить копии и корзину» (без ввода имён)
+    expect(w.store.putCopy('p-a', kid('p-a', 'Саша', { wallet: { coins: 3, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    w.mem.map.set(key('p-x').replace('player.', 'trash.'), JSON.stringify(kid('p-x', 'Олег')));
+    expect(w.transfer.clearCopiesAndBin()).toEqual({ ok: true });
+    expect(w.transfer.copies('p-a')).toEqual({ ok: true, value: [] });
+    expect(w.store.trashed()).toEqual({ ok: true, value: [] });
+    // Быстрая уборка «Сбросить всё хранилище»: чистит ключи сборки, чужие не трогает
+    w.mem.map.set('other-app:keep', '1');
+    expect(await w.transfer.wipeAll()).toEqual({ ok: true });
+    expect(w.transfer.here().state).toBe('absent');
+    expect(w.mem.map.get('other-app:keep')).toBe('1');
   });
 });

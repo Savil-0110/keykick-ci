@@ -458,7 +458,7 @@ describe('072 Т35 (Ц3.2): единые шапки, честный возвра
     expect(menu).toContain('openWhatsNew');
     expect(menu).not.toContain('class="ver"');
 
-    const modal = source('src/components/shell/WhatsNewModal.vue');
+    const modal = source('src/components/versions/WhatsNewModal.vue');
     expect(modal).toContain('<template #head>');
     expect(modal).toContain('{{ ru.kit.close }}');
     expect(modal).toContain('{{ ru.home.buildingClose }}');

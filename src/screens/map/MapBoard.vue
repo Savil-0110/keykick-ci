@@ -10,6 +10,7 @@ const lastFogByScope = new Map<string, Set<string>>();
  * Наведение — подсказка, не выбор (054-Р1). Туман и «следующий» двор не нажимаются (К1).
  */
 import { computed, onUnmounted, ref, watch } from 'vue';
+import StarIcon from '../../components/kit/StarIcon.vue';
 import MapFestive from './MapFestive.vue';
 import cfg from '../../content/map-yard.json';
 import { fill } from '../../app/home/texts';
@@ -222,10 +223,7 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
         <span
           v-if="q.n.state === 'done'"
           class="ysummary"
-        ><i
-          class="ystar"
-          aria-hidden="true"
-        >★</i>{{ q.n.stars }}/{{ q.n.maxStars }}</span>
+        ><StarIcon :size="14" />{{ q.n.stars }}/{{ q.n.maxStars }}</span>
         <span
           v-else-if="q.n.state === 'cur'"
           class="pips"
@@ -235,7 +233,11 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
           class="pip"
           :class="l.state"
           :title="fill(t.lessonShort, { n: l.n })"
-        ><template v-if="l.state === 'ring'">★</template></i></span>
+        ><StarIcon
+          v-if="l.state === 'ring'"
+          :size="11"
+          :mark="false"
+        /></i></span>
         <span
           v-else
           class="ycount"

@@ -42,6 +42,18 @@ export function progressFacts(env: Envelope, order: readonly string[]): Progress
   };
 }
 
+/** Подпись вкладки игрока и заголовка копий (Момент 5, 13.12): название клуба (пусто — новый клуб) и номер текущего урока. */
+export interface PlayerSubtitle {
+  club: string;
+  lessonNo: number | null;
+}
+
+export function playerSubtitle(env: Envelope, order: readonly string[]): PlayerSubtitle {
+  const clubData = Object.hasOwn(env.sections, 'club') ? env.sections.club?.data : undefined;
+  const club = isObj(clubData) && typeof clubData.name === 'string' ? clubData.name.trim() : '';
+  return { club, lessonNo: progressFacts(env, order).lessonNo };
+}
+
 /**
  * «Поставить урок» (Момент 11, 08.12): двусторонний переход по всему курсу `order` (1–32).
  * Вперёд (`at > cur`): пропущенным без отметки добавляется проход без звёзд с `back: true`; существующие отметки не меняются.

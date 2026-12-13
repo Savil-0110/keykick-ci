@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { rivalName, tabloLine } from '../../src/app/home/texts';
 import { currentLesson, gameDay, homeInputOf, pausedLong } from '../../src/app/home/input';
 import { previewInputOf } from '../../src/app/home/preview';
-import { newStepId, rng, sceneOf, seatsOf, shieldOf, stepGrew } from '../../src/app/home/scene';
+import { bannerText, homeSpriteKind, isDecorFile, newStepId, rng, sceneOf, seatsOf, shieldOf, stepGrew } from '../../src/app/home/scene';
+import { stepCropOf, stepHitsOf } from '../../src/components/home/geometry';
 import { feetOf, keeperFile, nextGroupFrom, teamOf } from '../../src/app/home/team';
 import cfg from '../../src/content/yard.json';
 import { homeView } from '../../src/engine/home';
@@ -388,5 +389,51 @@ describe('совет тренера на Доме (071 Т6, Р13)', () => {
   it('К.1.5 край: трудных нет — по свежим клавишам урока даже при открытой Базе; урока нет — пустая строка', () => {
     expect(tipText(emptyCoach(), emptyForm(), lesson(6), true)).toContain('свежие клавиши урока');
     expect(tipText(emptyCoach(), emptyForm(), null, true)).toBe('');
+  });
+});
+
+describe('Моменты 12, 16, 20: окна Дома, 9 призраков и живая растяжка', () => {
+  const mk = (cur: number, fans: number): HomeInput => ({ cur, day: 5, matchesToday: 1, played: 20, stars: {}, best: 0, coins: 0, fans, bought: [], friendly: false, round: null, end: false, region: false, pause5: false, extras: {} });
+
+  it('К13 Момент 12: window-* в isDecorFile и порог первого окна 2 000 болельщиков с ровным шагом', () => {
+    // Ловит: флажки окон не перекрашиваются в цвет клуба; первое окно появляется при 1 болельщике; провал порогов до 9-го урока.
+    expect(isDecorFile('art/home/window-0.webp')).toBe(true);
+    expect(isDecorFile('art/home/window-12.webp')).toBe(true);
+    expect(homeSpriteKind('art/home/window-0.webp')).toBe('decor');
+    const winKeys = (fans: number) => sceneOf(mk(10, fans), homeView(mk(10, fans)), 7).over.map((p) => p.key).filter((k) => k.startsWith('win'));
+    expect(winKeys(0)).toEqual([]);
+    expect(winKeys(1999)).toEqual([]);
+    expect(winKeys(2000)).toEqual(['win0']);
+    expect(winKeys(4500)).toEqual(['win0', 'win3']);
+    expect(winKeys(7000)).toEqual(['win0', 'win3', 'win4']);
+    expect(winKeys(22000)).toHaveLength(9);
+  });
+
+  it('К13 Момент 16: все 9 призраков built = 0..8 имеют компактные зоны hits[] и рамку crop', () => {
+    // Ловит: пропавшие зоны наведения у разметки/скамеек/сеток, сдвиг индексов 6..9 вместо 5..8, перекрытие центра газона у разметки.
+    const paired = new Set([0, 1, 2, 3, 7]);
+    for (let n = 0; n <= 8; n++) {
+      const hits = stepHitsOf(n);
+      const crop = stepCropOf(n);
+      expect(hits.length, `built=${n}`).toBe(paired.has(n) ? 2 : 1);
+      expect(crop, `crop built=${n}`).not.toBeNull();
+      for (const [x0, y0, x1, y1] of hits) {
+        expect(x1).toBeGreaterThan(x0);
+        expect(y1).toBeGreaterThan(y0);
+      }
+    }
+    expect(stepHitsOf(9)).toEqual([]);
+    expect(stepCropOf(9)).toBeNull();
+    // у разметки (n=1) центр газона x=960 не перекрыт зонами hits (свободный ход мыши к «На матч»)
+    for (const [x0, , x1] of stepHitsOf(1)) expect(960 < x0 || 960 > x1).toBe(true);
+  });
+
+  it('К13 Момент 20: живая надпись растяжки подставляет город и клуб игрока', () => {
+    // Ловит: зашитый в текст чужой город вместо города/названия текущего клуба.
+    expect(bannerText('Тверь', 'Прогресс')).toBe('Тверь болеет за «Прогресс»!');
+    expect(bannerText('Барнаул', 'Заря')).toBe('Барнаул болеет за «Заря»!');
+    expect(bannerText('Тверь', 'Прогресс', true)).toBe('Тверь болеет');
+    expect(bannerText('', 'Заря')).toBe('Вперёд, «Заря»!');
+    expect(bannerText('', '')).toBe('');
   });
 });

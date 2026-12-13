@@ -34,6 +34,9 @@ export function lessonChoices(course: CourseProgress | null, order: readonly str
 /** Целые минуты для таблицы и столбиков: меньше полминуты — 0. */
 export const minutesOf = (ms: number): number => Math.round(ms / MINUTE);
 export const totalMinutes = (ms: readonly number[]): number => minutesOf(ms.reduce((sum, v) => sum + v, 0));
+/** Ненулевая активность короче 1 минуты: отображается как `< 1 мин` вместо `0 мин` (Момент 11). */
+export const isSubMinute = (ms: number): boolean => ms > 0 && ms < MINUTE;
+export const isTotalSubMinute = (ms: readonly number[]): boolean => isSubMinute(ms.reduce((sum, v) => sum + v, 0));
 
 /** Высоты сегментов столбика в порядке макета снизу вверх: печать, «Школа», учебное, развлечения; масштаб — по самому полному дню. */
 export function barSegments(days: readonly ParentTimeDay[], max = BAR_MAX_PX): { ms: ActivityMs; px: number[] }[] {

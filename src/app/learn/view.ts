@@ -208,6 +208,7 @@ export function leadOf(f: LearnFlow): { bold: string; rest: string } {
 /** Нажатие клавиши окна: что нужно знать для разбора (без DOM). `plainButton` — фокус на кнопке, кроме главной. */
 export interface KeyPress {
   key: string;
+  code?: string;
   repeat: boolean;
   shift: boolean;
   plainButton: boolean;
@@ -216,6 +217,7 @@ export interface KeyPress {
 export type KeyAction = { do: 'close' } | { do: 'primary' } | { do: 'feed'; input: GameInput };
 
 const DIRS: Record<string, 'left' | 'up' | 'right' | 'down'> = { ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down' };
+const TAB_PASS_CODES = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 /**
  * Разбор клавиши окна игры. `null` — окно событие не трогает (пусть идёт дальше). Открытый список внутри окна («Заявка»)
@@ -224,10 +226,12 @@ const DIRS: Record<string, 'left' | 'up' | 'right' | 'down'> = { ArrowLeft: 'lef
 export function keyAction(step: LearnFlow['step'], game: string, k: KeyPress, listOpen: boolean): KeyAction | null {
   if (listOpen) return null;
   if (k.key === 'Escape') return { do: 'close' };
+  if (step === 'play' && game === 'tab' && (k.key === 'Enter' || (k.code !== undefined && TAB_PASS_CODES.has(k.code)))) {
+    return k.repeat ? null : { do: 'feed', input: { game: 'tab', input: 'enter' } };
+  }
   if (k.key === 'Enter') {
     if (step === 'play') {
       if (k.repeat) return null;
-      if (game === 'tab') return { do: 'feed', input: { game: 'tab', input: 'enter' } };
       return isFormsGame(game) ? { do: 'feed', input: { game, action: { type: 'submit' } } } : null;
     }
     return k.plainButton ? null : { do: 'primary' };

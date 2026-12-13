@@ -25,7 +25,9 @@ import { parent } from './ru/parent';
 import { support } from './ru/support';
 import { path } from './ru/path';
 import { phone } from './ru/phone';
+import { players } from './ru/players';
 import { result } from './ru/result';
+import { rewards } from './ru/rewards';
 import { school } from './ru/school';
 import { frame, shell } from './ru/shell';
 import { sound } from './ru/sound';
@@ -39,6 +41,7 @@ export const ru = {
   start,
   parent,
   phone,
+  players,
   home,
   shell,
   frame,
@@ -50,6 +53,7 @@ export const ru = {
   match,
   paper,
   result,
+  rewards,
   map,
   path,
   club,

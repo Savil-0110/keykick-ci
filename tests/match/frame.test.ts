@@ -3,13 +3,15 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createSSRApp, type Component } from 'vue';
+import { computed, createSSRApp, ref, shallowRef, type Component } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import vue from '@vitejs/plugin-vue';
 import { createServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { courseLessons, dictionary } from '../course/yard';
 import { frameRun } from '../../src/app/match/frame';
+import { createMatchKeyHandler, PENALTY_ENTER_GUARD_MS } from '../../src/app/match/keys';
+import { quiet } from '../../src/app/match/effects';
 import { buildStart } from '../../src/app/match/run';
 import type { RunningMatch } from '../../src/engine/match';
 import { viewOf, withPenaltySheet, withShow } from '../../src/screens/match/view';
@@ -466,5 +468,74 @@ describe('4.18: одноимённый соперник на вступлени�
     expect(tokens).toContain('.medal-pop');
     expect(tokens).toContain('@keyframes medal-pop');
     expect(tokens).toContain('var(--motion-k, 1)');
+  });
+
+  it('К13 Момент 24: MatchScene выводит город клуба игрока (us.city) под названием команды', async () => {
+    // Ловит: пропал вывод us.city на карточке нашей команды в MatchScene или рисуется пустой тег city.
+    const view = viewOf(at(3, { outcomes: `${warmOf(3)}g` }));
+    const kit = clubDef.empty().kit;
+    const base = {
+      view, kit, rivalKit: kit,
+      rival: { name: 'Стриж', city: 'Тверь' }, width: 1024, layout: 'jcuken-win', intro: false, shout: null, bump: null,
+    };
+    const withCity = await render(scene, { ...base, us: { name: 'Заря', city: 'Барнаул', backName: 'САША', backNumber: 7 } });
+    expect(withCity).toMatch(/<b class="name"[^>]*>Заря<\/b>[\s\S]*?<span class="city"[^>]*>Барнаул<\/span>/);
+    const noCity = await render(scene, { ...base, us: { name: 'Заря', backName: 'САША', backNumber: 7 } });
+    expect(noCity).not.toContain('Барнаул');
+  });
+});
+
+describe('К13 Момент 8: физический Space и защита 250 мс для Enter в вердикте пенальти', () => {
+  it('К13 Момент 8: e.code === Space продолжает вердикт независимо от e.key; Enter защищён 250 мс и repeat', () => {
+    // Ловит: проверка только e.key === " " ломает Пробел при нестандартной раскладке; удержанный/ранний Enter проскакивает вердикт.
+    let clock = 1000;
+    let doneAt = 1000;
+    let afterCalls = 0;
+    const handler = createMatchKeyHandler({
+      run: shallowRef({ overlay: 'none' } as unknown as Parameters<typeof createMatchKeyHandler>[0]['run']['value']),
+      started: ref(true),
+      finished: ref(false),
+      phase: computed(() => 'penalty'),
+      flow: ref({ stage: 'done' } as unknown as NonNullable<Parameters<typeof createMatchKeyHandler>[0]['flow']['value']>),
+      shown: ref(quiet()),
+      seriesActive: computed(() => false),
+      warmOpen: computed(() => false),
+      learnActive: computed(() => false),
+      soundOn: ref(true),
+      now: () => clock,
+      act: () => undefined,
+      start: () => undefined,
+      secondHalf: () => undefined,
+      answerPenalty: () => undefined,
+      afterPenalty: () => { afterCalls++; },
+      penaltyDoneAt: () => doneAt,
+      seriesPress: () => undefined,
+      applyFeed: () => undefined,
+    });
+    const ev = (key: string, code: string, repeat = false): KeyboardEvent => {
+      let prevented = false;
+      return { key, code, repeat, defaultPrevented: false, target: null, preventDefault: () => { prevented = true; }, get _prevented() { return prevented; } } as unknown as KeyboardEvent;
+    };
+
+    // Enter раньше 250 мс после вердикта не пролистывает его, но preventDefault ставит.
+    clock = 1000 + PENALTY_ENTER_GUARD_MS - 1;
+    const earlyEnter = ev('Enter', 'Enter');
+    handler(earlyEnter);
+    expect(afterCalls).toBe(0);
+
+    // Повторное удержание (repeat: true) даже после 250 мс не пролистывает.
+    clock = 1000 + PENALTY_ENTER_GUARD_MS + 100;
+    handler(ev('Enter', 'Enter', true));
+    expect(afterCalls).toBe(0);
+
+    // Обычный Enter через ≥ 250 мс продолжает игру.
+    handler(ev('Enter', 'Enter', false));
+    expect(afterCalls).toBe(1);
+
+    // Физический Space работает сразу (даже если e.key не ' ', и без 250-мс задержки Enter).
+    doneAt = 2000;
+    clock = 2010;
+    handler(ev('Unidentified', 'Space', false));
+    expect(afterCalls).toBe(2);
   });
 });

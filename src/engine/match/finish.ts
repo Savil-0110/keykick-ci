@@ -15,7 +15,8 @@ import type { CoachKeys } from '../coach/section';
 import { addGoals, type Stadium } from '../home/section';
 import { applyPresses, type FormGrowth, type FormState } from '../form/rank';
 import { credit, isPaid, type Wallet } from '../rewards/cash';
-import type { School } from '../school/section';
+import { isDotId } from '../save/section';
+import { SOLVED_MAX, type School } from '../school/section';
 import { charsPerMinute, typedMs } from '../typing/typing';
 import type { MinuteResult } from '../coach/minute';
 import { assistOf, backAfter, failsAfter, helpOf, restOffered, type Help } from './help';
@@ -61,6 +62,8 @@ export interface FinishCtx {
   next?: string;
   /** Ступень урока: матч идёт в ритм дня (окно точностей); нет — только время печати. */
   stage?: number;
+  /** Id забитой задачи пенальти (если пенальти забит — добавляется в `school.solved`, Момент 7). */
+  penaltyTaskId?: string;
 }
 
 /** Чего не хватило до следующей награды (ТЗ-2.12): голов до победы, чистой игры до ★★ или точности до ★★★. */
@@ -131,7 +134,7 @@ function rhythmDay(d: Day, result: MatchResult, ctx: { day: string; rhythm?: Rhy
 export function whistle(
   save: WhistleSave,
   result: MatchResult,
-  ctx: { now: number; day: string; matchId: string; pays: boolean; rhythm?: Rhythm },
+  ctx: { now: number; day: string; matchId: string; pays: boolean; rhythm?: Rhythm; penaltyTaskId?: string },
 ): { save: WhistleSave; correct: number; coins: number; fans: number; grew: FormGrowth[] } {
   const correct = ctx.pays ? result.stats.correct : 0;
   const coin = credit({ wallet: save.wallet, school: save.school, stadium: save.stadium, album: save.album }, 'match-coins', correct, ctx.matchId);
@@ -139,7 +142,14 @@ export function whistle(
   const fan = credit(purse, 'match-fans', correct);
   purse = fan.purse;
   const fans = fan.gain;
-  if (result.penalty.scored) purse = credit(purse, 'penalty-knower', 1).purse;
+  if (result.penalty.scored) {
+    purse = credit(purse, 'penalty-knower', 1).purse;
+    const tid = ctx.penaltyTaskId;
+    if (tid !== undefined && isDotId(tid)) {
+      const solved = [...purse.school.solved.filter((id) => id !== tid), tid].slice(-SOLVED_MAX);
+      purse = { ...purse, school: { ...purse.school, solved } };
+    }
+  }
   purse = { ...purse, stadium: addGoals(purse.stadium, result.total.me) };
   const formed = applyPresses(save.form, result.presses);
   const coach = applyKeys(save.coach, result.presses);
@@ -173,10 +183,17 @@ export function finishMatch(save: MatchSave, result: MatchResult, ctx: FinishCtx
   const course: CourseProgress = { ...save.course, current: moves ? ctx.next! : save.course.current, lessons: { ...save.course.lessons, [ctx.lessonId]: next } };
 
   const pays = ctx.pays ?? true;
-  const paid = whistle(save, result, { now: ctx.now, day: ctx.day, matchId: ctx.matchId, pays, ...(ctx.stage === undefined ? {} : { rhythm: { lessonId: ctx.lessonId, stage: ctx.stage } }) });
+  const paid = whistle(save, result, {
+    now: ctx.now,
+    day: ctx.day,
+    matchId: ctx.matchId,
+    pays,
+    ...(ctx.stage === undefined ? {} : { rhythm: { lessonId: ctx.lessonId, stage: ctx.stage } }),
+    ...(ctx.penaltyTaskId === undefined ? {} : { penaltyTaskId: ctx.penaltyTaskId }),
+  });
   let purse = { wallet: paid.save.wallet, school: paid.save.school, stadium: paid.save.stadium, album: paid.save.album };
   // Пак — за первый проход урока (ТЗ-5.1); повтор и поражение — нет; Двор даёт 39 паков, дальше пака нет.
-  if (passed && !wasDone && !(ctx.championship ?? false) && purse.album.packs < PACKS_YARD) purse = credit(purse, 'lesson-pack', 1).purse;
+  if (passed && !wasDone && !(ctx.championship ?? false) && purse.album.packs < PACKS_YARD) purse = credit(purse, 'lesson-pack', 1, ctx.lessonId).purse;
 
   // Призовые за звёзды (071 Т14): порог могли пройти и до обновления игры — недостающее выдаётся здесь же; нечего выдавать — альбом тот же.
   purse = { ...purse, album: grantDue(purse.album, starsTotal(course)).album };

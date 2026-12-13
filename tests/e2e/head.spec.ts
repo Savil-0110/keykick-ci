@@ -210,8 +210,8 @@ test('К13 067 Т22: особая шапка на шагах /start, белая 
   await expect(page.locator('.kb-who-btn')).toBeVisible()
 })
 
-test('071 Т15: из заглушки «Сменить игрока» кнопка и Esc независимо возвращают в Дом с обычной шапкой', async ({ page }) => {
-  // Ловит: ребёнок застревает на bare-заглушке #/who без шапки; возврат работает только кнопкой или только Esc.
+test('071 Т15 / Ц4.1: с экрана «Кто играет?» кнопка Назад и Esc независимо возвращают в Дом с обычной шапкой', async ({ page }) => {
+  // Ловит: ребёнок застревает на #/who без шапки; возврат работает только кнопкой или только Esc.
   await firstRun(page)
 
   const player = page.getByRole('button', { name: new RegExp(ru.frame.playerMenu.open) })
@@ -220,7 +220,7 @@ test('071 Т15: из заглушки «Сменить игрока» кнопк
     await player.click()
     await page.getByRole('link', { name: ru.frame.playerMenu.change }).click()
     await expect(page).toHaveURL(/#\/who/)
-    await expect(page.getByRole('heading', { name: ru.shell.building })).toBeVisible()
+    await expect(page.getByRole('heading', { name: ru.players.title })).toBeVisible()
     await expect(page.locator('.kb-top')).toHaveCount(0)
   }
   async function expectHome(): Promise<void> {
@@ -230,7 +230,7 @@ test('071 Т15: из заглушки «Сменить игрока» кнопк
   }
 
   await toWho()
-  await page.getByRole('button', { name: ru.frame.menu.home, exact: true }).click()
+  await page.getByRole('button', { name: new RegExp(ru.kit.back) }).click()
   await expectHome()
 
   await toWho()

@@ -5,6 +5,7 @@
  */
 import { finishMatch, isComeback, matchPatch, type FinishCtx, type MatchSave, type ResultView } from '../../engine/match';
 import type { MatchEvent } from '../../engine/match';
+import { evenness } from '../../engine/typing/typing';
 import { coachDef } from '../../engine/coach/section';
 import { albumDef } from '../../engine/album/section';
 import { ruCourseDef } from '../../engine/course/section';
@@ -37,7 +38,7 @@ export interface FinishDeps {
   readStory?(): Story;
   /** Праздник по разнице разделов до и после матча (071 Т7); нет — праздника нет. */
   celebrate?(before: MatchSave, after: MatchSave): CelebrateFacts;
-  journal: { put(matchId: string, rec: { seed: number; events: readonly MatchEvent[]; cpm?: number }): Promise<unknown> };
+  journal: { put(matchId: string, rec: { seed: number; events: readonly MatchEvent[]; cpm?: number; evenness?: number }): Promise<unknown> };
 }
 
 /** Что свисток дописывает в запись по ритму дня: строка тренера в `story`, отметка долга итога в `day` (068-Р64, Р70). */
@@ -55,6 +56,7 @@ export function finishRun(run: Run, ctx: FinishCtx, deps: FinishDeps): Finished 
   const rhythm = deps.readStory !== undefined && ctx.stage !== undefined ? afterMatch(before.day, done.save.day, deps.readStory(), ctx.day, ctx.stage, kindOf(done.view) !== 'stuck', undefined, isComeback(before.day.last, ctx.now)) : undefined;
   const saved = deps.save({ ...matchPatch(done.save), ...rhythmPatch(rhythm) }).ok;
   const celebrate = deps.celebrate?.(before, done.save);
-  void deps.journal.put(ctx.matchId, { seed: run.start.seed, events: run.events, cpm: done.view.cpm }); // скорость — для ставки учебных игр (067 Т17)
+  const even = Math.round(evenness(run.state.result.play) * 1000) / 1000;
+  void deps.journal.put(ctx.matchId, { seed: run.start.seed, events: run.events, cpm: done.view.cpm, evenness: even }); // скорость и ровность темпа (067 Т17, Момент 26)
   return { kind: 'done', view: done.view, saved, ...(rhythm === undefined ? {} : { rhythm }), ...(celebrate === undefined ? {} : { celebrate }) };
 }

@@ -22,6 +22,8 @@ import { coachWidth } from '../../components/panel/coachWidth';
 import { ENTER_DELAY } from '../../components/panel/focusCycle';
 import TelegramLine from '../../components/panel/TelegramLine.vue';
 import { badReason, clubFromDraft, defaultDraft, draftProblems, loadCheck, nextStep, playerNameOf, type RestoreFile, type RestoreRow, type Step } from '../../engine/club/start';
+import { setGrade } from '../../engine/school/level';
+import { emptySchool } from '../../engine/school/section';
 import { oldVersionUrl } from '../../components/shell/footer';
 import type { ImportPlan } from '../../engine/save/import';
 import { ru } from '../../i18n/ru';
@@ -40,6 +42,7 @@ const router = useRouter();
 const queryStep = route.query.step === 'club' || route.query.step === 'load' ? route.query.step : undefined;
 const step = ref<Step>(props.frame?.step ?? queryStep ?? 'new');
 const draft = reactive(defaultDraft(Math.random));
+const grade = ref<number | null>(null);
 const bubble = ref(true);
 const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
 /** Игрок первой версии (ключи `keykick.*` в хранилище): ему — «заново» и ссылка на «Старую версию», новичку — нет (063-Р49 п. 1). */
@@ -108,7 +111,9 @@ async function finish(): Promise<void> {
     step.value = 'new';
     return;
   }
-  const saved = session.save({ club: clubFromDraft(draft) });
+  const patch: Record<string, unknown> = { club: clubFromDraft(draft) };
+  if (grade.value !== null) patch.school = setGrade(emptySchool(), grade.value);
+  const saved = session.save(patch);
   if (!saved.ok) error.value = ru.start.fail.quota;
   await router.replace('/home');
 }
@@ -327,6 +332,7 @@ globalThis.addEventListener('keydown', onEsc);
     <ClubEditWindow
       v-else-if="step === 'club'"
       v-model:draft="draft"
+      v-model:grade="grade"
       first-run
       @save="go('coach')"
       @cancel="queryStep === 'club' ? router.push('/') : go('back')"

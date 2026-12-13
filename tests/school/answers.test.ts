@@ -8,9 +8,13 @@ import { tasks } from '../../src/app/school/tasks';
 import { answerText, checkAnswer, correctInput, emptyInput } from '../../src/engine/school/answers';
 import { createRandom } from '../../src/engine/random';
 import { generateTask, genTemplates } from '../../src/engine/school/gen';
-import { PENALTY_KINDS, parseTasks, pickPenaltyTask } from '../../src/engine/school/tasks';
+import { PENALTY_KINDS, parseTasks, penaltyPool, pickPenaltyTask } from '../../src/engine/school/tasks';
 import { answerKinds } from '../../src/engine/school/answers';
-import { FIELD_OF, FINGER_COLORS, clientToLocal, columnWidth, digitIndex, dragExceeded, dragPath, dropMatch, hitMatchRow, isComponentField, isOverSourceCol, linkMatch, matchPick, menuStep, pairColor, pendingFor, svgSrc, toggleIndex, unlinkMatch } from '../../src/components/paper/paper';
+import { stageOf } from '../../src/engine/home/yard';
+import { isDotId } from '../../src/engine/save/section';
+import { lettersLearned, lettersOk } from '../../src/engine/school/level';
+import yardLessonsJson from '../../src/content/packs/ru.yard/lessons.json';
+import { FIELD_OF, FINGER_COLORS, clientToLocal, columnWidth, digitIndex, dragExceeded, dragPath, dropMatch, figSrc, hitMatchRow, isComponentField, isOverSourceCol, linkMatch, matchPick, menuStep, pairColor, pendingFor, svgSrc, toggleIndex, unlinkMatch } from '../../src/components/paper/paper';
 
 describe('К3: четыре новых вида ответа', () => {
   const sel = { kind: 'select', row: ['6', ['+', '×'], '4', '=', ['10', '24']], correct: [1, 1] } as const;
@@ -363,5 +367,99 @@ describe('К3: четыре новых вида ответа', () => {
     expect(isOverSourceCol('r', 189, 120, 198)).toBe(false);
     expect(dropMatch([2, 0, null], 'l', 0, null, true)).toBeNull();
     expect(dropMatch([2, 0, null], 'r', 0, null, true)).toBeNull();
+  });
+});
+
+describe('К61 Момент 7: банк ~350 задач 1–8 кл., 15 генераторов, графика figSrc и 3 фильтра пенальти', () => {
+  it('К61: авторский банк — ≥ 350 проверенных задач, все классы 1–8 (включая 1-й ≥ 40), валидные id/no/grade/line и графика', () => {
+    // Ловит: недобор банка, провал 1-го класса, дубли id/no, невалидные ответы или небезопасные пути графики.
+    expect(tasks.length).toBeGreaterThanOrEqual(350);
+    expect(tasks.every((t) => t.verified)).toBe(true);
+    expect(tasks.every((t) => isDotId(t.id))).toBe(true);
+    expect(new Set(tasks.map((t) => t.id)).size).toBe(tasks.length);
+    expect(new Set(tasks.map((t) => t.no)).size).toBe(tasks.length);
+    for (let g = 1; g <= 8; g++) {
+      const own = tasks.filter((t) => t.grade === g);
+      expect(own.length, `класс ${g}`).toBeGreaterThanOrEqual(40);
+    }
+    for (const t of tasks) {
+      expect(t.grade, t.id).toBeGreaterThanOrEqual(1);
+      expect(t.grade, t.id).toBeLessThanOrEqual(8);
+      expect(typeof t.line, t.id).toBe('string');
+      expect(checkAnswer(t.answer, correctInput(t.answer)), t.id).toBe('correct');
+    }
+    const artFigs = tasks.filter((t) => t.figure?.startsWith('art/tasks/'));
+    expect(artFigs.length).toBeGreaterThanOrEqual(6);
+    const svgFigs = tasks.filter((t) => t.figure?.startsWith('<svg'));
+    expect(svgFigs.length).toBeGreaterThanOrEqual(30);
+  });
+
+  it('К61: figSrc — отдаёт data-URI для SVG, BASE_URL + путь для art/tasks/*.webp и пусто для чужих путей', () => {
+    // Ловит: подстановку произвольного URL или сломанную сборку BASE_URL для растровых иллюстраций задач.
+    expect(figSrc('<svg></svg>', '/keykick/')).toBe(svgSrc('<svg></svg>'));
+    expect(figSrc('art/tasks/apples-scale.webp', '/keykick/')).toBe('/keykick/art/tasks/apples-scale.webp');
+    expect(figSrc('../evil.webp', '/keykick/')).toBe('');
+    expect(figSrc('javascript:alert(1)', '/keykick/')).toBe('');
+    expect(() => parseTasks([{ id: 'yard.art.1', no: 999, text: 't', answer: 1, solution: 's', verified: true, level: 1, figure: 'art/tasks/apples-scale.webp' }])).not.toThrow();
+    expect(() => parseTasks([{ id: 'yard.art.2', no: 998, text: 't', answer: 1, solution: 's', verified: true, level: 1, figure: 'art/other/bad.webp' }])).toThrow();
+  });
+
+  it('К61: 15 параметрических генераторов — детерминизм, grade 1–8, line и независимая проверка формул', () => {
+    // Ловит: неверную формулу генератора, отсутствие grade/line или меньше 12 шаблонов.
+    expect(genTemplates.length).toBeGreaterThanOrEqual(12);
+    expect(genTemplates.length).toBeLessThanOrEqual(15);
+    for (const tpl of genTemplates) {
+      for (let seed = 1; seed <= 25; seed++) {
+        const g = generateTask(tpl, seed);
+        expect(generateTask(tpl, seed)).toEqual(g);
+        expect(g.grade).toBeGreaterThanOrEqual(1);
+        expect(g.grade).toBeLessThanOrEqual(8);
+        expect(isDotId(g.line)).toBe(true);
+        expect(checkAnswer(g.answer, correctInput(g.answer))).toBe('correct');
+        const [a = 0, b = 0, c = 0, d = 0] = g.nums;
+        if (tpl === 'round-robin') expect(g.answer).toEqual({ kind: 'integer', value: (a * (a - 1)) / 2 });
+        if (tpl === 'field-area') expect(g.answer).toMatchObject({ kind: 'expr', values: [a, a, a * (a + b)] });
+        if (tpl === 'points') expect(g.answer).toEqual({ kind: 'integer', value: 3 * a + b });
+        if (tpl === 'balls-sum') expect(g.answer).toEqual({ kind: 'integer', value: a + b });
+        if (tpl === 'cones-diff') expect(g.answer).toEqual({ kind: 'integer', value: a - b });
+        if (tpl === 'bench-seats') expect(g.answer).toEqual({ kind: 'integer', value: a * b });
+        if (tpl === 'goals-diff') expect(g.answer).toEqual({ kind: 'integer', value: 2 * a + b });
+        if (tpl === 'fence-posts') expect(g.answer).toEqual({ kind: 'integer', value: (a - 1) * b });
+        if (tpl === 'clock-match') expect(g.answer).toEqual({ kind: 'integer', value: 2 * a + b });
+        if (tpl === 'perimeter-rect') expect(g.answer).toEqual({ kind: 'integer', value: 2 * (a + b) });
+        if (tpl === 'cut-rope') expect(g.answer).toEqual({ kind: 'integer', value: a * (b - 1) });
+        if (tpl === 'relay-time') expect(g.answer).toEqual({ kind: 'integer', value: a / b });
+        if (tpl === 'kit-combos') expect(g.answer).toEqual({ kind: 'integer', value: a * b });
+        if (tpl === 'avg-goals') expect(g.answer).toEqual({ kind: 'integer', value: (a + b + c + d) / 4 });
+        if (tpl === 'speed-meet') expect(g.answer).toEqual({ kind: 'integer', value: a / (b + c) });
+      }
+    }
+  });
+
+  it('К61: покрытие ≥ 10 доступных задач на каждый урок 1..32 × класс 1..8 (и null) с lettersOk и коридором класса', () => {
+    // Ловит: дыру в банке для любого класса или раннего урока, пропуск текста с невыученными буквами (вроде «март»), выдачу 1-го класса пятикласснику.
+    const stages = yardLessonsJson.stages;
+    for (let lessonNo = 1; lessonNo <= 32; lessonNo++) {
+      const letters = lettersLearned(stages, stageOf(lessonNo));
+      for (const grade of [null, 1, 2, 3, 4, 5, 6, 7, 8] as const) {
+        const pool = penaltyPool(tasks, grade, letters);
+        expect(pool.length, `урок ${lessonNo}, класс ${String(grade)}`).toBeGreaterThanOrEqual(10);
+        for (const t of pool) expect(lettersOk(t, letters), `${t.id} на уроке ${lessonNo}`).toBe(true);
+      }
+    }
+    // Пятикласснику не выпадает 1-й класс, на 1-м уроке не выпадает «март»
+    const l1 = lettersLearned(stages, stageOf(1));
+    for (let seed = 1; seed <= 60; seed++) {
+      const t5 = pickPenaltyTask(tasks, seed, 1, { grade: 5, letters: l1 });
+      expect(t5.grade).toBeGreaterThanOrEqual(4);
+      expect(t5.grade).toBeLessThanOrEqual(5);
+      expect(lettersOk(t5, l1)).toBe(true);
+    }
+    // Анти-повтор: recent и solved исключаются
+    const first = pickPenaltyTask(tasks, 77, 1, { grade: 1, letters: l1 });
+    const second = pickPenaltyTask(tasks, 77, 1, { grade: 1, letters: l1, recent: [first.id] });
+    expect(second.id).not.toBe(first.id);
+    const third = pickPenaltyTask(tasks, 77, 1, { grade: 1, letters: l1, solved: [first.id] });
+    expect(third.id).not.toBe(first.id);
   });
 });

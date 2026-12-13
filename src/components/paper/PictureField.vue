@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue';
 import type { AnswerInput, ChoiceAnswer, MultiAnswer, PicturesAnswer } from '../../engine/school/answers';
 import { ru } from '../../i18n/ru';
-import { digitIndex, svgSrc, toggleIndex } from './paper';
+import { digitIndex, figSrc, toggleIndex } from './paper';
 
 /** digits — цифры на вариантах и клавиши 1–6 (Школа); без него — буквы А, Б, В (пенальти, 067-Р7) и без слушателя клавиш. */
 const props = defineProps<{ answer: ChoiceAnswer | MultiAnswer | PicturesAnswer; modelValue: AnswerInput; locked?: boolean; reveal?: boolean; digits?: boolean }>();
@@ -87,7 +87,7 @@ onBeforeUnmount(() => globalThis.removeEventListener('keydown', onKey));
       >
         <img
           v-if="pictures !== null"
-          :src="svgSrc(pictures[i - 1] ?? '')"
+          :src="figSrc(pictures[i - 1] ?? '')"
           :alt="t.picture.replace('{n}', String(i))"
         >
         <span v-else-if="answer.kind !== 'pictures'">{{ answer.options[i - 1] }}</span>

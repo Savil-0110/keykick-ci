@@ -16,6 +16,7 @@ import HangerRig from './HangerRig.vue';
 import { BOOTS, HG, SHIRT, SHIRT_L, SHORTS, SOCKS } from './hangerGeo';
 
 const props = defineProps<{ cx: number; ox: number; rodEnd: number; kit: ClubKit; deco: KitDeco; back: { name: string; number: number }; name: string; boots: string; silver?: boolean; staticMotion?: boolean }>();
+const emit = defineEmits<{ view: [] }>();
 const t = ru.album.locker;
 /** Перезапускаемый пружинный отклик при смене формы/цвета (Ц2.8, 240 мс): чередуем два keyframes без очереди и без перемонтирования. */
 const popTick = ref(0);
@@ -122,6 +123,12 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
           :style="{ left: `${80 - BOOTS.w / 2}px`, top: '296px', width: `${BOOTS.w}px`, height: `${BOOTS.h}px`, ...(silver ? { filter: BOOT_SILVER } : {}) }"
         >
       </span>
+      <button
+        type="button"
+        class="hg-hit"
+        :aria-label="`${t.view}: ${name}`"
+        @click="emit('view')"
+      />
     </div>
     <div
       class="plate"
@@ -161,6 +168,8 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
 .plate i { font-size: 12px; font-weight: 700; }
 .floor { position: absolute; height: 8px; background: radial-gradient(closest-side, rgb(30 10 4 / 0.6), #0000); z-index: 1; }
 .boots { position: absolute; display: block; }
+.hg-hit { position: absolute; left: 4px; top: 8px; width: 152px; height: 284px; z-index: 5; background: none; border: 0; padding: 0; border-radius: 12px; cursor: pointer; pointer-events: auto; }
+.hg-hit:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .part.kit-pop-a { animation: kit-pop-a 240ms var(--motion-ease-back, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
   .part.kit-pop-b { animation: kit-pop-b 240ms var(--motion-ease-back, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }

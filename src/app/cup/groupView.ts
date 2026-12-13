@@ -99,10 +99,9 @@ export function nextOf(view: CupView, ctx: { cur: number; dayN: number }, club: 
   const phaseBase = cap(ru.home.flags[n.flag] ?? '');
   const base = { emblem: emblemKey(n.rival), withOpp: instrOf(n.rival, club), where };
   if (n.state !== 'open' && n.state !== 'replay') {
-    let status: string;
-    if (n.state === 'day3' || n.state === 'later') status = ru.cup.card.later;
-    else if (ctx.dayN === 1 && n.round === 'g1') status = ru.home.cup.before;
-    else status = `${fill(s.afterLesson, { n: n.flag })}${n.round === 'g3' ? ` · ${s.drawEnough}` : ''}`;
+    const status = n.round === 'g1'
+      ? ru.home.cup.before
+      : `${fill(s.afterLesson, { n: n.flag })}${n.round === 'g3' ? ` · ${s.drawEnough}` : ''}`;
     return { ...base, phase: phaseBase, action: null, note: '', status };
   }
   if (n.state === 'replay') {

@@ -1,9 +1,15 @@
 /**
  * Раздел `club` (063-Р6, К8): пустое значение, проверка полей, форма из палитр. У каждого теста строка «Ловит:».
  */
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { homeSpriteKind } from '../../src/app/home/scene';
 import clubs from '../../src/content/clubs.json';
+import homeArt from '../../src/content/home-art.json';
+import { hsv } from '../../src/engine/club/crowd';
+import { repaintDecor, repaintGoldLayer } from '../../src/engine/club/decor';
 import { BACK_NAME_MAX, CITY_MAX, NAME_MAX, NUMBER_MAX, clubDef, defaultKit } from '../../src/engine/club/section';
+import { pieceRim, shirtInk } from '../../src/engine/club/paint';
 import { migrateSection } from '../../src/engine/save/section';
 
 const full = () => ({
@@ -58,5 +64,54 @@ describe('раздел club (К8)', () => {
     expect(Object.keys(clubDef.up)).toEqual([]);
     const data = full();
     expect(migrateSection(clubDef as never, 1, data)).toEqual({ ok: true, data });
+  });
+
+  it('К13 (Момент 6): shirtInk(body) и pieceRim(body, trim) — контрастные номера на белой/светлой форме, клубный кант и ТАБУ 071-Р91', () => {
+    // Ловит: белые цифры на белой/жёлтой форме; слияние ободка с белым полотном; жёлтый/золотой кант на синей фишке (ТАБУ).
+    expect(shirtInk('#ffffff').fill).toBe('#1f1f1f');
+    expect(shirtInk('#f5c524').fill).toBe('#1f1f1f');
+    expect(shirtInk('#2f9a27').fill).toBe('#ffffff');
+    expect(shirtInk('#1e50b8').fill).toBe('#ffffff');
+    expect(pieceRim('#ffffff', '#d43a3a')).toBe('#d43a3a');
+    expect(pieceRim('#ffffff', '#f5f5f5')).toBe('#1f1f1f');
+    expect(pieceRim('#ffffff')).toBe('#1f1f1f');
+    expect(pieceRim('#2f9a27', '#ffffff')).toBe('#ffffff');
+    expect(pieceRim('#1e50b8', '#f5c524')).toBe('#ffffff');
+  });
+});
+
+describe('Моменты 20–21: перекраска наклейки ворот и сплошное серебрение gold-*.webp', () => {
+  it('К13 Момент 20: item-sticker на полупрозрачной сетке (s = 0.20..0.40) красится в чистый цвет клуба без зелёного отлива', () => {
+    // Ловит: слабый вес перекраски на s = 0.20..0.40 оставляет зелёный отлив на наклейке ворот.
+    const data = new Uint8ClampedArray([140, 200, 140, 255, 240, 240, 240, 255]);
+    repaintDecor(data, { hue: 218, metal: 'silver', star: true });
+    expect(data[2]!).toBeGreaterThan(data[1]!);
+    expect([...data.slice(4, 8)]).toEqual([240, 240, 240, 255]);
+  });
+
+  it('К13 Момент 21: repaintGoldLayer сплошь серебрит тёплое золото/медь и не трогает зелёную траву; все gold-*.webp учтены', () => {
+    // Ловит: пятнистое серебрение (остаются оранжевые/медные тени), перекраска зелёной кромки травы, неучтённый файл gold-*.webp.
+    const samples = [
+      [245, 196, 0, 255],
+      [180, 95, 50, 255],
+      [110, 72, 35, 255],
+      [230, 215, 175, 255],
+      [190, 55, 70, 255],
+    ];
+    const data = new Uint8ClampedArray([...samples.flat(), 70, 145, 55, 255, 125, 155, 55, 255]);
+    repaintGoldLayer(data);
+    for (let i = 0; i < samples.length; i++) {
+      const [r, g, b] = [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!];
+      expect(b, `sample ${i}`).toBeGreaterThanOrEqual(r);
+      const [, s] = hsv(r / 255, g / 255, b / 255);
+      expect(s, `sample ${i} sat`).toBeLessThan(0.15);
+    }
+    expect([...data.slice(samples.length * 4, samples.length * 4 + 4)]).toEqual([70, 145, 55, 255]);
+    expect([...data.slice((samples.length + 1) * 4, (samples.length + 1) * 4 + 4)]).toEqual([125, 155, 55, 255]);
+    const disk = readdirSync(new URL('../../public/art/home/', import.meta.url)).filter((f) => f.startsWith('gold-') && f.endsWith('.webp')).sort();
+    const json = [...new Set(homeArt.golds.map((g) => g.file.replace('art/home/', '')))].sort();
+    expect(disk.length).toBeGreaterThanOrEqual(50);
+    expect(json).toEqual(disk);
+    for (const f of disk) expect(homeSpriteKind(`art/home/${f}`), f).toBe('gold');
   });
 });

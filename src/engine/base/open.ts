@@ -4,7 +4,8 @@
  */
 import cfg from '../../content/base.json';
 import type { Learn } from '../learn/section';
-import { lastIsRecord, type Base, type FunRecord, type LastScore } from './section';
+import { FUN_IDS, lastIsRecord, type Base, type FunRecord, type LastScore } from './section';
+export { FUN_IDS };
 
 export type FunId = 'keepy' | 'mini' | 'free' | 'memo' | 'keeper';
 
@@ -20,7 +21,6 @@ export interface FunGame {
 }
 
 export const FUN_GAMES = cfg.games as FunGame[];
-export const FUN_IDS: readonly string[] = FUN_GAMES.map((g) => g.id);
 export const FUN_PER_DAY: number = cfg.perDay;
 
 export interface BaseCtx {

@@ -15,6 +15,7 @@ import { levelOf, lettersLearned } from '../../src/engine/school/level';
 import { KINDS, kindOf, repeatDue, skipTrainer } from '../../src/engine/school/order';
 import { emptySchool, MISS_MAX, schoolDef, type School } from '../../src/engine/school/section';
 import type { Task } from '../../src/engine/school/tasks';
+import { pickPenaltyTask } from '../../src/engine/school/tasks';
 import { isFinished, revanche, step, tourPlan as planOrNull, type Tour } from '../../src/engine/school/tour';
 
 /** Задача-число: ответ равен номеру. */
@@ -215,7 +216,7 @@ describe('К2 Школа: раздел v2', () => {
 const DAY = { day: '2026-11-19' };
 const all = (n: number): boolean[] => Array.from({ length: n }, () => true);
 /** Задача линии `line`: id у разных линий разные. */
-const lined = (line: string, k: number): Task[] => bank(k).map((x) => ({ ...x, id: `${line}-${x.id}`, line }) as Task);
+const lined = (line: string, k: number): Task[] => bank(k).map((x) => ({ ...x, id: `${line}-${x.id}`, line }));
 /** Тур-повтор (5 задач, нумерацию не двигает): медаль 0 / 2 / 3 по верным 0 / 4 / 5. */
 const REPEAT_PLAY: Record<number, boolean[]> = { 0: [false, false, false, false, false], 2: [true, true, true, true, false], 3: all(5) };
 function repeatTour(school: School, tasks: Task[], seed: number, medal: number): { school: School; tour: Tour } {
@@ -424,5 +425,38 @@ describe('К2 Школа: «Знаток», пустой банк, мелочи 
     expect(shuffle(createRandom(3), src)).toEqual(a);
     expect(a).not.toEqual(src);
     expect(src).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('К61: аддитивное пополнение банка на 12-м уроке — старые решённые не повторяются, новые попадают в выборку, прогресс цел', () => {
+    // Ловит: поломку school.tours/emblem/knower или повтор старых задач при добавлении новых задач в банк на ходу.
+    const base: Task[] = Array.from({ length: 6 }, (_, i) => ({ ...num(i + 1), id: `yard.g4.${String(i + 1).padStart(3, '0')}`, grade: 4, line: 'arith' }));
+    let p = purse({ ...emptySchool(), grade: 4 });
+    // Проходим тур Школы на 12-м уроке и решаем все 4 задачи тура
+    const t1 = tourPlan(p.school, base, 4, 12);
+    const fin = finishTour(p, play(t1, all(4)), DAY);
+    p = fin.save;
+    const toursBefore = structuredClone(p.school.tours);
+    const emblemBefore = p.school.emblem;
+    const knowerBefore = p.school.knower;
+    // Дорешиваем оставшиеся 2 задачи пенальти — весь старый банк решён
+    const restIds = base.filter((t) => !p.school.solved.includes(t.id)).map((t) => t.id);
+    const schoolAllOld: School = { ...p.school, solved: [...p.school.solved, ...restIds] };
+    expect(schoolAllOld.solved).toHaveLength(6);
+    // Аддитивно пополняем банк 4 новыми задачами 4-го класса
+    const added: Task[] = Array.from({ length: 4 }, (_, i) => ({ ...num(100 + i), id: `yard.g4.${String(100 + i)}`, grade: 4, line: 'arith' }));
+    const expanded = [...base, ...added];
+    const addedIds = new Set(added.map((t) => t.id));
+    // В пенальти на 12-м уроке попадают только новые задачи, старые решённые не повторяются
+    for (let seed = 1; seed <= 20; seed++) {
+      const picked = pickPenaltyTask(expanded, seed, 12, { grade: 4, solved: schoolAllOld.solved });
+      expect(addedIds.has(picked.id)).toBe(true);
+    }
+    // В новом туре Школы тоже приходят новые задачи, а tours/emblem/knower не ломаются
+    const t2 = tourPlan(schoolAllOld, expanded, 4, 13);
+    expect(t2.tasks.every((t) => addedIds.has(t.id))).toBe(true);
+    expect(schoolAllOld.tours).toEqual(toursBefore);
+    expect(schoolAllOld.emblem).toBe(emblemBefore);
+    expect(schoolAllOld.knower).toBe(knowerBefore);
+    expect(schoolDef.check(schoolAllOld)).toEqual([]);
   });
 });

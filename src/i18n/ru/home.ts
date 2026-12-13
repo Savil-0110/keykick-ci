@@ -82,6 +82,9 @@ export const home = {
   tabloCup: 'КУБОК',
   tabloGoal: '3:1',
   plaque: '★ Идеальный двор ★',
+  bannerFull: '{city} болеет за «{name}»!',
+  bannerShort: '{city} болеет',
+  bannerClub: 'Вперёд, «{name}»!',
   tabloFans: 'на табло — число болельщиков',
   tabloOver: 'на табло — болельщики сверх мест',
   tabloFansGoal: 'на табло — {n} болельщиков',
@@ -95,7 +98,14 @@ export const home = {
     left: { one: 'ещё {n} урок', few: 'ещё {n} урока', many: 'ещё {n} уроков' },
   },
   /** Мечта в шапке (по наведению на монеты). */
-  dream: { done: 'всё для двора куплено', locked: '{name} — с урока {from}', buy: '{name} — можно купить', save: '{name} — ещё {left}' },
+  dream: {
+    done: 'всё для двора куплено',
+    locked: '{name} — с урока {from}',
+    buy: '{name} — можно купить',
+    save: '{name} — ещё {left}',
+    openBuy: 'В Лавке можно купить: {name}',
+    openSave: 'В Лавке открыто: {name} — ещё {left}',
+  },
   items: { 'gate-sticker': 'наклейка', 'center-circle': 'круг', 'seats-club': 'сиденья', 'boots-yard': 'бутсы «дворовые»', 'net-flags': 'флажки', graffiti: 'граффити', drum: 'барабан', 'goal-anim': 'гол на табло', banner: 'растяжка', garland: 'гирлянда', 'boots-box': 'бутсы «коробка»' } as Record<string, string>,
   /** Тренер. */
   coach: {

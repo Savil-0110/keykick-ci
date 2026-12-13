@@ -7,25 +7,20 @@
  */
 import { computed, inject, nextTick, onMounted, ref } from 'vue';
 import { yardLessons } from '../../app/packs/usePack';
-import type { AttackSteps, CopyGroup, TimeView } from '../../components/parent/types';
+import type { CopyGroup } from '../../components/parent/types';
 import { channelOf, useSession } from '../../app/save/session';
 import { oldVersionUrl } from '../../components/shell/footer';
 import news from '../../content/news.json';
 import { shortVersion } from '../../engine/club/start';
 import type { BreakSettings } from '../../engine/break/model';
-import { hardKeys } from '../../engine/coach/keys';
-import type { Day } from '../../engine/day/section';
-import { emptyMatch, matchDef, type MatchSettings } from '../../engine/match/section';
-import { lastFile, progressFacts } from '../../engine/parent/progress';
-import { timeSummary } from '../../engine/parent/time';
-import { barSegments, canStep, courseOf, lessonChoices, methodStep, minutesOf, stepRule, totalMinutes } from '../../engine/parent/view';
+import type { MatchSettings } from '../../engine/match/section';
+import { playerSubtitle } from '../../engine/parent/progress';
+import { methodStep, stepRule } from '../../engine/parent/view';
 import { deviceRow, stuckRows, type DeviceState, type StuckPlayer } from '../../engine/parent/repair';
 import { APP_VERSION, type Envelope } from '../../engine/save/envelope';
 import { canDelete } from '../../engine/save/bin';
 import { remind } from '../../engine/save/remind';
-import { isObj } from '../../engine/save/snapshot';
 import { parentNews } from '../../engine/versions/news';
-import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import ParentAttack from '../../components/parent/ParentAttack.vue';
 import ParentBreak from '../../components/parent/ParentBreak.vue';
@@ -34,6 +29,7 @@ import ParentLesson from '../../components/parent/ParentLesson.vue';
 import ParentPlayers from '../../components/parent/ParentPlayers.vue';
 import ParentTime from '../../components/parent/ParentTime.vue';
 import { useParentOps } from './actions';
+import { useParentView } from './useParentView';
 import ParentBin from './ParentBin.vue';
 import ParentFile from './ParentFile.vue';
 import ParentRemind from './ParentRemind.vue';
@@ -57,7 +53,19 @@ const names = ref<Record<string, string>>({});
 const lessonRules = ref<Record<string, { g: number; c: number }>>({});
 /** Настройки перерыва устройства и копии каждого игрока — с диска при каждом перечитывании. */
 const restSettings = ref<BreakSettings>(session.break.settings);
-const copyGroups = ref<CopyGroup[]>([]);
+const rawCopies = ref<CopyGroup[]>([]);
+/** Подпись клуба и текущего урока под именем на вкладках и в копиях (Момент 5, 13.12). */
+function playerSub(env: Envelope): string {
+  const s = playerSubtitle(env, order.value);
+  if (s.club === '') return p.newClubSub;
+  return s.lessonNo === null ? `«${s.club}»` : `«${s.club}» · ${p.lessonShort} ${s.lessonNo}`;
+}
+const copyGroups = computed<CopyGroup[]>(() =>
+  rawCopies.value.map((g) => {
+    const env = players.value.find((e) => e.pid === g.pid);
+    return env === undefined ? g : { ...g, sub: playerSub(env) };
+  }),
+);
 const needRemind = ref(false);
 const deletable = ref(false);
 const exported = ref<unknown>(null);
@@ -87,7 +95,7 @@ function refresh(): void {
   exported.value = here.device?.parent.exported ?? null;
   deletable.value = here.device !== null && canDelete(here.device);
   restSettings.value = session.break.settings;
-  copyGroups.value = here.players.map((e) => {
+  rawCopies.value = here.players.map((e) => {
     const got = transfer.copies(e.pid);
     return { pid: e.pid, name: e.name, copies: got.ok ? got.value : [] };
   });
@@ -105,70 +113,19 @@ const deviceRows = computed(() => {
   const row = deviceRow(state.value);
   return row ? [row] : [];
 });
-const player = computed(() => players.value.find((e) => e.pid === cur.value));
-const facts = computed(() => (player.value ? progressFacts(player.value, order.value) : null));
-const tiles = computed(() => {
-  const f = facts.value;
-  if (!f) return [];
-  const list: [string, number | null][] = [[ru.start.lost.coins, f.coins], [p.facts.stars, f.stars], [p.facts.matches, f.matches], [p.facts.days, f.days], [p.facts.passed, f.passed]];
-  return list.filter((t): t is [string, number] => t[1] !== null);
-});
-const remindDays = computed(() => {
-  const l = lastFile(exported.value, today());
-  return l.kind === 'ago' ? l.days : null;
-});
-const clubName = computed(() => {
-  const club = player.value?.sections.club?.data;
-  return isObj(club) && typeof club.name === 'string' ? club.name : '';
-});
-const lessonName = computed(() => {
-  const cur = player.value?.sections[`course:${player.value.course}`]?.data;
-  return isObj(cur) && typeof cur.current === 'string' ? (names.value[cur.current] ?? '') : '';
-});
-const section = (name: string): unknown => (player.value !== undefined && Object.hasOwn(player.value.sections, name) ? player.value.sections[name]?.data : undefined);
-const courseKey = computed(() => `course:${player.value?.course ?? ''}`);
-const course = computed(() => courseOf(section(courseKey.value)));
-const choices = computed(() => lessonChoices(course.value, order.value, names.value));
-const rule = computed<MatchSettings>(() => {
-  const d = section(matchDef.name);
-  return matchDef.check(d).length === 0 ? (d as MatchSettings) : emptyMatch();
-});
-const methodLesson = computed(() => {
-  const id = course.value?.current;
-  const r = id === undefined ? undefined : lessonRules.value[id];
-  return id === undefined || r === undefined ? null : { no: order.value.indexOf(id) + 1, ...r };
-});
-const methodOn = computed(() => methodStep(rule.value, methodLesson.value ?? undefined) !== null);
-const dayData = computed(() => (section('day') ?? {}) as Day);
-const summary = computed(() => timeSummary(dayData.value, today()));
-const timeView = computed<TimeView>(() => {
-  const s = summary.value;
-  const segs = barSegments(s.days);
-  return {
-    rows: s.today.map((ms, i) => ({ todayMin: minutesOf(ms), weekMin: minutesOf(s.week[i] ?? 0) })),
-    totalTodayMin: totalMinutes(s.today),
-    totalWeekMin: totalMinutes(s.week),
-    days: s.days.map((d, i) => ({ day: d.day, minutes: minutesOf(d.totalMs), px: segs[i]?.px ?? [] })),
-    marks: s.marks,
-  };
-});
-const attackSteps = computed<AttackSteps>(() => ({
-  goalMax: { minus: canStep(rule.value, 'goalMax', -1), plus: canStep(rule.value, 'goalMax', 1) },
-  concedeMin: { minus: canStep(rule.value, 'concedeMin', -1), plus: canStep(rule.value, 'concedeMin', 1) },
-}));
-const hard = computed(() => {
-  const c = section('coach') as { keys?: Record<string, string> } | undefined;
-  return c?.keys === undefined ? [] : hardKeys({ keys: c.keys }, 3).map((k) => ({ ch: k.ch, misses: k.misses }));
+const { player, facts, tiles, remindDays, clubName, lessonName, courseKey, course, choices, rule, methodLesson, methodOn, dayData, timeView, attackSteps, hard, last, grade } = useParentView({
+  players,
+  cur,
+  order,
+  names,
+  lessonRules,
+  exported,
+  today,
 });
 const ops = useParentOps(session, () => refresh());
 const setRule = (next: MatchSettings | null): void => {
   if (player.value && next !== null) void ops.rule(player.value.pid, next);
 };
-const last = computed(() => {
-  const l = lastFile(exported.value, today());
-  if (l.kind === 'never') return p.file.never;
-  return l.kind === 'today' ? ru.map.today : `${l.days} ${plural(l.days, p.file.ago)}`;
-});
 
 onMounted(async () => {
   await session.init();
@@ -185,6 +142,7 @@ onMounted(async () => {
   scrollPlayers();
 });
 
+const GRADES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 const version = shortVersion(APP_VERSION) ?? APP_VERSION;
 const next = channelOf(import.meta.env.BASE_URL) === 'next';
 const history = parentNews(news, APP_VERSION);
@@ -239,6 +197,7 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
           @click="cur = e.pid"
         >
           <b>{{ e.name }}</b>
+          <small class="pa-tab-sub">{{ playerSub(e) }}</small>
           <small v-if="holds(e.pid)">{{ p.here }}</small>
         </button>
       </div>
@@ -247,6 +206,7 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
         :is="ProbeBlock"
         v-if="ProbeBlock && ready && !standing"
         :pid="player?.pid ?? ''"
+        :players-count="players.length + stuck.length"
         :order="order"
         :names="names"
         @changed="refresh"
@@ -302,6 +262,37 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
             >
               {{ ops.notes.lesson }}
             </p>
+            <div class="pa-grade">
+              <span class="pa-grade-lbl">{{ ru.school.grade.label }} <small>({{ ru.school.grade.hint }})</small></span>
+              <div
+                class="pa-gchips"
+                role="radiogroup"
+                :aria-label="ru.school.grade.label"
+              >
+                <button
+                  v-for="g in GRADES"
+                  :key="g"
+                  type="button"
+                  class="pa-gchip"
+                  :class="{ on: grade === g }"
+                  role="radio"
+                  :aria-checked="grade === g"
+                  :disabled="ops.working.value"
+                  :data-parent-grade="g"
+                  @click="ops.grade(player!.pid, g)"
+                >
+                  {{ g }}
+                </button>
+                <small v-if="grade === null">{{ ru.school.grade.unset }}</small>
+              </div>
+              <p
+                v-if="ops.notes.grade"
+                class="pa-note"
+                role="status"
+              >
+                {{ ops.notes.grade }}
+              </p>
+            </div>
           </section>
           <ParentTime
             v-if="player"
@@ -355,6 +346,7 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
             :busy="ops.working.value"
             @file="ops.copyFile"
             @restore="ops.copyRestore"
+            @clear="ops.clearCopies"
           />
           <p
             v-if="ops.notes.copies"

@@ -50,7 +50,7 @@ const headData = useHead(input);
 const hv = computed(() => headData.value?.view ?? null);
 const { win: headWin } = useHeadWin();
 const club = computed(() => data<{ name: string; city: string; kit?: ClubKit }>('club', { name: '', city: '' }));
-const album = computed(() => data<{ packs: number }>('album', { packs: 0 }).packs);
+const album = computed(() => data<{ shown: number }>('album', { shown: 0 }).shown);
 const view = computed(() => (input.value ? pathView({ cur: input.value.cur, regionOpen: input.value.region }) : null));
 /** Камера живёт только на показанном экране: F5 и новый вход открывают текущую лигу Двора (054-Р7, Р9). */
 const cameraCtx: NavCtx = {

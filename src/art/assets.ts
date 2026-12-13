@@ -42,6 +42,10 @@ export const artFiles = {
   // Значки игровых предметов, 256×256, прозрачный фон (docs/art-pipeline.md).
   iconCoin: 'art/icons/coin.webp',
   iconStar: 'art/icons/star.webp',
+  // Студийные 3D-звёзды интерфейса (Момент 15, Ц4.0c): полная, новая с искрой и пустая тёпло-каменная лунка.
+  iconStarFull: 'art/icons/star-full.webp',
+  iconStarNew: 'art/icons/star-new.webp',
+  iconStarEmpty: 'art/icons/star-empty.webp',
   iconTrophy: 'art/icons/trophy.webp',
   iconMedal: 'art/icons/medal.webp',
   iconWhistle: 'art/icons/whistle.webp',
@@ -64,11 +68,27 @@ export const artFiles = {
   sfxGroan: 'art/sfx/groan.mp3',
   sfxWhistleStart: 'art/sfx/whistle-start.mp3',
   sfxWhistleEnd: 'art/sfx/whistle-end.mp3',
+  // Студийные SFX (ElevenLabs SFX, 072 Т54 Ц4.3); мягкий откат на synth.ts при сбое аудио.
+  sfxCoin: 'art/sfx/coin-a.mp3',
+  sfxStar: 'art/sfx/star-chime.mp3',
+  sfxPackOpen: 'art/sfx/pack-open.mp3',
+  sfxFogReveal: 'art/sfx/fog-reveal.mp3',
+  sfxKeeperSave: 'art/sfx/keeper-save.mp3',
+  sfxRecordBest: 'art/sfx/record-best.mp3',
+  sfxPaper: 'art/sfx/sfx-paper.mp3',
+  sfxFlip: 'art/sfx/sfx-flip.mp3',
   // Принятая музыка Двора и петля трибун (058 Т1, 071 Т13); выбор вариантов A/B — на слух владельцу.
   musicHome: 'art/music/home-a.ogg',
   musicBreak: 'art/music/match-a.ogg',
   musicTitle: 'art/music/title-a.ogg',
   musicStands: 'art/music/stands-loop.ogg',
+  // Студийные 3D-иллюстрации олимпиадных задач 1–2 классов (072 Т61, Ц4.7a; NB + обтравка, 256×256, ТАБУ 071-Р91).
+  taskApplesScale: 'art/tasks/apples-scale.webp',
+  taskBlocksTower: 'art/tasks/blocks-tower.webp',
+  taskSoccerCones: 'art/tasks/soccer-cones.webp',
+  taskParkClock: 'art/tasks/park-clock.webp',
+  taskAnimalsRace: 'art/tasks/animals-race.webp',
+  taskMelonSlices: 'art/tasks/melon-slices.webp',
   // Основа формы, 640×640, без потерь (tools/kit_layers.py): зоны и тени для перекраски.
   kitZones: 'art/kit/base-zones.webp',
   kitShade: 'art/kit/base-shade.webp',

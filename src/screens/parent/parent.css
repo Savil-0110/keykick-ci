@@ -84,3 +84,9 @@
 #pa-players .key-btn { min-height: 44px; padding: 0 18px; border-radius: 14px; font-size: 15px; }
 #pa-players .key-btn.quiet { background: var(--paper-note); box-shadow: inset 0 0 0 1px var(--paper-border); }
 #pa-players .key-btn.pa-redline { background: var(--paper-field); box-shadow: inset 0 0 0 2px #b3261e; }
+.pa-grade { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--paper-border); }
+.pa-grade-lbl { display: block; font-size: 13px; font-weight: 700; }
+.pa-gchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.pa-gchip { min-width: 34px; height: 34px; border: 1px solid var(--paper-border); border-radius: 8px; background: var(--paper-field); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.pa-gchip.on { border: 2px solid var(--paper-focus); background: var(--paper-focus); color: #fff; }
+.pa-gchip:disabled { opacity: 0.5; cursor: default; }

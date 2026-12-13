@@ -23,6 +23,7 @@ export interface CopyRowView {
 export interface CopyGroup {
   readonly pid: string;
   readonly name: string;
+  readonly sub?: string;
   readonly copies: readonly CopyRowView[];
 }
 
@@ -34,11 +35,14 @@ export interface AttackSteps {
 export interface TimeRowView {
   readonly todayMin: number;
   readonly weekMin: number;
+  readonly todayLess?: boolean;
+  readonly weekLess?: boolean;
 }
 
 export interface TimeDayBarView {
   readonly day: string;
   readonly minutes: number;
+  readonly less?: boolean;
   readonly px: readonly number[];
 }
 
@@ -46,6 +50,8 @@ export interface TimeView {
   readonly rows: readonly TimeRowView[];
   readonly totalTodayMin: number;
   readonly totalWeekMin: number;
+  readonly totalTodayLess?: boolean;
+  readonly totalWeekLess?: boolean;
   readonly days: readonly TimeDayBarView[];
   readonly marks: {
     readonly over60: readonly { readonly from: string; readonly to: string; readonly days: number }[];

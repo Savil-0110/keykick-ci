@@ -13,15 +13,15 @@ const texts = t.games as unknown as Record<string, { unit?: string; does: readon
 const does = computed(() => texts[props.game]?.does ?? []);
 const KEYS: Record<string, string[][]> = {
   arrows: [['←', '↑', '→', '↓']],
-  tab: [['Shift+Tab'], ['Tab'], ['Enter']],
-  squad: [[t.side.mouse], [ru.keyboard.space]],
+  tab: [['Shift+Tab'], ['Tab'], [t.side.enterOrSpace]],
+  squad: [[t.side.mouseOrNum], [t.side.tabSpace], ['Enter']],
   board: [['Tab'], ['Backspace']],
   roster: [['Tab'], ['↑', '↓']],
   pairs: [[t.side.mouse], ['Tab'], ['1–4']],
 };
 const keys = computed<string[][]>(() => KEYS[props.game] ?? [[t.side.mouse]]);
 /** Ставка: текст до и после монеты (`{coin}` в `ru.learn.side.stake`). */
-const stakeParts = computed(() => t.side.stake.replace('{n}', String(props.stake)).replace('{coins}', plural(props.stake, ru.result.purse.coins)).split('{coin}'));
+const stakeParts = computed(() => t.side.stake.replace('{n}', String(props.stake)).split('{coin}'));
 const rule = (i: number): string => (t.tiers.rules[i] ?? '').replace('{time}', props.goldTime);
 const tierOf = (i: number): 1 | 2 | 3 => (i === 0 ? 1 : i === 1 ? 2 : 3);
 /** Спортивный порядок сверху вниз: Золото → Серебро → Бронза (072 Т39, Момент 6). */
@@ -111,7 +111,12 @@ const shown = computed(() => (props.progress ? Math.min(props.progress.at + 1, p
       v-if="mode === 'start'"
       class="stake"
     >
-      {{ stakeParts[0] }}<CoinIcon :size="15" />{{ stakeParts[1] }}
+      <template v-if="stake > 0">
+        {{ stakeParts[0] }}<CoinIcon :size="15" />{{ stakeParts[1] }}
+      </template>
+      <template v-else>
+        {{ t.end.zero }}
+      </template>
     </div>
     <div
       v-if="mode === 'play'"

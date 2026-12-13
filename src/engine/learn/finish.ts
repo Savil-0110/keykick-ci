@@ -36,6 +36,14 @@ export interface LearnView {
   rights: RightsCard | null;
 }
 
+/** Доля ставки по взятой медали забега (Момент 18, 13.12): Бронза ~40 %, Серебро ~70 %, Золото 100 %. */
+export const MEDAL_SHARE: Readonly<Record<Step, number>> = { 0: 0, 1: 0.4, 2: 0.7, 3: 1 };
+
+/** Сотые монеты с учётом медали забега. */
+export function medalRateHundredths(baseHundredths: number, step: Step): number {
+  return Math.round(baseHundredths * MEDAL_SHARE[step]);
+}
+
 export function finishLearn(save: LearnSave, run: LearnRun, ctx: LearnCtx, moment: Moment = 'break'): { save: LearnSave; view: LearnView | null } {
   const step = stepOf(run);
   const def = GAMES.find((g) => g.id === run.game);
@@ -44,15 +52,18 @@ export function finishLearn(save: LearnSave, run: LearnRun, ctx: LearnCtx, momen
   const stepAll = Math.max(prev.step, step) as Step;
   const best = prev.best === null ? run.ms : Math.min(prev.best, run.ms);
 
-  // монеты: на «золоте» — 0, остаток копится в сотых и переходит дальше (ТЗ-3.3)
+  // монеты: на «золоте» — 0; иначе ставка масштабируется по медали забега (40/70/100 %, минимум 1 ●), остаток копится в сотых
   const paying = prev.step < 3;
-  const total = (save.learn.rest ?? 0) + (paying ? rateHundredths(ctx.speeds, def.norm) : 0);
-  const coins = paying ? Math.floor(total / 100) : 0;
+  const added = paying ? medalRateHundredths(rateHundredths(ctx.speeds, def.norm), step) : 0;
+  const total = (save.learn.rest ?? 0) + added;
+  const rawCoins = paying ? Math.floor(total / 100) : 0;
+  const coins = paying ? Math.max(1, rawCoins) : 0;
+  const nextRest = paying ? (rawCoins < 1 ? 0 : total % 100) : (save.learn.rest ?? 0);
   const purse = credit({ wallet: save.wallet, school: save.school, stadium: save.stadium }, 'learn-coins', coins, run.id);
 
   const games = { ...save.learn.games, [run.game]: { step: stepAll, plays: prev.plays + 1, best, last: ctx.day } };
   const recent = [...save.learn.recent.filter((id) => id !== run.game), run.game].slice(-RECENT_MAX);
-  const learn: Learn = { games, recent, rest: paying ? total % 100 : (save.learn.rest ?? 0) };
+  const learn: Learn = { games, recent, rest: nextRest };
   const view: LearnView = {
     step,
     stepAll,

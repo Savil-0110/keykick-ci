@@ -259,8 +259,9 @@ describe('карточка клуба (067 Т11 §6, ТЗ-1.13)', () => {
   it('067 Т11 §6: карточка берёт числа из разделов, лучшую скорость — максимум по урокам и архиву; пустой клуб — нули', () => {
     // Ловит: скорость берётся с последнего урока, а не лучшая; архивные уроки не считаются; на пустом сохранении карточка падает или показывает NaN.
     expect(bestSpeed(course)).toBe(30);
-    expect(clubCard({ played: 31, goals: 70, solved: 67, course, hardKeys: [] })).toMatchObject({ matches: 31, goals: 70, tasks: 67, bestSpeed: 30, hard: [] });
-    expect(clubCard({ played: 0, goals: 0, solved: 0, course: { lessons: {}, archive: {} }, hardKeys: [] })).toMatchObject({ matches: 0, goals: 0, tasks: 0, bestSpeed: 0, hard: [], minute: [] });
+    expect(clubCard({ played: 31, goals: 70, solved: 67, course, hardKeys: [] })).toMatchObject({ matches: 31, goals: 70, tasks: 67, bestSpeed: 30, accuracy: null, hard: [] });
+    expect(clubCard({ played: 31, goals: 70, solved: 67, course, accuracy: 96, hardKeys: [] })).toMatchObject({ bestSpeed: 30, accuracy: 96 });
+    expect(clubCard({ played: 0, goals: 0, solved: 0, course: { lessons: {}, archive: {} }, hardKeys: [] })).toMatchObject({ matches: 0, goals: 0, tasks: 0, bestSpeed: 0, accuracy: null, hard: [], minute: [] });
   });
 
   it('067 Т11 §6: трудных клавиш не больше трёх, без повторов и пустых, строчными (072 Т37); «Минута тренера» берёт первые две', () => {
@@ -468,8 +469,8 @@ describe('узоры призовых и вехи на форме (067 Т13 ш6,
 
   it('К13 звёздный кант на форме: до 20★ нет, с 20★ есть', () => {
     // Ловит: граница вехи сдвинулась (19★ с кантом) или кант пропал совсем.
-    expect(milestoneDeco(19)).toEqual({});
-    expect(milestoneDeco(20)).toEqual({ kant: true });
+    expect(milestoneDeco(19).kant).toBeUndefined();
+    expect(milestoneDeco(20)).toEqual({ chest: true, kant: true }); // 10 ★ — знак на груди (Момент 19) уже есть
   });
 });
 
@@ -571,6 +572,8 @@ describe('перекраска спрайтов игроков в wornLook.kit (
     expect(homeSpriteKind('art/home/sprite-fans-1.webp')).toBe('fan');
     expect(homeSpriteKind('art/home/shield-1.webp')).toBe('fan');
     expect(homeSpriteKind('art/home/flags-1.webp')).toBe('decor');
+    expect(homeSpriteKind('art/home/window-0.webp')).toBe('decor');
+    expect(homeSpriteKind('art/home/gold-day2-1.webp')).toBe('gold');
     expect(homeSpriteKind('art/home/team-o0.webp')).toBeNull();
   });
 });

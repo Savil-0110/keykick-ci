@@ -3,6 +3,7 @@
 import { computed, onUnmounted, ref } from 'vue';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import { useBreakInput } from './app/break/input';
+import { useActivityTracker } from './app/day/useActivityTracker';
 import { routeTransitionName } from './app/nav/transition';
 import { useSession } from './app/save/session';
 import HeadWindows from './screens/head/HeadWindows.vue';
@@ -16,6 +17,7 @@ const route = useRoute();
 const router = useRouter();
 const session = useSession();
 useBreakInput(session);
+useActivityTracker(session);
 const bare = computed(() => route.meta.bare === true);
 const firstRun = computed(() => route.meta.firstRun === true);
 const headerInset = useHeaderInset(() => String(route.name ?? ''));

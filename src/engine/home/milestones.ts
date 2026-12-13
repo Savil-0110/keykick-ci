@@ -7,11 +7,10 @@
  * `yard.json`): второй копии чисел нет. Болельщики — по одному за верное нажатие (ТЗ-3.13): ступени — места трибун и звёздного сектора.
  */
 import cfg from '../../content/yard.json';
-import { KANT_FROM } from '../album/locker';
+import { CHEST_STAR_FROM, KANT_FROM } from '../album/locker';
 import { STAR_PRIZES } from '../album/prizes';
 
-/** Звезда на груди любой формы (012-Р27). */
-export const CHEST_STAR_FROM = 10;
+
 /** Искры при выходе на поле (012-Р27). */
 export const SPARKS_FROM = 60;
 

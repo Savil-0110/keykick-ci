@@ -3,10 +3,10 @@
  * сама запись и чтение — `app/sound/prefs.ts`. Звуки игры читают `soundOn`.
  */
 import { computed, onMounted, onUnmounted, watch, type Ref } from 'vue';
-import { createBackground, type BackgroundScene } from '../../app/sound/music';
+import { createBackground, setStandsHooks, type BackgroundScene } from '../../app/sound/music';
 import { refreshFileSounds } from '../../app/sound/play';
 import { useSoundPrefs } from '../../app/sound/prefs';
-import type { SoundSettings } from '../../engine/sound/settings';
+import type { SoundPatch } from '../../engine/sound/settings';
 
 export const soundOn = computed(() => useSoundPrefs().settings.value.on);
 export const soundSettings = computed(() => useSoundPrefs().settings.value);
@@ -15,7 +15,7 @@ export function toggleSound(): void {
   useSoundPrefs().set({ on: !soundOn.value });
 }
 
-export function setSound(patch: Partial<SoundSettings>): void {
+export function setSound(patch: SoundPatch): void {
   useSoundPrefs().set(patch);
 }
 
@@ -29,6 +29,7 @@ export function useBackgroundSound(scene: Ref<BackgroundScene>): void {
   const player = background;
   const sync = (): void => {
     backgroundOwner = self;
+    setStandsHooks({ typing: () => player.duckTyping(), surge: () => player.duckSurge() });
     player.sync(scene.value);
   };
   watch(scene, sync, { immediate: true });
@@ -55,6 +56,7 @@ export function useBackgroundSound(scene: Ref<BackgroundScene>): void {
     bind(false);
     if (backgroundOwner === self) {
       player.stop();
+      setStandsHooks(undefined);
       backgroundOwner = undefined;
     }
   });

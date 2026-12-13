@@ -191,6 +191,7 @@ watch(() => `${String(route.params.code ?? '')}|${String(route.params.id ?? '')}
       :flow="learn.flow"
       :before="learn.before"
       :kit-body="learn.kitBody"
+      :kit-trim="learn.kitTrim"
       :rival-body="learn.rivalBody"
       :layout="learn.layout"
       :stake="learn.stake"

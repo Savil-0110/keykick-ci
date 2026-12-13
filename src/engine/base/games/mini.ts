@@ -156,7 +156,8 @@ export function stepMini(s: MiniState, input: FunInput, t: number): MiniState {
   const c = clock(s, t);
   if (t - c.startedAt >= K.matchMs) return { ...c, over: true };
   if (input.kind === 'tick') return c;
-  if (input.key === ' ' && atGoal(c)) return shoot(c, t);
+  // Ранний Пробел, когда мяч не у нападающего, не считается отбором-ошибкой (Момент 25, 13.12).
+  if (input.key === ' ') return atGoal(c) ? shoot(c, t) : c;
   const to = c.team.indexOf(input.key);
   if (to < 0 || to === c.holder) return steal(c, t, true);
   return { ...c, holder: to, passes: c.passes + 1, prepared: c.tactic === 'wing' && (c.prepared || to !== forward(c)), since: t };

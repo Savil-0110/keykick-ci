@@ -313,9 +313,9 @@ describe('К4: конец игры и касса (ТЗ-7.1, 3.3)', () => {
       save = out.save;
     }
     expect(total).toBe(save.wallet.coins);
-    // ставка 2,11 (60 × 0,8 × 0,88 / 20, в сотых округлена) × 5 = 10,55 → 10 монет, остаток 55 сотых
-    expect(save.wallet.coins).toBe(10);
-    expect(save.learn.rest).toBe(55);
+    // Момент 18: ставка 2,11 × 0,7 (Серебро) = 1,48 (в сотых округлена) × 5 = 7,40 → 7 монет, остаток 40 сотых
+    expect(save.wallet.coins).toBe(7);
+    expect(save.learn.rest).toBe(40);
   });
 
   it('К4: на «золоте» монет нет, рекорд времени пишется', () => {

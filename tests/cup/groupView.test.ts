@@ -70,12 +70,14 @@ describe('068-Т5: вкладка «Группа» — «Следующий ма
     expect(screen(lostR16(), 24, 5).next!.note).toBe(s.sameRound); // якорь 1/4 (24) ещё не пройден: cur 24 — урок впереди
   });
 
-  it('068-Т5-К7 day1: первый день, якорь не пройден — «игры — после урока 9»; пройден — «в следующий раз» (день 2), день 1 — тот же', () => {
-    // Ловит: на 1-й день обещано «после урока N» вместо правила дня 3 (048-Р36).
+  it('К13 Момент 24 (068-Т5-К7): до урока 9 — «игры — после урока 9» в любой день; с урока 10 — открыт в 1-й и 2-й день', () => {
+    // Ловит: до урока 9 не показано «игры — после урока 9» или после урока 9 в день 1/2 нет кнопки «На матч».
     expect(screen(emptyCup(), 1, 1).next!.status).toBe(ru.home.cup.before);
-    expect(screen(emptyCup(), 10, 1).next!.status).toBe(ru.cup.card.later);
-    expect(screen(emptyCup(), 10, 2).next!.status).toBe(ru.cup.card.later);
-    expect(screen(emptyCup(), 10, 2).next!.action).toBeNull();
+    expect(screen(emptyCup(), 9, 5).next!.status).toBe(ru.home.cup.before);
+    expect(screen(emptyCup(), 10, 1).next!.status).toBeNull();
+    expect(screen(emptyCup(), 10, 1).next!.action).toBe(ru.home.go);
+    expect(screen(emptyCup(), 10, 2).next!.status).toBeNull();
+    expect(screen(emptyCup(), 10, 2).next!.action).toBe(ru.home.go);
   });
 
   it('068-Т5-К8 before g3: до третьего тура — «после урока 18 · хватит ничьей»', () => {

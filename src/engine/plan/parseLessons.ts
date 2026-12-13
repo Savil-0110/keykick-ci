@@ -92,7 +92,7 @@ function parseLadders(raw: unknown): Record<Material, Material[]> {
   return out;
 }
 
-const LESSON_FIELDS = ['stage', 'friendly', 'control', 'focus', 'focusWeak', 'material', 'wordLen', 'trap', 'noWords', 'chants', 'attacks', 'rows', 'g', 'c', 'warmup'];
+const LESSON_FIELDS = ['stage', 'friendly', 'control', 'focus', 'focusWeak', 'material', 'ladder', 'wordLen', 'trap', 'noWords', 'chants', 'attacks', 'rows', 'g', 'c', 'warmup'];
 
 /** Советы урока: строка или непустой список непустых строк. */
 function parseTips(text: Rec, where: string): string[] {
@@ -153,7 +153,13 @@ export function parseLessons(pack: Pack, ctx: LessonsContext): CourseLesson[] {
     if (!(materials as readonly string[]).includes(material)) fail(where, `bad material ${material}`);
     const tips = parseTips(words, where);
     const attacks = r.attacks;
-    const ladder = ladders[material as Material];
+    let ladder = ladders[material as Material];
+    if (r.ladder !== undefined) {
+      if (!Array.isArray(r.ladder) || r.ladder.length === 0 || r.ladder.some((s) => !(materials as readonly string[]).includes(s as string))) {
+        fail(where, 'expected a non-empty list of materials in ladder');
+      }
+      ladder = r.ladder as Material[];
+    }
     if (!Array.isArray(attacks) || attacks.length < 3 || attacks.length > 6 || attacks.some((a) => !Number.isInteger(a) || (a as number) < 1)) {
       fail(where, 'expected 3..6 attacks');
     }

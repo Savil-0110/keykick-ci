@@ -4,10 +4,15 @@
  * вещь стоит на своём месте во дворе. Бутсы — пара на тёмной подложке (макет: `.ce-cut.boots`).
  * Высота — единицы макета: 70 у плитки, 116 у «мечты» и окна покупки (`tall`).
  */
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { bannerText } from '../../app/home/scene';
+import { isShopDecorId } from '../../app/shop/input';
 import { artUrl, type ArtKey } from '../../art/assets';
+import { decorSprite } from '../../components/home/crowdTint';
+import { decorOf, lookKey, needsRepaint } from '../../engine/club/decor';
+import type { ClubKit } from '../../engine/club/section';
 
-const props = defineProps<{ id: string; height: number; tall?: boolean; off?: boolean }>();
+const props = defineProps<{ id: string; height: number; tall?: boolean; off?: boolean; kit?: ClubKit | null | undefined; clubCity?: string | undefined; clubName?: string | undefined }>();
 const ART: Record<string, ArtKey> = {
   'gate-sticker': 'shopGateSticker',
   'center-circle': 'shopCenterCircle',
@@ -23,7 +28,24 @@ const ART: Record<string, ArtKey> = {
   'boots-box': 'shopBootsBox',
 };
 const boots = computed(() => props.id.startsWith('boots'));
-const src = computed(() => (ART[props.id] ? artUrl(ART[props.id]!) : ''));
+const rawSrc = computed(() => (ART[props.id] ? artUrl(ART[props.id]!) : ''));
+const look = computed(() => decorOf(props.kit));
+const tag = computed(() => lookKey(look.value));
+const repainted = ref<Record<string, string>>({});
+watch(() => [props.id, rawSrc.value, tag.value] as const, ([id, s, k]) => {
+  if (!s || !isShopDecorId(id) || !needsRepaint(look.value)) return;
+  const key = `${k}|${s}`;
+  if (repainted.value[key] !== undefined) return;
+  const l = look.value;
+  void decorSprite(s, l).then((url) => void (repainted.value = { ...repainted.value, [key]: url }));
+}, { immediate: true });
+const src = computed(() => {
+  const s = rawSrc.value;
+  if (!s || !isShopDecorId(props.id) || !needsRepaint(look.value)) return s;
+  return repainted.value[`${tag.value}|${s}`] ?? s;
+});
+const bannerLabel = computed(() => (props.id === 'banner' ? bannerText(props.clubCity, props.clubName) : ''));
+const bannerSize = computed(() => Math.max(9, Math.min(Math.round(props.height * 0.16), Math.round((props.height * 3.1) / Math.max(10, bannerLabel.value.length)))));
 </script>
 
 <template>
@@ -40,6 +62,11 @@ const src = computed(() => (ART[props.id] ? artUrl(ART[props.id]!) : ''));
       :src="src"
       alt=""
     >
+    <span
+      v-if="bannerLabel"
+      class="banner-txt"
+      :style="{ fontSize: `${bannerSize}px` }"
+    >{{ bannerLabel }}</span>
   </div>
 </template>
 
@@ -51,4 +78,5 @@ const src = computed(() => (ART[props.id] ? artUrl(ART[props.id]!) : ''));
 .cut.boots { display: grid; place-items: center; background: radial-gradient(ellipse at 50% 45%, #23265d, #11122c 75%); }
 .pic { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .shoe { display: block; width: auto; }
+.banner-txt { position: absolute; left: 9%; right: 4%; top: 27%; height: 39%; display: flex; align-items: center; justify-content: center; color: #e4e4da; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; text-shadow: 0 1px 2px rgb(0 0 0 / 0.5); transform: rotate(1.1deg); pointer-events: none; }
 </style>

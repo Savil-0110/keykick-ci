@@ -58,11 +58,11 @@ describe('лестница', () => {
     expect(yard.every((x) => x.rowWidth === 29 && x.ladder.length === x.attacks.length && x.ladder.length > 0)).toBe(true);
   });
 
-  it('матч каждого урока — в полосе своей ступени (ТЗ-2.14); итог 13 302 знака', () => {
-    // Ловит: разминку или атаки, выведенные из полосы длины; разъезд с таблицей design §2.
+  it('матч каждого урока — в волновой полосе своей ступени («6 турнирных Горок», Момент 26); итог 15 100 знаков (с Кубком > 20 000)', () => {
+    // Ловит: разминку или атаки, выведенные из волновой полосы длины; разъезд с 6 Горками.
     const total = yard.reduce((s, x) => s + x.warmup + 2 * x.attacks.reduce((a, b) => a + b, 0), 0);
-    expect(total).toBe(13302);
-    const band = (stage: number) => (stage <= 4 ? [270, 345] : stage <= 8 ? [420, 534] : [570, 620]);
+    expect(total).toBe(15100);
+    const band = (stage: number) => (stage <= 4 ? [220, 480] : stage <= 8 ? [310, 730] : [480, 795]);
     for (const x of yard) {
       const m = x.warmup + 2 * x.attacks.reduce((a, b) => a + b, 0);
       expect(m, x.id).toBeGreaterThanOrEqual(band(x.stage)[0]!);
@@ -95,7 +95,10 @@ describe('лестница', () => {
     // Ловит: резкий скачок длины, который ребёнок почувствует как стену.
     for (let i = 1; i < yard.length; i++) {
       const [a, b] = [yard[i - 1]!, yard[i]!];
-      b.attacks.forEach((len, k) => expect(len / b.rows - a.attacks[k]! / a.rows, `${b.id} #${k}`).toBeLessThanOrEqual(3));
+      b.attacks.forEach((len, k) => {
+        const prevLen = a.attacks[Math.min(k, a.attacks.length - 1)]!;
+        expect(len / b.rows - prevLen / a.rows, `${b.id} #${k}`).toBeLessThanOrEqual(3);
+      });
     }
   });
 
@@ -223,7 +226,10 @@ describe('цепочка A80 / 98 % / A50 по лестнице Двора (desi
     // Ловит: резкий скачок длины, который ребёнок почувствует как стену.
     for (let i = 1; i < lessons.length; i++) {
       const [a, b] = [lessons[i - 1]!, lessons[i]!];
-      b.attacks.forEach((len, k) => expect(len / b.rows - a.attacks[k]! / a.rows, `${b.id} #${k}`).toBeLessThanOrEqual(3));
+      b.attacks.forEach((len, k) => {
+        const prevLen = a.attacks[Math.min(k, a.attacks.length - 1)]!;
+        expect(len / b.rows - prevLen / a.rows, `${b.id} #${k}`).toBeLessThanOrEqual(3);
+      });
     }
   });
 });

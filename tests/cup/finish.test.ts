@@ -206,10 +206,10 @@ describe('068-Т6: app/cup — матч Кубка', () => {
   const ctxAt = (cup: Cup, cur: number, dayN = 5) => cupView(cup, { cur, day: '2026-11-20', dayN, pause5: false, seed: 1 });
 
   it('068-Т6-К1 играть можно открытый раунд и переигровку; ждущий, закрытый и взятый Кубок — нет', () => {
-    // Ловит: кнопка «На матч» ведёт в матч раунда, который ещё закрыт (до якоря, день < 3, прошлый раунд не выигран).
+    // Ловит: кнопка «На матч» ведёт в матч раунда, который ещё закрыт (до якоря, прошлый раунд не выигран).
     expect(playableRound(ctxAt(emptyCup(), 10).next)).toBe('g1');
     expect(playableRound(ctxAt(emptyCup(), 5).next)).toBeNull();
-    expect(playableRound(ctxAt(emptyCup(), 10, 2).next)).toBeNull();
+    expect([1, 2].map((d) => playableRound(ctxAt(emptyCup(), 10, d).next))).toEqual(['g1', 'g1']);
     expect(playableRound(ctxAt(recordTour(emptyCup(), 1, 0, 1), 10).next)).toBe('g1');
     expect(playableRound(ctxAt(playKo(playGroup(['W', 'W', 'W']), 4), 33).next)).toBeNull();
     expect(roundOf('r16')).toBe('r16');

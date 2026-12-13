@@ -44,6 +44,7 @@ import { dayDef, type Day } from '../../engine/day/section';
 import type { ResultView, Score } from '../../engine/match';
 import { YARD_LESSONS } from '../../engine/path/view';
 import { schoolDef, type School } from '../../engine/school/section';
+import StarIcon from '../../components/kit/StarIcon.vue';
 import { ru } from '../../i18n/ru';
 import MatchScene from '../match/MatchScene.vue';
 import type { MatchView } from '../match/view';
@@ -92,11 +93,18 @@ const starsAll = computed(() => Object.values(input.value?.stars ?? {}).reduce((
 const worn = computed(() => wornLook(data<Album>(albumDef.name, albumDef.empty()), club.value.kit, starsAll.value));
 const news = useNewsView(() => (day.paper.value === null ? null : { n: day.paper.value }));
 const baseCard = computed(() => (view === null ? null : cardOf(view, { half1: props.frame?.half1 })));
+/** Невскрытый пак ждёт после матча (Момент 9): главная кнопка итога явно зовёт «Открыть пак · Enter». */
+const hasPendingPack = computed(() => {
+  const a = data<Album>(albumDef.name, albumDef.empty());
+  return a.shown < a.packs;
+});
 /** Со строкой тренера или итогом дня кнопки карточки меняются (Э6.36–Э6.42): «Итог дня» или «Микроразминка» — первая, «Ещё матч» — вторая. */
 const card = computed(() => {
   const c = baseCard.value;
-  if (c === null || day.act.value === null || c.stuck) return c;
-  return { ...c, primary: { ...c.primary, label: day.act.value === 'warmup' ? ru.day.act.warmup : ru.day.act.summary }, home: day.act.value === 'warmup' ? ru.day.act.summary : ru.day.act.more };
+  if (c === null || c.stuck) return c;
+  if (day.act.value !== null) return { ...c, primary: { ...c.primary, label: day.act.value === 'warmup' ? ru.day.act.warmup : ru.day.act.summary }, home: day.act.value === 'warmup' ? ru.day.act.summary : ru.day.act.more };
+  if (c.primary.go !== 'replay' && hasPendingPack.value) return { ...c, primary: { ...c.primary, label: ru.album.pack.openBtn } };
+  return c;
 });
 /** Соперник Кубка: от состояния после матча и семени игрока, без пакета Двора (тот грузится позже экрана) — улица нужна журналу дня сразу. */
 const pid = session.player.value.kind === 'ok' ? session.player.value.pid : '';
@@ -125,10 +133,13 @@ const day = useResultDay({
 if ((props.frame ?? props.cupFrame)?.open === 'summary') watch(input, (i) => void (i !== null && day.openSummary()), { immediate: true });
 /** Окна наград (068 Т6-3): серебро идёт вместо карточки, формы — после неё («Дальше»); `null` — номер ещё не выбран, показ по умолчанию. */
 const awards = computed(() => (cupFin === null || cupModel.value === null ? [] : cupAwards(cupFin, cupModel.value.team, clubName.value)));
-/** Карточка Кубка: матч довёл день до итога (068-Р71) и наград впереди нет — первая кнопка «Итог дня». */
+/** Карточка Кубка: матч довёл день до итога (068-Р71) и наград впереди нет — первая кнопка «Итог дня»; иначе при ожидающем паке — «Открыть пак». */
 const cupCardView = computed(() => {
   const m = cupModel.value;
-  return m === null ? null : day.act.value === 'summary' && awards.value.length === 0 ? { ...m.card, primary: { ...m.card.primary, label: ru.day.act.summary } } : m.card;
+  if (m === null) return null;
+  if (day.act.value === 'summary' && awards.value.length === 0) return { ...m.card, primary: { ...m.card.primary, label: ru.day.act.summary } };
+  if (awards.value.length === 0 && m.card.primary.go !== 'replay' && hasPendingPack.value) return { ...m.card, primary: { ...m.card.primary, label: ru.album.pack.openBtn } };
+  return m.card;
 });
 const awardNo = ref<number | null>(null);
 const awardAt = computed(() => awardNo.value ?? (awards.value[0]?.kind === 'silver' || props.cupFrame?.award === true ? 0 : -1));
@@ -253,7 +264,7 @@ onUnmounted(() => {
       :kit="worn.kit"
       :deco="worn.deco"
       :rival-kit="rivalKitOf(rivalTeam, worn.kit)"
-      :us="{ name: club.name || t.sides.us, backName: club.backName, backNumber: club.backNumber }"
+      :us="{ name: club.name || t.sides.us, city: club.city, backName: club.backName, backNumber: club.backNumber }"
       :rival="cupScene ? cupScene.rival : { name: rivalTitle, city: club.city }"
       :cup="cupScene?.cup"
       :width="width"
@@ -274,10 +285,12 @@ onUnmounted(() => {
           class="mine"
           role="img"
           :aria-label="ru.result.starsOf.replace('{n}', String(card.stars))"
-        ><i
+        ><StarIcon
           v-for="i in card.stars"
           :key="i"
-        >★</i></span>
+          :kind="i > card.stars - card.newStars ? 'new' : 'full'"
+          :size="22"
+        /></span>
       </template>
     </MatchScene>
     <ShellHeader

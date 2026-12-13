@@ -17,8 +17,8 @@
  * З2 (Дом без игрока) закрыт правилами 3–4; З5 (значения ключей `keykick.*` v1 не читаются) — `app/players/v1.ts`.
  */
 
-/** Игроков на устройстве не больше (063-Р11, 059-В10: четвёртый — последний). */
-export const MAX_PLAYERS = 4;
+/** Игроков на устройстве не больше (072-Р5: поднято с 4 до 16 со скроллом на `#/who`). */
+export const MAX_PLAYERS = 16;
 
 export type DeviceKind = 'absent' | 'ok' | 'broken' | 'newer' | 'denied';
 export type PlayerKind = 'none' | 'ok' | 'busy' | 'newer' | 'broken';

@@ -8,12 +8,19 @@ import { isCollected, KIT_IDS, packAt, PACKS_YARD, PARTS, PRIZE_IDS } from '../.
 import { albumDef } from '../../src/engine/album/section';
 import cfg from '../../src/content/album-yard.json';
 import { wear } from '../../src/engine/album/wear';
-import { closePack, packExit, packView } from '../../src/app/album/input';
+import { closePack, packExit, packSource, packView } from '../../src/app/album/input';
+import { isWearable } from '../../src/engine/album/wear';
+import { homeInputOf } from '../../src/app/home/input';
+import { houseText } from '../../src/app/home/texts';
+import { homeView } from '../../src/engine/home';
+import { dayDef } from '../../src/engine/day/section';
+import { stadiumDef } from '../../src/engine/home/section';
+import { walletDef } from '../../src/engine/rewards/section';
 import { feetOf } from '../../src/app/home/team';
 import { kitOf, prizeOf } from '../../src/engine/album/kit';
 import { bootPairs, lockerView, lockerWear, neighbour } from '../../src/engine/album/locker';
 import { lookOf, wornLook } from '../../src/app/album/locker';
-import { playersView } from '../../src/engine/album/players';
+import { playersView, rankLadder } from '../../src/engine/album/players';
 import { emptyForm } from '../../src/engine/form/rank';
 import { markShownTo } from '../../src/engine/album/award';
 
@@ -306,12 +313,98 @@ describe('К3.4: надетая форма с отделкой для матча
   it('К3.4: клубная форма без призовой — кант вехи только с 20 ★; «Звёздная» несёт свою отделку независимо от звёзд', () => {
     // Ловит: матч рисует палитру клуба без вехи; кант появляется раньше 20 ★; призовая теряет свою отделку.
     expect(wornLook({ worn: null }, club, 19)).toMatchObject({ kit: club, deco: {} });
-    expect(wornLook({ worn: null }, club, 20).deco).toEqual({ kant: true });
+    expect(wornLook({ worn: null }, club, 20).deco).toEqual({ chest: true, kant: true }); // 10 ★ — знак на груди (Момент 19), 20 ★ — ещё и кант
     expect(wornLook({ worn: 'p-star1' }, club, 0).deco).toEqual(lookOf('p-star1', club).deco);
     expect(Object.keys(wornLook({ worn: 'p-star1' }, club, 0).deco)).not.toEqual([]);
   });
   it('К3.4: неизвестный id (старое сохранение) — форма клуба, экран не ломается', () => {
     // Ловит: исключение или пустая форма на неизвестном id.
     expect(wornLook({ worn: 'нет-такой' }, club, 25)).toMatchObject({ kit: club, deco: { kant: true } });
+  });
+});
+
+describe('Момент 9: синхронизация показа паков album.shown без спойлеров', () => {
+  it('К9.1: невскрытый пак (shown < packs) не спойлерит части, счётчик и need в albumView и lockerView', () => {
+    // Ловит: подсчёт открытых частей по album.packs вместо album.shown.
+    const a = album(4, { shown: 3 });
+    const av = albumView(a);
+    expect(av.full).toBe(1);
+    expect(av.kits[1]!.have).toEqual([false, false, false]);
+    const lv = lockerView(a);
+    expect(lv.parts).toBe(3);
+    expect(lv.pending).toBe(1);
+    expect(lv.kits[1]!.need).toBe(3);
+  });
+
+  it('К9.2: isWearable не даёт надеть невскрытую форму, но страхует уже надетую форму от тихого сброса', () => {
+    // Ловит: надевание невскрытой формы при shown < packs и тихий сброс уже надетой формы при переходе на shown.
+    const locked = album(6, { shown: 3, worn: null });
+    expect(isWearable(locked, KIT_IDS[1]!)).toBe(false);
+    expect(wear(locked, KIT_IDS[1]!).ok).toBe(false);
+    const alreadyWorn = album(6, { shown: 3, worn: KIT_IDS[1]! });
+    expect(isWearable(alreadyWorn, KIT_IDS[1]!)).toBe(true);
+    expect(wear(alreadyWorn, KIT_IDS[1]!).ok).toBe(true);
+  });
+
+  it('К9.3: packSource возвращает точный урок или раунд Кубка для каждого пака из очереди и fallback для старых сохранений', () => {
+    // Ловит: подпись cur - 1 для всех отложенных паков вместо реального урока/раунда Кубка.
+    const order = ['ru.yard.l1', 'ru.yard.l2', 'ru.yard.l3'];
+    const withSources = album(3, { shown: 0, sources: ['lesson:ru.yard.l1', 'cup:g1', 'lesson:ru.yard.l2'] });
+    expect(packSource(withSources, 1, order, 3, false)).toEqual({ kind: 'lesson', n: 1 });
+    expect(packSource(withSources, 2, order, 3, false)).toEqual({ kind: 'cup', round: 'g1' });
+    expect(packSource(withSources, 3, order, 3, false)).toEqual({ kind: 'lesson', n: 2 });
+    const legacy = album(2, { shown: 0 });
+    expect(packSource(legacy, 1, order, 3, false)).toEqual({ kind: 'lesson', n: 1 });
+    expect(packSource(legacy, 2, order, 3, false)).toEqual({ kind: 'lesson', n: 2 });
+  });
+
+  it('К9.4: при packs > shown на Доме ярлык Раздевалки показывает «Открыть пак (N)» и бейдж «новое»', () => {
+    // Ловит: потерю напоминания о невскрытых паках на Доме.
+    const hi = homeInputOf(
+      { course: { current: 'l1', lessons: {}, archive: {}, leaguesDone: {} }, day: dayDef.empty(), wallet: walletDef.empty(), stadium: stadiumDef.empty(), album: album(3, { shown: 1 }) },
+      { order: ['l1', 'l2'], friendly: new Set() },
+      {},
+      '2026-12-13',
+    );
+    const ht = houseText(homeView(hi).houses.locker);
+    expect(ht.rows).toEqual(['Открыть пак (2)']);
+    expect(ht.mark).toBe('новое');
+  });
+});
+
+describe('Момент 3: отлёт упаковки пака за угол и разрыв фольги на всех формах 8–13', () => {
+  it('К3.1: PackScreen передаёт view.part (без подмены на shirt) и view.foil в PackRoll и .corner, а PackRoll уводит упаковку и фольгу в угол', () => {
+    // Ловит: подмену socks на shirt при kind=full, фольгу только на 22-м паке вместо всех форм 8–13, гашение упаковки на месте в центре.
+    const packScreen = readFileSync(new URL('../../src/screens/album/PackScreen.vue', import.meta.url), 'utf8');
+    const packRoll = readFileSync(new URL('../../src/screens/album/PackRoll.vue', import.meta.url), 'utf8');
+    expect(packScreen).toContain(':part="view.part"');
+    expect(packScreen).toContain(':foil="view.foil"');
+    expect(packScreen).toContain("artUrl(view.foil ? 'albumPackFoil' : 'albumPackOpen')");
+    expect(packRoll).toContain('foil?: boolean');
+    expect(packRoll).toContain('albumPackFoil');
+    expect(packRoll).toContain('@keyframes pack-to-corner');
+    expect(packRoll).toContain('@keyframes foil-to-corner');
+  });
+});
+
+describe('Момент 10: дистанция N/300 и подтверждающий матч в Карточках игроков', () => {
+  const win = (ones: number, n: number): string => '1'.repeat(ones) + '0'.repeat(n - ones);
+
+  it('К10.1: при точности ≥ 97 % и n < 300 выводит gate=presses с fill=n/300; при n=300 и cand.n=1 — gate=confirm', () => {
+    // Ловит: противоречие «сейчас 98 % → сборная с 97 %» без объяснения 300 нажатий или 2-го подтверждающего матча.
+    const fingers = {
+      lp: { w: win(118, 120), max: 2, cand: { rank: 0, n: 0 } }, // 98.3 %, но только 120/300
+      lr: { w: win(294, 300), max: 2, cand: { rank: 3, n: 1 } }, // 98.0 %, 300/300, 1-й матч подтверждён
+      lm: { w: win(298, 300), max: 3, cand: { rank: 4, n: 1 } }, // 99.3 %, 300/300, 1-й матч на звезду
+    };
+    const by = (k: string) => playersView({ fingers }, 99).find((c) => c.key === k)!;
+    expect(by('ф')).toMatchObject({ rank: 2, gate: 'presses', n: 120, window: 300, fill: 120 / 300, next: 97 });
+    expect(by('ы')).toMatchObject({ rank: 2, gate: 'confirm', confirmLeft: 1, next: 97 });
+    expect(by('в')).toMatchObject({ rank: 3, gate: 'confirm', confirmLeft: 1, next: 99 });
+  });
+
+  it('К10.2: rankLadder помечает СБОРНУЮ (3) и ЗВЕЗДУ (4) признаком fullWindow для пометки «от 300 нажатий»', () => {
+    // Ловит: отсутствие пометки «от 300 нажатий» у верхних плашек СБОРНАЯ и ЗВЕЗДА.
+    expect(rankLadder().map((l) => l.fullWindow)).toEqual([false, false, false, true, true]);
   });
 });

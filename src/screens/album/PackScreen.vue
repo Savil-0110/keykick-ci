@@ -10,7 +10,7 @@
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { artUrl } from '../../art/assets';
-import { closePack, packExit, packView, type PackPhase, type PackView } from '../../app/album/input';
+import { closePack, packExit, packSource, packView, type PackPhase, type PackView } from '../../app/album/input';
 import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { chainNext, chainSave, cupPackShown, endChain, escChain, rememberCupPack, schoolOpenOf } from '../../app/result/chain';
@@ -19,7 +19,7 @@ import ShirtView from '../../components/club/ShirtView.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import { ENTER_DELAY, enterAllowed } from '../../components/panel/focusCycle';
 import ScreenHead from '../../components/league/ScreenHead.vue';
-import ResultBackdrop from '../../components/shell/ResultBackdrop.vue';
+import ResultBackdrop from '../../components/result/ResultBackdrop.vue';
 import { albumDef, type Album } from '../../engine/album/section';
 import { clubDef, type Club } from '../../engine/club/section';
 import { dayDef, type Day } from '../../engine/day/section';
@@ -29,7 +29,7 @@ import { ru } from '../../i18n/ru';
 const t = ru.album.pack;
 const route = useRoute();
 const router = useRouter();
-const { session, input, data, player, today, trainers } = useHomeInput();
+const { session, pack, input, data, player, today, trainers } = useHomeInput();
 const club = computed<Club>(() => data<Club>('club', clubDef.empty()));
 /** Пак держим снимком при открытии экрана: запись `shown` не должна на глазах подменять пак следующим. */
 const view = shallowRef<PackView | null | undefined>(undefined);
@@ -69,8 +69,14 @@ watch(phase, (p) => {
   if (p === 'shown' && view.value !== null && view.value !== undefined) cupPackShown(view.value.k);
 });
 
-const lesson = computed(() => Math.max(1, (input.value?.cur ?? 1) - 1));
-const label = computed(() => route.query.source === 'cup' || (view.value != null && route.query.cupPack === String(view.value.k)) ? t.closedCupLabel : fill(t.closedLabel, { n: lesson.value }));
+const label = computed(() => {
+  const v = view.value;
+  if (!v) return '';
+  const queryCup = route.query.source === 'cup' || route.query.cupPack === String(v.k);
+  const src = packSource(albumNow(), v.k, pack.pack.value?.lessons.order ?? [], input.value?.cur ?? 1, queryCup);
+  if (src.kind === 'cup') return t.closedCupRound[src.round] ?? t.closedCupLabel;
+  return fill(t.closedLabel, { n: src.n });
+});
 const shirtBack = computed(() => ({ name: club.value.backName, number: club.value.backNumber }));
 const title = computed(() => (view.value ? t.title[view.value.kind] : ''));
 const count = computed(() => (view.value ? fill(t.countLeft, { n: view.value.n, left: view.value.left.map((p) => t.partName[p]).join(', ') }) : ''));
@@ -181,8 +187,8 @@ onUnmounted(() => {
     >
       <img
         class="corner"
-        :class="{ conf: view.kind === 'foil' }"
-        :src="artUrl(view.kind === 'foil' ? 'albumPackFoil' : 'albumPackOpen')"
+        :class="{ conf: view.foil, settle: leaving }"
+        :src="artUrl(view.foil ? 'albumPackFoil' : 'albumPackOpen')"
         alt=""
       >
       <div
@@ -315,10 +321,11 @@ onUnmounted(() => {
         </p>
       </div>
     </div>
-    <!-- A: закрытый пак и ролик разрыва (слой A М1) — PackRoll; на показе формы гаснет (base) -->
+    <!-- A: закрытый пак и ролик разрыва (слой A М1) — PackRoll; на показе формы гаснет (base), упаковка улетает в угол -->
     <PackRoll
       :kit="view.kit.kit"
-      :part="view.kind === 'full' ? 'shirt' : view.part"
+      :part="view.part"
+      :foil="view.foil"
       :label="label"
       :phase="phase"
       :rolled="rolled"
@@ -367,6 +374,7 @@ onUnmounted(() => {
 .pk2 > .btns { margin-top: 18px; }
 .corner { position: absolute; left: -150px; bottom: 6px; z-index: 1; width: 138px; height: 166px; transform: rotate(-4deg); filter: drop-shadow(0 8px 14px #0008); }
 .corner.conf { left: auto; right: -216px; bottom: -22px; width: 190px; height: 105px; transform: scaleX(-1); filter: drop-shadow(0 6px 10px #0008); }
+.corner.settle { animation: fadein var(--motion-base) var(--motion-ease-out) both; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(255 246 224 / 0); } 40% { box-shadow: 0 0 0 calc(4px + 10px * var(--motion-k)) rgb(255 246 224 / 0.55); } }
 /* копия формы: до ячейки сжимается и гаснет; «меньше движения» — не видна, форма проявляется в ячейке */

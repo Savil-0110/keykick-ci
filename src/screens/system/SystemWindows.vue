@@ -12,7 +12,7 @@ import { shellOld } from '../../app/packs/usePack';
 import { saveClubFile } from '../../app/save/exportFile';
 import { useSession } from '../../app/save/session';
 import { closeWhatsNew, whatsNewOpen } from '../../app/versions/whatsNew';
-import WhatsNewModal from '../../components/shell/WhatsNewModal.vue';
+import WhatsNewModal from '../../components/versions/WhatsNewModal.vue';
 import news from '../../content/news.json';
 import { APP_VERSION } from '../../engine/save/envelope';
 import { seenDef, type Seen } from '../../engine/seen/section';

@@ -34,6 +34,7 @@ export interface WhistleCtx {
   matchId: string;
   lessonId: string;
   lessonNo: number;
+  penaltyTaskId?: string;
 }
 
 interface Sections {
@@ -84,7 +85,7 @@ export function useCupMatch(o: {
   /** Запись, журнал, передача итога экрану итога (`series` — исход серии или `null`). */
   function settle(r: Run, ctx: WhistleCtx, sr: SeriesResult | null): void {
     if (round.value === null) return;
-    const done = finishCupRun(r, { now: ctx.now, day: o.today(), matchId: ctx.matchId, round: round.value }, {
+    const done = finishCupRun(r, { now: ctx.now, day: o.today(), matchId: ctx.matchId, round: round.value, ...(ctx.penaltyTaskId === undefined ? {} : { penaltyTaskId: ctx.penaltyTaskId }) }, {
       read: () => cupRead(o.player.value?.env.sections),
       readStory: () => sec<Story>(storyDef),
       save: (patch) => o.session.save(patch),

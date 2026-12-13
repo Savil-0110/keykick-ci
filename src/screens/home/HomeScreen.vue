@@ -202,6 +202,8 @@ onUnmounted(() => {
       :prev-base="prevBase"
       :kit="kit"
       :team-kit="teamKit"
+      :club-city="club.city"
+      :club-name="club.name"
       @grown="grow = false"
     />
 
@@ -219,6 +221,7 @@ onUnmounted(() => {
       :building="building"
       :new-step="newStep"
       :stand-open="standOpen"
+      @update:peek="(v) => (peek = v)"
       @stand="onStand"
       @open="(house) => router.push(pathOfHouse(house))"
       @close-building="building = false"

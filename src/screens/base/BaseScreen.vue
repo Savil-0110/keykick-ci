@@ -214,6 +214,7 @@ const field = computed(() => input.value?.cur ?? 1);
       :before="base.entry.value.before"
       :deps="base.deps"
       :kit-body="worn.kit.body"
+      :kit-trim="worn.kit.trim"
       :rival-body="rivalBody"
       layout="jcuken-win"
       :stake="base.entry.value.stake"

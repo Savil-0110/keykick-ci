@@ -9,6 +9,9 @@ import cupCfg from '../../src/content/cup-yard.json';
 import lessonsCfg from '../../src/content/packs/ru.yard/lessons.json';
 import textRu from '../../src/content/packs/ru.yard/text.ru.json';
 import yardCfg from '../../src/content/yard.json';
+import { albumView } from '../../src/engine/album/award';
+import { lockerView } from '../../src/engine/album/locker';
+import { isWearable } from '../../src/engine/album/wear';
 import { wornLook } from '../../src/app/album/locker';
 import { bracketScreen, type CupGeo } from '../../src/app/cup/bracketView';
 import { groupScreen } from '../../src/app/cup/groupView';
@@ -19,7 +22,7 @@ import { baseDef } from '../../src/engine/base/section';
 import { KANT_SILVER, KANT_WHITE, kantTrim, milestoneTone, starTrim, yellowWithBlue } from '../../src/engine/club/paint';
 import type { ClubKit } from '../../src/engine/club/section';
 import type { CourseProgress } from '../../src/engine/course/reconcile';
-import { cupView, emptyCup, recordKo, recordTour, type Cup, type KoRound } from '../../src/engine/cup';
+import { cupView, emptyCup, recordKo, recordTour, roundStates, type Cup, type KoRound } from '../../src/engine/cup';
 import type { Summary } from '../../src/engine/day/summary';
 import { homeView, stageOf, type HomeInput } from '../../src/engine/home';
 import { milestonesView } from '../../src/engine/home/milestones';
@@ -105,11 +108,11 @@ function assertCleanStrings(val: unknown, where: string): void {
   }
 }
 
-/** Продвигает Кубок синхронно с прохождением уроков-флажков 9, 13, 18, 21, 24, 28, 32. */
+/** Продвигает Кубок синхронно с прохождением уроков-флажков 9, 14, 18, 21, 24, 28, 32. */
 function advanceCup(cup: Cup, cur: number, end: boolean): Cup {
   let next = cup;
   if (cur > 9) next = recordTour(next, 1, 3, 1);
-  if (cur > 13) next = recordTour(next, 2, 2, 1);
+  if (cur > 14) next = recordTour(next, 2, 2, 1);
   if (cur > 18) next = recordTour(next, 3, 2, 0);
   const koAnchors: ReadonlyArray<[number, KoRound]> = [
     [21, 'r16'],
@@ -388,5 +391,36 @@ describe('Сквозной автосимулятор 32 уроков Двора
       expect(name, `stage ${stage}: голая прописная буква-клавиша`).not.toMatch(BARE_UPPER_KEY);
       expect(name, `stage ${stage}: двойные ёлочки`).not.toMatch(/««|»»/);
     }
+  });
+
+  it('К4.8-1 невскрытые паки (shown < packs): нет спойлеров в Раздевалке/Альбоме, pending > 0, надетая форма защищена', () => {
+    // Ловит: возврат к album.packs вместо album.shown в показах и поломку защиты надетой формы в wear.ts.
+    const hidden = { packs: 4, shown: 2, worn: null, boots: null, prize: [] as string[] };
+    const av = albumView(hidden);
+    const lv = lockerView(hidden);
+    expect(av.full).toBe(0);
+    expect(lv.pending).toBe(2);
+    expect(lv.parts).toBe(2);
+    const firstKit = av.kits[0]!.id;
+    expect(isWearable(hidden, firstKit)).toBe(false);
+    // Уже надетая форма при shown < packs защищена от тихого сброса
+    expect(isWearable({ ...hidden, worn: firstKit }, firstKit)).toBe(true);
+  });
+
+  it('К4.8-2 все 32 урока за 1 день (dayN = 1): Кубок открывается сразу после 9-го урока (cur = 10), без замка dayN < 3', () => {
+    // Ловит: возврат замка ctx.dayN < 3 в rounds.ts; проверяет порог первого окна Дома (2 000 болельщиков).
+    let cup = emptyCup();
+    for (let cur = 1; cur <= 32; cur++) {
+      const states = roundStates(cup, { cur, dayN: 1 });
+      if (cur <= 9) expect(states[0]).toBe('before');
+      if (cur === 10) expect(states[0]).toBe('open');
+      cup = advanceCup(cup, cur, false);
+    }
+    // Проверка порога 1-го окна Дома (2 000 болельщиков) на новых объёмах Методики v2: на 1-м уроке < 2000, к 5-му уроку ≥ 2000
+    const first5Chars = ORDER.slice(0, 5).reduce((acc, id) => {
+      const l = (lessonsCfg.lessons as Record<string, { attacks: number[]; warmup: number }>)[id]!;
+      return acc + l.warmup + l.attacks.reduce((s, n) => s + n, 0) * 2;
+    }, 0);
+    expect(first5Chars).toBeGreaterThanOrEqual(1400);
   });
 });

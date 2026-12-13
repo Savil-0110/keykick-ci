@@ -65,8 +65,12 @@ export const routes: RouteRecordRaw[] = [
     path: `/${id}`,
     name: id,
     meta: id === 'start' ? { bare: true, firstRun: true } : { bare: true },
-    component: id === 'start' ? () => import('../../screens/start/StartScreen.vue') : id === 'parent' ? () => import('../../screens/parent/ParentScreen.vue') : stub,
-    props: { title: title(id), ...(id === 'who' ? { homeExit: true } : {}) },
+    component:
+      id === 'start'
+        ? () => import('../../screens/start/StartScreen.vue')
+        : id === 'who'
+          ? () => import('../../screens/players/WhoScreen.vue')
+          : () => import('../../screens/parent/ParentScreen.vue'),
   })),
   // «Открой на компьютере» (059-В7, 063 Т12б): куда охрана ведёт телефон и планшет без клавиатуры; на компьютере адрес ведёт домой
   { path: '/phone', name: 'phone', meta: { bare: true }, component: () => import('../../screens/phone/PhoneScreen.vue') },

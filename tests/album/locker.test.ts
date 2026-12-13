@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { feetOf, lockerOf, teamOf } from '../../src/app/home/team';
 import { wornOf } from '../../src/app/base/play';
 import { kitOf, prizeOf } from '../../src/engine/album/kit';
-import { bootPairs, lockerWearBoots, wornBoots } from '../../src/engine/album/locker';
+import { allBootSlots, bootPairs, CLUB_KIT_ID, lockerView, lockerWearBoots, wornBoots } from '../../src/engine/album/locker';
 import { KIT_IDS } from '../../src/engine/album/order';
 import { albumDef } from '../../src/engine/album/section';
 import { clubDef, type ClubKit } from '../../src/engine/club/section';
@@ -135,5 +135,51 @@ describe('Ц2.2: wornOf — надетая форма из разделов се
     expect(hanger).toContain('@media (prefers-reduced-motion: no-preference)');
     expect(hanger).toContain('@media (prefers-reduced-motion: reduce)');
     expect(hanger).toContain('var(--motion-k, 1)');
+  });
+});
+
+describe('Моменты 1, 2, 13: крупный просмотр, 4 слота бутс и SVG-шевроны KitView', () => {
+  it('К1.1: allViewable с 1-го урока включает форму клуба, далее добавляет собранные формы альбома и полученные призовые', () => {
+    // Ловит: пустой список просмотра на 1-м уроке или пропуск призовых/клубной формы в KitView.
+    const empty = lockerView(albumDef.empty());
+    expect(empty.allViewable).toEqual([CLUB_KIT_ID]);
+    const rich = lockerView({ ...albumDef.empty(), packs: 6, shown: 6, prize: ['p-star1', 'p-turq'] });
+    expect(rich.allViewable).toEqual([CLUB_KIT_ID, KIT_IDS[0], KIT_IDS[1], 'p-turq', 'p-star1']);
+  });
+
+  it('К1.2: LockerCard держит кнопки действий поверх низа карточки (0 px скачка сетки), а в шкафчике есть чип «Рассмотреть ›» и клик по вешалке', () => {
+    // Ловит: вертикальный скачок сетки .grid.g7 при фокусе и отсутствие явного входа в KitView со шкафчика.
+    const card = readFileSync(new URL('../../src/screens/album/LockerCard.vue', import.meta.url), 'utf8');
+    const locker = readFileSync(new URL('../../src/screens/album/LockerScreen.vue', import.meta.url), 'utf8');
+    const hanger = readFileSync(new URL('../../src/screens/album/LockerHanger.vue', import.meta.url), 'utf8');
+    expect(card).toMatch(/\.acts\s*\{[^}]*position:\s*absolute;/);
+    expect(locker).toContain('t.viewChip');
+    expect(hanger).toContain("emit('view')");
+  });
+
+  it('К2.1: allBootSlots всегда возвращает все 4 пары Двора — свои в цвете, неполученные с источником shop/cup', () => {
+    // Ловит: скрытие некупленных пар в полоске БУТСЫ или неверный источник подсказки.
+    const start = allBootSlots([], null, false);
+    expect(start).toEqual([
+      { id: 'basic', owned: true, worn: true, source: null },
+      { id: 'yard', owned: false, worn: false, source: 'shop' },
+      { id: 'box', owned: false, worn: false, source: 'shop' },
+      { id: 'cup', owned: false, worn: false, source: 'cup' },
+    ]);
+    const mid = allBootSlots(['boots-yard'], 'basic', true);
+    expect(mid.find((b) => b.id === 'basic')).toMatchObject({ owned: true, worn: true, source: null });
+    expect(mid.find((b) => b.id === 'yard')).toMatchObject({ owned: true, worn: false, source: null });
+    expect(mid.find((b) => b.id === 'box')).toMatchObject({ owned: false, worn: false, source: 'shop' });
+    expect(mid.find((b) => b.id === 'cup')).toMatchObject({ owned: true, worn: false, source: null });
+  });
+
+  it('К13.1: KitView использует векторные SVG-шевроны по центру .arr и скрывает стрелки и «· ← →» при ids.length <= 1', () => {
+    // Ловит: текстовые глифы ‹/› в кнопках .arr или показ стрелок при единственной открытой форме.
+    const kitView = readFileSync(new URL('../../src/screens/album/KitView.vue', import.meta.url), 'utf8');
+    expect(kitView).toContain('v-if="ids.length > 1"');
+    expect(kitView).toContain('<svg');
+    expect(kitView).not.toMatch(/>\s*[‹›]\s*</);
+    expect(kitView).toMatch(/\.arr\s*\{[^}]*display:\s*grid;[^}]*place-items:\s*center;[^}]*padding:\s*0;/);
+    expect(kitView).toContain('ids.length > 1 ? t.counter : t.counterOne');
   });
 });

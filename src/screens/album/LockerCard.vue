@@ -7,6 +7,7 @@
 import ShirtView from '../../components/club/ShirtView.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitTag from '../../components/kit/KitTag.vue';
+import StarText from '../../components/kit/StarText.vue';
 import type { ClubKit } from '../../engine/club/section';
 import { ru } from '../../i18n/ru';
 
@@ -103,15 +104,29 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
       </span>
     </span>
     <b>{{ have.some(Boolean) || prize ? title : t.unknown }}</b>
-    <small v-if="why">{{ why }}</small>
+    <small v-if="why"><StarText
+      :text="why"
+      :size="13"
+    /></small>
     <KitTag
       v-if="state === 'worn'"
       kind="ok"
     >
       {{ t.worn }}
     </KitTag>
-    <template v-if="focus">
-      <small v-if="more">{{ more }}</small>
+    <span
+      v-else
+      class="foot"
+      :class="{ ok: state !== 'locked' }"
+    >{{ foot }}</span>
+    <div
+      v-if="focus && (more || state === 'wearable' || canView)"
+      class="acts"
+    >
+      <small
+        v-if="more"
+        class="more"
+      >{{ more }}</small>
       <KeyButton
         v-if="state === 'wearable'"
         md
@@ -128,21 +143,16 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
       >
         {{ t.view }}
       </KeyButton>
-    </template>
-    <span
-      v-if="state !== 'worn' && !(focus && state === 'wearable')"
-      class="foot"
-      :class="{ ok: state !== 'locked' }"
-    >{{ foot }}</span>
+    </div>
   </li>
 </template>
 
 <style scoped>
 /* числа — единицы макета Э2К (collection-e.css, .ce-fc): плитка #1a1c45, зелёная кайма у собранной, белое кольцо фокуса (049-Р47: золотое легло бы на синюю плитку) */
-.kc { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; padding: 4px 3px 3px; border-radius: 10px; background: #1a1c45; border: 1.5px solid #2b2f72; font-size: 11px; line-height: 1.15; text-align: center; position: relative; }
+.kc { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; min-width: 0; min-height: 0; height: 100%; box-sizing: border-box; padding: 4px 3px 3px; border-radius: 10px; background: #1a1c45; border: 1.5px solid #2b2f72; font-size: 11px; line-height: 1.15; text-align: center; position: relative; }
 .kc.full { border-color: #5fae7d; }
-.kc.focus { outline: 3px solid #fff; outline-offset: 1px; }
-.kc:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+.kc.focus { outline: 3px solid #fff; outline-offset: 1px; z-index: 3; }
+.kc:focus-visible { outline: 3px solid #fff; outline-offset: 1px; z-index: 3; }
 .kc b { flex: none; display: flex; align-items: center; justify-content: center; min-height: 1.15em; max-width: 100%; font-size: 11px; line-height: 1.15; text-wrap: balance; }
 .kc.none b { color: #9a9cab; }
 .kc.prize { padding-inline: 1px; }
@@ -163,10 +173,12 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
 .pic :deep(.shirt) { height: 50px; width: auto; }
 /* нет части — тёмный силуэт без рисунка (Э2К.11: «???» ничего не выдаёт) */
 .ghost { filter: brightness(0) invert(0.27) sepia(1) hue-rotate(190deg) saturate(2.2); }
-.foot { flex: none; margin-top: auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 26px; font-size: 11px; font-weight: 800; color: #e8e6fa; }
+.foot { flex: none; margin-top: auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 24px; font-size: 11px; font-weight: 800; color: #e8e6fa; }
 .foot.ok { color: #7fdca2; }
-.kc.prize .foot { min-height: 24px; }
-.kc :deep(button) { width: calc(100% + 10px); margin-inline: -5px; min-width: 0; padding: 2px; font-size: 11px; white-space: nowrap; }
-.kc :deep(button:first-of-type) { margin-top: auto; }
-.kc :deep(.kb-tag) { align-self: center; margin-top: auto; margin-bottom: 6px; }
+.kc.prize .foot { min-height: 22px; }
+/* кнопки действий поверх низа карточки (Момент 1): 0 px вертикального скачка сетки и без вылезания за края */
+.acts { position: absolute; left: 2px; right: 2px; bottom: 2px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 3px 2px 2px; border-radius: 7px; background: rgb(17 19 45 / 0.94); }
+.more { font-size: 10px; line-height: 1.15; color: var(--text-muted); }
+.acts :deep(button) { width: 100%; margin: 0; min-width: 0; padding: 2px 3px; font-size: 10px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc :deep(.kb-tag) { align-self: center; margin-top: auto; margin-bottom: 4px; }
 </style>

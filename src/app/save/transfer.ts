@@ -9,7 +9,7 @@
  */
 import { normalizePlayerName } from '../../engine/players/name';
 import { trashName } from '../../engine/save/bin';
-import { withPlayer, type Device } from '../../engine/save/device';
+import { withBinCleared, withoutPlayer, withPlayer, type Device } from '../../engine/save/device';
 import { createPlayer, PLAYER_KIND, writePlayer, type Envelope } from '../../engine/save/envelope';
 import { planImport, type ImportPlan } from '../../engine/save/import';
 import { openPlayer } from '../../engine/save/open';
@@ -88,6 +88,14 @@ export interface Transfer {
   exportText(made: string, from: string, memory?: readonly Envelope[], only?: string): ExportResult;
   /** Существующие копии c1…c3 игрока для страницы родителя: только чтение, без миграции и записи (071-Т65-Р7). */
   copies(pid: string): ReturnType<typeof readCopyPreviews>;
+  /** Очистить резервные копии одного игрока или всех игроков устройства (Момент 5, 13.12). */
+  clearCopies(pid?: string): { ok: true; count: number } | { ok: false; why: 'denied' };
+  /** Удалить указанных игроков мимо корзины и без ввода имён (тестовый пульт, Момент 5, 13.12). */
+  purgePlayers(pids: readonly string[]): Promise<SetResult>;
+  /** Очистить все копии и корзину без ввода имён (тестовый пульт, Момент 5, 13.12). */
+  clearCopiesAndBin(): { ok: true } | { ok: false; why: 'denied' | 'readonly' };
+  /** Сбросить всё хранилище сборки (тестовый пульт, Момент 5, 13.12). */
+  wipeAll(): Promise<{ ok: true } | { ok: false; why: 'denied' }>;
   /** Снимок одной здоровой существующей копии; дальше восстановление идёт обычными plan/apply (071-Т65-Р7). */
   copySnapshot(pid: string, slot: 1 | 2 | 3, made: string, from: string): CopySnapshotResult;
   /** Переименование здорового игрока через тот же замок, повторное чтение, копию и rev, что у разделов. */
@@ -233,6 +241,58 @@ export function createTransfer(deps: TransferDeps): Transfer {
       return { ok: true, name: exportFileName(made), text: serializeSnapshot(snap) };
     },
     copies: (pid) => readCopyPreviews(store, pid, defs),
+    clearCopies(pid) {
+      const done = store.clearCopies(pid);
+      return done.ok ? { ok: true, count: done.value } : { ok: false, why: 'denied' };
+    },
+    async purgePlayers(pids) {
+      const unique = [...new Set(pids)].filter((id) => id !== '');
+      if (unique.length === 0) return { ok: true };
+      const first = here();
+      const named = unique.map((pid) => ({
+        pid,
+        name: first.players.find((e) => e.pid === pid)?.name ?? first.stuck.find((s) => s.pid === pid)?.name ?? pid,
+      }));
+      const taken = await takeHolds(named);
+      if (taken.busy !== null) return { ok: false, why: 'busy', name: taken.busy };
+      try {
+        const d = store.loadDevice();
+        if (d.kind === 'newer') return { ok: false, why: 'readonly' };
+        if (d.kind === 'denied') return { ok: false, why: 'denied' };
+        if (d.kind === 'ok') {
+          let next = d.device;
+          for (const pid of unique) next = withoutPlayer(next, pid);
+          if (next !== d.device) {
+            const wrote = store.saveDevice(next, d.device.rev);
+            if (!wrote.ok) return { ok: false, why: wrote.err };
+          }
+        }
+        for (const pid of unique) {
+          const done = store.purgePlayer(pid);
+          if (!done.ok) return { ok: false, why: done.err === 'busy' ? 'conflict' : 'denied' };
+        }
+        return { ok: true };
+      } finally {
+        for (const hold of taken.holds) hold.release();
+      }
+    },
+    clearCopiesAndBin() {
+      const d = store.loadDevice();
+      if (d.kind === 'newer') return { ok: false, why: 'readonly' };
+      const c = store.clearCopies();
+      if (!c.ok) return { ok: false, why: 'denied' };
+      const b = store.emptyTrash();
+      if (!b.ok) return { ok: false, why: 'denied' };
+      if (d.kind === 'ok') {
+        const next = withBinCleared(d.device);
+        if (next !== d.device) store.saveDevice(next, d.device.rev);
+      }
+      return { ok: true };
+    },
+    wipeAll() {
+      const done = store.wipeAll();
+      return Promise.resolve(done.ok ? { ok: true } : { ok: false, why: 'denied' });
+    },
     copySnapshot(pid, slot, made, from) {
       const d = store.loadDevice();
       if (d.kind !== 'ok') return { ok: false, why: 'no-device' };

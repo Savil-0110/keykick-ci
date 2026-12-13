@@ -10,6 +10,7 @@ import { COUNT_UP_DELAY_MS, COUNT_UP_MS, countUpValue, formatCounted, parseCount
 import { ru } from '../../i18n/ru';
 import CoachLine from '../day/CoachLine.vue';
 import KeyButton from '../kit/KeyButton.vue';
+import StarIcon from '../kit/StarIcon.vue';
 import CoinIcon from '../kit/CoinIcon.vue';
 import FansIcon from './FansIcon.vue';
 import ResultGrew from './ResultGrew.vue';
@@ -82,7 +83,10 @@ onUnmounted(() => {
           v-for="i in 3"
           :key="i"
           :class="{ on: i <= card.stars }"
-        >★</span>
+        ><StarIcon
+          :kind="i > card.stars ? 'empty' : i > card.stars - card.newStars ? 'new' : 'full'"
+          :size="38"
+        /></span>
       </div>
     </div>
 
@@ -226,7 +230,7 @@ onUnmounted(() => {
 h2 { margin: 0; font-size: 40px; line-height: 1.2; font-weight: 800; }
 .stuck h2 { font-size: 36px; }
 .side { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-muted); }
-.stars { display: inline-flex; align-items: center; font-size: 40px; letter-spacing: 4px; line-height: 1; color: rgb(255 255 255 / 0.28); }
+.stars { display: inline-flex; align-items: center; gap: 4px; font-size: 40px; line-height: 1; color: rgb(255 255 255 / 0.28); }
 .stars.chip { padding: 6px 16px; border-radius: 14px; background: var(--award-plate); box-shadow: inset 0 0 0 1.5px var(--award-plate-edge); color: rgb(118 110 96 / 0.4); }
 .stars span.on { color: #c98a00; }
 .loss .stars span.on { color: var(--accent); }

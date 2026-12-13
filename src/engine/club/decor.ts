@@ -24,10 +24,17 @@ export interface DecorLook {
  */
 const GREEN_FROM = cfg.green.from;
 const GREEN_TO = cfg.green.to;
+const GREEN_MIN_SAT = cfg.green.minSat;
+const GREEN_SLOPE = cfg.green.slope;
 const GOLD_FROM = cfg.gold.from;
 const GOLD_TO = cfg.gold.to;
 const GOLD_MIN_SAT = cfg.gold.minSat;
 const GOLD_MIN_VAL = cfg.gold.minVal;
+const GL_TO = cfg.goldLayer.to;
+const GL_WRAP = cfg.goldLayer.wrapFrom;
+const GL_MIN_SAT = cfg.goldLayer.minSat;
+const GL_MIN_VAL = cfg.goldLayer.minVal;
+const GL_CUTOFF = cfg.goldLayer.cutoff;
 const BRAND_GREEN = cfg.brandGreen.hue;
 const BRAND_GREEN_EPS = cfg.brandGreen.eps;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -67,7 +74,7 @@ export const lookKey = (look: DecorLook): string => `${look.hue ?? '-'}|${look.m
 export function repaintDecor(data: Uint8ClampedArray, look: DecorLook): void {
   repaintPixels(data, (r, g, b, h, s, v) => {
     if (look.hue !== null && h >= GREEN_FROM && h <= GREEN_TO) {
-      const w = Math.max(0, Math.min(1, ((s * 255 - 50) * 4) / 255));
+      const w = Math.max(0, Math.min(1, (s - GREEN_MIN_SAT) * GREEN_SLOPE));
       const [nr, ng, nb] = rgbOf(look.hue, s * 0.92, Math.min(1, v * 1.05));
       return [nr, ng, nb, w];
     }
@@ -75,6 +82,23 @@ export function repaintDecor(data: Uint8ClampedArray, look: DecorLook): void {
       const w = Math.min(1, (s - GOLD_MIN_SAT) * 6 + 0.4);
       const y = 0.299 * r + 0.587 * g + 0.114 * b;
       return [y * 0.97, y * 0.99, Math.min(1, y * 1.05), w];
+    }
+    return null;
+  });
+}
+
+/**
+ * Сплошное серебрение чисто металлических масок (`gold-*.webp`) для клубов синего семейства (Момент 21, ТАБУ 071-Р91):
+ * переводит в объёмное холодное серебро весь тёплый золотой/медный диапазон `h ∈ [0..70°] ∪ [345..360°]` при `s ≥ 0.12`, `v ≥ 0.18`,
+ * отсекая только зелёную кромку травы (`h > 72°`).
+ */
+export function repaintGoldLayer(data: Uint8ClampedArray): void {
+  repaintPixels(data, (r, g, b, h, s, v) => {
+    if (h > GL_CUTOFF && h < GL_WRAP) return null;
+    if ((h <= GL_TO || h >= GL_WRAP) && s >= GL_MIN_SAT && v >= GL_MIN_VAL) {
+      const w = Math.min(1, (s - GL_MIN_SAT) * 5 + 0.65);
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      return [y * 0.96, y * 0.99, Math.min(1, y * 1.06), w];
     }
     return null;
   });

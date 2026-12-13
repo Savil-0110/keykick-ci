@@ -12,10 +12,12 @@ import type { Day } from '../../engine/day/section';
 import type { MatchSettings } from '../../engine/match/section';
 import { defaultPicks, setLesson, trimDaySeries } from '../../engine/parent/progress';
 import type { CourseProgress } from '../../engine/course/reconcile';
+import { setGrade } from '../../engine/school/level';
+import { emptySchool, schoolDef, type School } from '../../engine/school/section';
 import { ru } from '../../i18n/ru';
 
 const p = ru.parent;
-export type Area = 'lesson' | 'rule' | 'rest' | 'copies' | 'players';
+export type Area = 'lesson' | 'grade' | 'rule' | 'rest' | 'copies' | 'players';
 const day = (): string => new Date().toLocaleDateString('sv-SE');
 const origin = (): string => globalThis.location.origin + globalThis.location.pathname;
 
@@ -28,7 +30,7 @@ function refusal(res: Exclude<SetResult, { ok: true }>): string {
 }
 
 export function useParentOps(session: Session, refresh: () => void) {
-  const notes = reactive<Record<Area, string>>({ lesson: '', rule: '', rest: '', copies: '', players: '' });
+  const notes = reactive<Record<Area, string>>({ lesson: '', grade: '', rule: '', rest: '', copies: '', players: '' });
   const working = ref(false);
 
   /** Одна операция за раз: второй клик, пока первая пишет, ничего не делает. */
@@ -63,6 +65,13 @@ export function useParentOps(session: Session, refresh: () => void) {
         return settle(await session.transfer.updateSections(pid, patch), p.lesson.done);
       }),
     rule: (pid: string, next: MatchSettings) => run('rule', async () => settle(await session.transfer.updateSections(pid, { match: next }), '')),
+    grade: (pid: string, next: number) =>
+      run('grade', async () => {
+        const raw = session.transfer.here().players.find((e) => e.pid === pid)?.sections.school?.data;
+        const cur: School = schoolDef.check(raw).length === 0 ? (raw as School) : emptySchool();
+        const updated = setGrade(cur, next);
+        return settle(await session.transfer.updateSections(pid, { school: updated }), ru.school.grade.saved);
+      }),
     rest: (next: BreakSettings) => run('rest', () => (session.setBreakSettings(next).ok ? '' : p.rest.fail)),
     copyFile: (pid: string, slot: 1 | 2 | 3) =>
       run('copies', () => {
@@ -81,6 +90,9 @@ export function useParentOps(session: Session, refresh: () => void) {
         if (done.ok) return p.copies.restored;
         return done.why === 'busy' ? `${done.name} ${ru.frame.notice.busyTail}` : done.why === 'conflict' ? p.players.conflict : p.copies.fail;
       }),
+    /** Релизная очистка всех резервных копий c1…c3 (Момент 5, 13.12): живые сохранения и корзина не меняются. */
+    clearCopies: () =>
+      run('copies', () => (session.transfer.clearCopies().ok ? p.copies.cleared : p.copies.clearFail)),
     rename: (pid: string, name: string) => run('players', async () => settle(await session.transfer.rename(pid, name), p.manage.renamed)),
     add: (name: string) =>
       run('players', async () => {

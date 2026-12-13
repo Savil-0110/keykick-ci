@@ -29,6 +29,10 @@ export interface PlayerCard {
   fill: number;
   /** Порог следующего ранга, %; у звезды — `null`. */
   next: number | null;
+  /** Что держит переход к следующему рангу (Момент 10): точность, набор 300 нажатий, подтверждающий матч или высший ранг. */
+  gate: 'acc' | 'presses' | 'confirm' | 'top';
+  /** Сколько подтверждающих матчей осталось при `gate === 'confirm'`; иначе 0. */
+  confirmLeft: number;
   /** Точность ниже порога своего ранга: ранг остаётся (ТЗ-2.10). */
   kept: boolean;
 }
@@ -69,7 +73,20 @@ export function playersView(form: FormState, cur: number): PlayerCard[] {
     const have = w.length >= cfg.form.minPresses;
     const acc = have ? Array.from(w).filter((b) => b === '1').length / w.length : null;
     const hi = rank >= MAX_RANK ? 1 : RANKS[rank]!;
-    const fill = acc === null ? 0 : rank >= MAX_RANK ? 1 : Math.max(0, Math.min(1, (acc - lo(rank)) / (hi - lo(rank))));
+    const needsFull = rank >= cfg.form.fullWindowFrom;
+    const candN = f?.cand.n ?? 0;
+    let gate: PlayerCard['gate'] = rank >= MAX_RANK ? 'top' : 'acc';
+    let confirmLeft = 0;
+    let fill = acc === null ? 0 : rank >= MAX_RANK ? 1 : Math.max(0, Math.min(1, (acc - lo(rank)) / (hi - lo(rank))));
+    if (rank < MAX_RANK && needsFull && acc !== null && acc >= hi) {
+      if (w.length < cfg.form.window) {
+        gate = 'presses';
+        fill = Math.max(0, Math.min(1, w.length / cfg.form.window));
+      } else if (candN > 0 && candN < cfg.form.confirm) {
+        gate = 'confirm';
+        confirmLeft = cfg.form.confirm - candN;
+      }
+    }
     return {
       finger: p.finger,
       key: p.key,
@@ -83,10 +100,19 @@ export function playersView(form: FormState, cur: number): PlayerCard[] {
       window: cfg.form.window,
       fill,
       next: rank >= MAX_RANK ? null : pct1(hi),
+      gate,
+      confirmLeft,
       kept: acc !== null && acc < lo(rank),
     };
   });
 }
 
-/** Лестница рангов для шапки окна: порог «с N %» каждой ступени, юниор — «до N %». */
-export const rankLadder = (): Array<{ rank: number; from: number; to: number }> => Array.from({ length: MAX_RANK + 1 }, (_, r) => ({ rank: r, from: pct1(lo(r)), to: r >= MAX_RANK ? 100 : pct1(RANKS[r]!) }));
+/** Лестница рангов для шапки окна: порог «с N %» каждой ступени, юниор — «до N %», `fullWindow` — требуется окно 300 нажатий (Момент 10). */
+export const rankLadder = (): Array<{ rank: number; from: number; to: number; fullWindow: boolean; window: number }> =>
+  Array.from({ length: MAX_RANK + 1 }, (_, r) => ({
+    rank: r,
+    from: pct1(lo(r)),
+    to: r >= MAX_RANK ? 100 : pct1(RANKS[r]!),
+    fullWindow: r > cfg.form.fullWindowFrom,
+    window: cfg.form.window,
+  }));

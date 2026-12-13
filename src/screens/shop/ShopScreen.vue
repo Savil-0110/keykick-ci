@@ -110,17 +110,20 @@ onUnmounted(() => {
             :height="narrow ? 96 : 116"
             tall
             :off="view.dream.state === 'later'"
+            :kit="club.kit"
+            :club-city="club.city"
+            :club-name="club.name"
           />
           <h2>{{ view.dream.name }}</h2>
           <p class="muted">
             {{ t.where[view.dream.id] }}
           </p>
           <div class="bar">
-            <u :style="{ width: `${view.dream.state === 'later' ? 0 : Math.min(100, Math.round((input.coins / view.dream.price) * 100))}%` }" />
+            <u :style="{ width: `${Math.min(100, Math.round((input.coins / view.dream.price) * 100))}%` }" />
           </div>
           <p class="num">
             <template
-              v-for="(p, i) in coinParts(view.dream.state === 'can' ? fill(t.dreamCan, { price: coin(view.dream.price) }) : view.dream.state === 'later' ? fill(t.dreamPrice, { price: coin(view.dream.price) }) : fill(t.dreamSaved, { coins: coin(input.coins), price: view.dream.price }))"
+              v-for="(p, i) in coinParts(view.dream.state === 'can' ? fill(t.dreamCan, { price: coin(view.dream.price) }) : fill(t.dreamSaved, { coins: coin(input.coins), price: view.dream.price }))"
               :key="i"
             >
               <CoinIcon
@@ -144,7 +147,7 @@ onUnmounted(() => {
             class="muted"
           >
             <template
-              v-for="(p, i) in coinParts(view.dream.state === 'later' ? fill(t.from, { n: view.dream.from }) : fill(t.dreamSaving, { n: coin(view.dream.left) }))"
+              v-for="(p, i) in coinParts(view.dream.state === 'later' ? fill(input.coins >= view.dream.price ? t.dreamEnoughFrom : t.from, { n: view.dream.from }) : fill(t.dreamSaving, { n: coin(view.dream.left) }))"
               :key="i"
             >
               <CoinIcon
@@ -162,6 +165,9 @@ onUnmounted(() => {
             id="yard-whole"
             :height="narrow ? 96 : 116"
             tall
+            :kit="club.kit"
+            :club-city="club.city"
+            :club-name="club.name"
           />
           <h2>{{ t.allTitle }}</h2>
           <p class="muted">
@@ -181,6 +187,9 @@ onUnmounted(() => {
           :focus="asking?.id"
           :just-bought="justBought"
           :static-motion="stand !== null"
+          :kit="club.kit"
+          :club-city="club.city"
+          :club-name="club.name"
           @buy="ask"
         />
       </KitPanel>
@@ -189,6 +198,9 @@ onUnmounted(() => {
       v-if="asking && input"
       :item="asking"
       :coins="input.coins"
+      :kit="club.kit"
+      :club-city="club.city"
+      :club-name="club.name"
       @buy="confirm"
       @close="asking = null"
     />

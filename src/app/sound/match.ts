@@ -3,6 +3,7 @@
  * У каждого файла есть запасной синтез на случай сбоя загрузки. Проигрывание идёт через общие настройки `app/sound/play`.
  */
 import type { Effect, SoundName } from '../../engine/match';
+import { notifyStandsSurge, notifyStandsTyping } from './music';
 import { playFile, playSynth } from './play';
 import type { SynthName } from './synth';
 
@@ -35,8 +36,17 @@ export function matchCues(effects: readonly Effect[]): MatchCue[] {
   return out;
 }
 
-/** Сыграть все звуки шага движка в их порядке. */
+const SURGE_SOUNDS = new Set<SoundName>(['goal', 'save', 'whistle']);
+const TYPING_SOUNDS = new Set<SoundName>(['key', 'miss']);
+const SURGE_FILES = new Set<string>(['goal.mp3', 'kick.mp3', 'keeper-save.mp3', 'whistle-start.mp3', 'whistle-end.mp3']);
+
+/** Сыграть все звуки шага движка в их порядке и передать сигналы auto-ducking фону трибун. */
 export function playMatchEffects(effects: readonly Effect[]): void {
+  for (const e of effects) {
+    if (e.kind !== 'sound') continue;
+    if (SURGE_SOUNDS.has(e.sound)) notifyStandsSurge();
+    else if (TYPING_SOUNDS.has(e.sound)) notifyStandsTyping();
+  }
   for (const cue of matchCues(effects)) {
     if ('synth' in cue) playSynth(cue.synth);
     else playFile(cue.file, cue.fallback);
@@ -51,5 +61,8 @@ for (const name of Object.keys(MATCH_SFX) as SoundName[]) {
 
 /** Звуки серии пенальти приходят списком файлов из `seriesPress`; запасной синтез тот же, что у событий матча. */
 export function playMatchFiles(files: readonly string[]): void {
-  for (const file of files) playFile(file, FILE_FALLBACK.get(file) ?? 'boom');
+  for (const file of files) {
+    if (SURGE_FILES.has(file)) notifyStandsSurge();
+    playFile(file, FILE_FALLBACK.get(file) ?? 'boom');
+  }
 }

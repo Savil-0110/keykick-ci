@@ -8,10 +8,11 @@ import type { ShopItem } from '../../app/shop/input';
 import CoinIcon from '../../components/kit/CoinIcon.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitTag from '../../components/kit/KitTag.vue';
+import type { ClubKit } from '../../engine/club/section';
 import { ru } from '../../i18n/ru';
 import ShopThumb from './ShopThumb.vue';
 
-defineProps<{ items: ShopItem[]; dream: string | null; locked: boolean; focus?: string | undefined; height: number; justBought?: string | null | undefined; staticMotion?: boolean | undefined }>();
+defineProps<{ items: ShopItem[]; dream: string | null; locked: boolean; focus?: string | undefined; height: number; justBought?: string | null | undefined; staticMotion?: boolean | undefined; kit?: ClubKit | null | undefined; clubCity?: string | undefined; clubName?: string | undefined }>();
 defineEmits<{ buy: [id: string] }>();
 const t = ru.shop;
 </script>
@@ -32,6 +33,9 @@ const t = ru.shop;
         :id="c.id"
         :height="height"
         :off="c.state === 'later'"
+        :kit="kit"
+        :club-city="clubCity"
+        :club-name="clubName"
       />
       <b>{{ c.name }}</b>
       <span class="where">{{ t.where[c.id] }}</span>
@@ -40,7 +44,7 @@ const t = ru.shop;
           v-if="c.state === 'bought'"
           kind="ok"
         >
-          {{ t.bought }}
+          {{ c.waiting ? fill(t.boughtLater, { n: c.from }) : t.bought }}
         </KitTag>
         <KeyButton
           v-else-if="c.state === 'can'"

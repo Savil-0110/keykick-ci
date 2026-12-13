@@ -10,7 +10,9 @@ import type { HomeInput } from '../../engine/home';
 import { createRandom } from '../../engine/random';
 import type { HomeView } from '../../engine/home/view';
 import { scoreboardBuilt } from '../../engine/home/stadium';
+import { ru } from '../../i18n/ru';
 import { lockerOf, teamOf } from './team';
+import { fill } from './texts';
 
 export type Box = [number, number, number, number];
 /** Картинка в кадре 1920×1072: левый верх `x, y`, размер `w, h`; `clip` — до какой высоты видна (ноги за бортом). */
@@ -110,15 +112,30 @@ function crowd(places: Place[], n: number, pool: { file: string; w: number; h: n
 /** Кадр Двора для ступени `built` (нет такого — первый): Дом, врезка Музея и догрузка графики берут основу отсюда. */
 export const baseOf = (built: number): string => art.bases.find((b) => b.n === built)?.file ?? art.bases[0]!.file;
 
-/** Слои убранства, которым форма клуба меняет цвет (071 Т10: зелёное → оттенок клуба, золото → серебро у синих): флаги, углы, сиденья, золото, вещи, вывеска. */
-export const isDecorFile = (file: string): boolean => /art\/home\/(flags-|corner-|seats-|gold-|item-|sign\.)/.test(file);
+/** Слои убранства, которым форма клуба меняет цвет (071 Т10; Момент 12): флаги, углы, сиденья, золото, вещи, флажки окон, вывеска. */
+export const isDecorFile = (file: string): boolean => /art\/home\/(flags-|corner-|seats-|gold-|item-|window-|sign\.)/.test(file);
 
-/** Какой способ перекраски нужен слою сцены Дома: игроки на газоне (`team-[pk]`) → `'team'`, болельщики и щит → `'fan'`, убранство → `'decor'`, контур `team-o` и прочее → `null`. */
-export function homeSpriteKind(file: string): 'team' | 'fan' | 'decor' | null {
+/** Какой способ перекраски нужен слою сцены Дома: игроки (`team-[pk]`) → `'team'`, болельщики/щит → `'fan'`, золото (`gold-`) → `'gold'`, убранство → `'decor'`, прочее → `null`. */
+export function homeSpriteKind(file: string): 'team' | 'fan' | 'gold' | 'decor' | null {
   if (/team-[pk]/.test(file)) return 'team';
   if (/sprite-fans-|shield-/.test(file)) return 'fan';
+  if (/art\/home\/gold-/.test(file)) return 'gold';
   if (isDecorFile(file)) return 'decor';
   return null;
+}
+
+/** Живая надпись на растяжке Дома и в Лавке (Момент 20): подставляет город и название клуба текущего игрока. */
+export function bannerText(city?: string, name?: string, short = false): string {
+  const c = city?.trim() ?? '';
+  const n = name?.trim() ?? '';
+  if (short) {
+    if (c) return fill(ru.home.bannerShort, { city: c });
+    return n ? fill(ru.home.bannerClub, { name: n }) : '';
+  }
+  if (c && n) return fill(ru.home.bannerFull, { city: c, name: n });
+  if (c) return `${fill(ru.home.bannerShort, { city: c })}!`;
+  if (n) return fill(ru.home.bannerClub, { name: n });
+  return '';
 }
 
 /** Слой золота ступеней, где на флагах нарисована звезда: у красных и бордовых палитр звёзд нет (ТАБУ: красное со звездой — нет). */
@@ -154,7 +171,7 @@ export function sceneOf(i: HomeInput, v: HomeView, seed: number, look: DecorLook
   for (const id of i.bought) {
     const key = ITEM_OF[id];
     const it = key === undefined ? undefined : ITEMS[key];
-    if (key !== undefined && it !== undefined && (key !== 'garland' || i.cur >= 27)) put(it.z, piece(`item-${key}`, it.file, it.box));
+    if (key !== undefined && it !== undefined) put(it.z, piece(`item-${key}`, it.file, it.box));
   }
   for (const w of art.overlays.windows) {
     if (i.fans < w.fans) continue;

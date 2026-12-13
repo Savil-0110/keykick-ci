@@ -3,10 +3,10 @@
  * Копии — не данные, а страховка: при нехватке места они уступают, основной ключ игрока не трогается никогда.
  * Хранилище внедряется; всё, что может отказать, возвращается результатом.
  */
-import type { Done, KeyValue } from './storage';
+import type { Done, Got, KeyValue } from './storage';
 
-/** Потолок всех копий c1…c3 устройства, знаков (060 design §3: 512 КБ — оценка). */
-export const COPIES_LIMIT = 512 * 1024;
+/** Потолок всех копий c1…c3 устройства, знаков (072-Р5: поднято с 512 КБ до 1 МБ под 16 профилей). */
+export const COPIES_LIMIT = 1024 * 1024;
 export const RING = 3;
 /** Ключ копии без префикса сборки: pid не содержит точки (`validPid`). */
 const COPY_KEY = /^player\.[^.]+\.c([1-3])$/;
@@ -26,6 +26,8 @@ export interface Copies {
   put(pid: string, raw: string): Done<CopyErr>;
   /** Стирает все копии игрока (хвосты корзины). */
   drop(pid: string): void;
+  /** Стирает все копии c1…c3 всех игроков устройства (Момент 5, 13.12). */
+  dropAll(): Got<number, 'denied'>;
 }
 
 export function createCopies(kv: KeyValue, p: string): Copies {
@@ -98,6 +100,18 @@ export function createCopies(kv: KeyValue, p: string): Copies {
     },
     drop(pid) {
       for (let n = 1; n <= RING; n++) kv.remove(key(pid, n));
+    },
+    dropAll() {
+      const listed = kv.keys(`${p}player.`);
+      if (!listed.ok) return listed;
+      let removed = 0;
+      let denied = false;
+      for (const k of listed.value) {
+        if (!COPY_KEY.test(k.slice(p.length))) continue;
+        if (kv.remove(k).ok) removed++;
+        else denied = true;
+      }
+      return denied ? { ok: false, err: 'denied' } : { ok: true, value: removed };
     },
   };
 }

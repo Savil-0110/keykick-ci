@@ -10,7 +10,7 @@ import type { AnswerInput } from '../../engine/school/answers';
 import type { Task } from '../../engine/school/tasks';
 import { ru } from '../../i18n/ru';
 import AnswerField from './AnswerField.vue';
-import { keysOf, svgSrc, type PaperVerdict } from './paper';
+import { figSrc, keysOf, type PaperVerdict } from './paper';
 
 const props = defineProps<{
   task: Task;
@@ -22,6 +22,8 @@ const props = defineProps<{
   digits?: boolean | undefined;
   /** Кадр стенда: лист уже прокручен до конца (Э1.21). */
   scrollEnd?: boolean | undefined;
+  /** Автофокус поля ответа при открытии текстового/числового пенальти (Момент 8, 13.12). */
+  autofocus?: boolean | undefined;
 }>();
 const emit = defineEmits<{ 'update:input': [AnswerInput]; submit: []; skip: []; next: [] }>();
 const t = ru.paper;
@@ -31,11 +33,13 @@ const kindText = computed(() => {
   return a.kind === 'fraction' && a.mixed ? t.kind.mixed : t.kind[a.kind];
 });
 const locked = computed(() => props.verdict != null);
+const textAutoFocus = computed(() => props.autofocus === true && !locked.value && (props.task.answer.kind === 'integer' || props.task.answer.kind === 'text' || props.task.answer.kind === 'fraction' || props.task.answer.kind === 'fields' || props.task.answer.kind === 'expr'));
 /** Строка клавиш под листом: по виду ответа — общая `keysOf`. */
 const keysText = computed(() => keysOf(props.task.answer.kind, props.digits === true));
 
 // прокрутка: «листай вниз» и затухание — пока под листом есть что читать
 const scroller = ref<HTMLElement | null>(null);
+const nextBtn = ref<HTMLButtonElement | null>(null);
 const more = ref(false);
 function measure(): void {
   const e = scroller.value;
@@ -48,6 +52,13 @@ onMounted(() => {
   });
 });
 watch(() => props.task.id, () => void nextTick(measure));
+// При переходе в вердикт снимаем курсор с поля ввода и переводим фокус на кнопку «Дальше» (Момент 8, 13.12).
+watch(() => props.verdict, (v) => {
+  if (v == null) return;
+  const active = globalThis.document?.activeElement;
+  if (active instanceof HTMLElement) active.blur();
+  void nextTick(() => nextBtn.value?.focus());
+});
 </script>
 
 <template>
@@ -78,7 +89,7 @@ watch(() => props.task.id, () => void nextTick(measure));
             v-if="task.figure"
             class="fig"
             alt=""
-            :src="svgSrc(task.figure)"
+            :src="figSrc(task.figure)"
           >
         </div>
         <AnswerField
@@ -88,6 +99,7 @@ watch(() => props.task.id, () => void nextTick(measure));
           :locked="locked"
           :reveal="locked"
           :digits="digits"
+          :autofocus="textAutoFocus"
           @update:model-value="emit('update:input', $event)"
         />
       </div>
@@ -111,12 +123,13 @@ watch(() => props.task.id, () => void nextTick(measure));
         class="badge"
       >{{ verdict.badge }}</span>
       <button
+        ref="nextBtn"
         type="button"
-        class="hint next"
+        class="next"
         data-act="next"
         @click="emit('next')"
       >
-        {{ verdict.next }}
+        {{ verdict.next }} <kbd v-if="verdict.nextKey">{{ verdict.nextKey }}</kbd>
       </button>
     </div>
     <template v-else>
@@ -166,5 +179,6 @@ watch(() => props.task.id, () => void nextTick(measure));
 .ans .skip { background: none; padding: 4px 2px; }
 .ans button:focus-visible, .verdict button:focus-visible { outline: 3px solid var(--paper-focus); outline-offset: 2px; }
 .verdict { flex: none; }
-.verdict .next { border: 0; background: none; font: inherit; font-weight: 700; color: #2a2840; cursor: pointer; padding: 2px 4px; }
+.verdict .next { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--paper-button); color: var(--paper-button-text); font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.verdict .next kbd { padding: 1px 6px; border-radius: 5px; border: 1px solid rgb(255 255 255 / 0.7); background: rgb(255 255 255 / 0.18); color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
 </style>

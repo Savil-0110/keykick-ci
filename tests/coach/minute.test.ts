@@ -7,7 +7,7 @@ import { coachDef, emptyCoach, type CoachKeys } from '../../src/engine/coach/sec
 import { emptyForm } from '../../src/engine/form/rank';
 import { clockText, endMinute, minuteOf, tileLine } from '../../src/app/coach/run';
 import { minutePatch } from '../../src/engine/match';
-import { coachKeys, idleMinute, minuteResult, minuteStep, type MinuteState } from '../../src/engine/coach/minute';
+import { coachKeys, coachLesson, idleMinute, minuteResult, minuteStep, type MinuteState } from '../../src/engine/coach/minute';
 import { expectedHit } from '../../src/engine/typing/typing';
 import { courseLessons, dictionary, keymap } from '../course/yard';
 
@@ -240,5 +240,16 @@ describe('К12: клавиши минуты — добор и подпись п�
     expect(tileLine(tile({ rank: 1, need: 7 }))).toBe('до «запас»: ещё 0,7 %');
     expect(tileLine(tile({ rank: 2, need: 40 }))).toBe('до «основа»: ещё 4 %');
     expect(tileLine(tile(null))).toBe('');
+  });
+
+  it('К26.5 3-шаговая «Минута тренера»: пары → сочетания → слова с 2 трудными (и запас на пары, если слов мало)', () => {
+    const rich = courseLessons.find((l) => l.n === 24)!;
+    expect(coachLesson(rich, 'фж', 0, dictionary).material).toBe('pairs');
+    expect(coachLesson(rich, 'фж', 1, dictionary).material).toBe('combos');
+    expect(coachLesson(rich, 'фж', 2, dictionary).material).toBe('words');
+    expect(coachLesson(rich, 'фж', 3, dictionary).material).toBe('pairs');
+    // На раннем уроке (2 клавиши «ао») настоящих слов мало — шаг 2 мягко остаётся на парах.
+    const early = courseLessons.find((l) => l.n === 1)!;
+    expect(coachLesson(early, 'ао', 2, dictionary).material).toBe('pairs');
   });
 });

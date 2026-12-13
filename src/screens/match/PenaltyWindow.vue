@@ -10,7 +10,7 @@ import TaskPaper from '../../components/paper/TaskPaper.vue';
 import { answerText, type AnswerInput } from '../../engine/school/answers';
 import { ru } from '../../i18n/ru';
 
-const props = defineProps<{ flow: PenaltyFlow; total: { me: number; opp: number }; scrollEnd?: boolean | undefined }>();
+const props = defineProps<{ flow: PenaltyFlow; total: { me: number; opp: number }; scrollEnd?: boolean | undefined; autofocus?: boolean | undefined }>();
 const emit = defineEmits<{ 'update:input': [AnswerInput]; submit: []; skip: []; next: [] }>();
 const t = ru.paper;
 
@@ -18,9 +18,9 @@ const verdict = computed<PaperVerdict | null>(() => {
   const f = props.flow;
   if (f.stage !== 'done' || f.answer === null || f.answer === 'skip') return null;
   if (f.answer === 'hit') {
-    return { kind: 'goal', text: t.penalty.goal.replace('{me}', String(props.total.me)).replace('{opp}', String(props.total.opp)), badge: t.penalty.knower, next: t.penalty.next };
+    return { kind: 'goal', text: t.penalty.goal.replace('{me}', String(props.total.me)).replace('{opp}', String(props.total.opp)), badge: t.penalty.knower, next: ru.result.next, nextKey: ru.base.mini.space };
   }
-  return { kind: 'miss', text: t.penalty.miss.replace('{answer}', answerText(f.task.answer, t.letters)), next: t.penalty.next };
+  return { kind: 'miss', text: t.penalty.miss.replace('{answer}', answerText(f.task.answer, t.letters)), next: ru.result.next, nextKey: ru.base.mini.space };
 });
 const hint = computed(() => (props.flow.hint === null ? null : t.hint[props.flow.hint]));
 </script>
@@ -45,6 +45,7 @@ const hint = computed(() => (props.flow.hint === null ? null : t.hint[props.flow
       :hint="hint"
       :verdict="verdict"
       :scroll-end="scrollEnd"
+      :autofocus="autofocus"
       @update:input="emit('update:input', $event)"
       @submit="emit('submit')"
       @skip="emit('skip')"

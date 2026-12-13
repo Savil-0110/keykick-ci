@@ -8,6 +8,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { gameIcon } from '../break/gameIcon';
+import { setActivityOverride } from '../../app/day/useActivityTracker';
 import { beginLearn, commitLearn, inputLearn, isFormsPlay, playOf, type CommitDeps, type GameInput, type LearnFlow } from '../../app/learn/run';
 import { ARENA_ASPECT, endLadder, endOf, endPrimary, gameName, keyAction, leadOf, missOf, mmss, playLadder, progressOf, schoolKind, type EndModel, type Ladder, type Miss } from '../../app/learn/view';
 import type { FormsAction } from '../../engine/learn/forms';
@@ -34,6 +35,8 @@ const props = defineProps<{
   deps?: CommitDeps;
   /** Цвет формы наших фишек. */
   kitBody: string;
+  /** Второй цвет формы (кант фишек, Момент 6). */
+  kitTrim?: string | undefined;
   /** Цвет соперника матча — фишки защитников на арене (067-Р105); нет — оранжевый. */
   rivalBody?: string | undefined;
   /** Раскладка курса (подписи клавиш «Собери клавиатуру»). */
@@ -91,9 +94,12 @@ function reset(): void {
   stepAt.value = globalThis.performance.now();
 }
 const card = ref<HTMLElement | null>(null);
-/** Фокус — на главную кнопку шага («Играть», «Второй тайм»/«Ещё раз»): Enter нажимает её, а не то, что под затемнением. В игре кнопок нет. */
+/** Фокус — на главную кнопку шага («Играть», «Второй тайм»/«Ещё раз»), а при старте раунда (`play`) — на контейнер окна (Момент 18). */
 function focusPrimary(): void {
-  void nextTick(() => card.value?.querySelector<HTMLElement>('button.primary')?.focus());
+  void nextTick(() => {
+    if (f.value.step === 'play') card.value?.focus({ preventScroll: true });
+    else card.value?.querySelector<HTMLElement>('button.primary')?.focus();
+  });
 }
 watch(() => f.value.step, focusPrimary);
 function begin(): void {
@@ -123,7 +129,7 @@ function onKey(e: KeyboardEvent): void {
   const s = f.value;
   const listOpen = card.value?.querySelector('[aria-expanded="true"]') != null;
   const plainButton = e.target instanceof HTMLButtonElement && !e.target.classList.contains('primary');
-  const a = keyAction(s.step, s.game, { key: e.key, repeat: e.repeat, shift: e.shiftKey, plainButton }, listOpen);
+  const a = keyAction(s.step, s.game, { key: e.key, code: e.code, repeat: e.repeat, shift: e.shiftKey, plainButton }, listOpen);
   if (a === null) return;
   e.preventDefault();
   e.stopPropagation();
@@ -137,10 +143,12 @@ function onKey(e: KeyboardEvent): void {
 }
 useLayerKeys(onKey);
 onMounted(() => {
+  if (props.frozenNow === undefined) setActivityOverride('study');
   focusPrimary();
   if (props.frozenNow === undefined) timer = globalThis.setInterval(() => void (tick.value = Date.now()), 250);
 });
 onBeforeUnmount(() => {
+  if (props.frozenNow === undefined) setActivityOverride(null);
   globalThis.clearInterval(timer);
 });
 </script>
@@ -154,6 +162,7 @@ onBeforeUnmount(() => {
       :class="f.step"
       role="dialog"
       aria-modal="true"
+      tabindex="-1"
       :aria-labelledby="titleId"
     >
       <KitTag
@@ -180,6 +189,7 @@ onBeforeUnmount(() => {
           v-if="f.step === 'play'"
           quiet
           class="head-close"
+          tabindex="-1"
           :sub="ru.kit.esc"
           @click="emit('close')"
         >
@@ -212,6 +222,7 @@ onBeforeUnmount(() => {
                 :s="shown.s"
                 :miss="miss"
                 :body="kitBody"
+                :trim="kitTrim"
                 :rival="rivalBody"
                 :letter="letter"
               />
@@ -221,6 +232,7 @@ onBeforeUnmount(() => {
                 :seed="f.seed"
                 :miss="miss"
                 :body="kitBody"
+                :trim="kitTrim"
                 :rival="rivalBody"
                 @input="(input) => feed({ game: 'mouse', input })"
               />
@@ -229,6 +241,7 @@ onBeforeUnmount(() => {
                 :s="shown.s"
                 :miss="miss"
                 :body="kitBody"
+                :trim="kitTrim"
                 @click="feed({ game: 'tab', input: 'click' })"
               />
               <Forms
@@ -352,6 +365,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .layer { position: absolute; inset: 0; }
 .win { left: 50%; margin-left: -450px; top: 105px; width: 900px; height: 490px; display: flex; flex-direction: column; gap: 8px; padding: 12px 18px 14px; text-align: left; }
+.win:focus { outline: none; }
 .win.play { height: 426px; }
 .new { position: absolute; top: -10px; left: 14px; padding: 1px 6px; font-size: 12px; }
 .head { display: flex; align-items: center; gap: 12px; }

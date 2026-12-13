@@ -6,6 +6,7 @@
  */
 import { computed } from 'vue';
 import { artFiles } from '../../art/assets';
+import { lightness, pieceRim } from '../../engine/club/paint';
 
 const props = withDefaults(
   defineProps<{ fill: string; mini?: boolean; scale?: number; glow?: boolean; glowScale?: number; glowOpacity?: number | undefined }>(),
@@ -15,6 +16,9 @@ const base = import.meta.env.BASE_URL;
 const crest = `${base}${artFiles.iconCrest}`;
 /** Прозрачность свечения у основания (0..1): поддерживает плавный кроссфейд с тенью при перелёте флага. */
 const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (props.glow ? 1 : 0))));
+/** Контрастный кант полотна: на белой/светлой форме — графитовый, на тёмной — белый (Момент 6). */
+const flagRim = computed(() => pieceRim(props.fill));
+const isLight = computed(() => lightness(props.fill) > 0.55);
 </script>
 
 <template>
@@ -83,7 +87,7 @@ const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (p
     <path
       d="M7.5 9C20 5.5 33 13.5 52 9V38C33 42.5 20 34.5 7.5 38Z"
       :fill="fill"
-      stroke="#fff"
+      :stroke="flagRim"
       stroke-width="2"
       stroke-linejoin="round"
     />
@@ -92,6 +96,8 @@ const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (p
       cy="23.5"
       r="8.8"
       fill="#fff"
+      :stroke="isLight ? '#1f1f1f' : undefined"
+      :stroke-width="isLight ? 1.2 : undefined"
     />
     <image
       :href="crest"
@@ -118,7 +124,7 @@ const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (p
     <path
       d="M2.4 .6C7 -.4 12 2 19.4 .6V12.4C12 13.8 7 11.4 2.4 12.4Z"
       :fill="fill"
-      stroke="#fff"
+      :stroke="flagRim"
       stroke-width="1"
       stroke-linejoin="round"
     />
@@ -127,6 +133,8 @@ const glowAlpha = computed(() => Math.min(1, Math.max(0, props.glowOpacity ?? (p
       cy="6.5"
       r="3.9"
       fill="#fff"
+      :stroke="isLight ? '#1f1f1f' : undefined"
+      :stroke-width="isLight ? 0.6 : undefined"
     />
     <image
       :href="crest"

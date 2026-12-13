@@ -30,7 +30,7 @@ const props = defineProps<{
   /** Отделка надетой формы (кант вехи, звёзды, блик; 072 Т2, 3.4): рисуется на нашей рубашке в карточке стороны и на табло. */
   deco?: KitDeco | undefined;
   rivalKit: ClubKit;
-  us: { name: string; backName: string; backNumber: number };
+  us: { name: string; city?: string; backName: string; backNumber: number };
   rival: { name: string; city: string };
   /** Матч Кубка (068 Т6): эмблемы двух команд на табло и у сторон, короткое имя соперника на табло. */
   cup?: { ours: StoryArtKey; rival: StoryArtKey; rivalShort: string } | undefined;
@@ -218,6 +218,9 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
           :src="storyArtUrl(cup.ours)"
           alt=""
         ><br v-if="cup"><span class="role">{{ t.sides.us }}</span><br><b class="name">{{ us.name }}</b>
+        <template v-if="us.city">
+          <br><span class="city">{{ us.city }}</span>
+        </template>
         <slot name="us" />
       </figcaption>
     </figure>

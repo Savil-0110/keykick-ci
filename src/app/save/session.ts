@@ -409,6 +409,19 @@ export function createSession(deps: SessionDeps): Session {
       if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
       return done;
     },
+    async purgePlayers(pids) {
+      const done = await moved.purgePlayers(pids);
+      if (done.ok) await reload();
+      return done;
+    },
+    clearCopiesAndBin() {
+      return synced(moved.clearCopiesAndBin());
+    },
+    async wipeAll() {
+      const done = await moved.wipeAll();
+      if (done.ok) await reload();
+      return done;
+    },
   };
 
   const binApi = createBin({ store, defs, own: (pid) => hold?.kind === 'held' && holdPid === pid });

@@ -19,6 +19,8 @@ export interface ShopItem {
   price: number;
   from: number;
   state: ItemState;
+  /** Куплена ранее, но при ручном откате урока назад её ступень ещё не открыта (`cur < from`, Момент 22). */
+  waiting: boolean;
   /** Сколько монет не хватает (0, если хватает). */
   left: number;
 }
@@ -33,8 +35,9 @@ export interface ShopView {
 
 export function shopView(i: HomeInput): ShopView {
   const items = yard.catalog.map((c): ShopItem => {
-    const state: ItemState = i.bought.includes(c.id) ? 'bought' : i.cur < c.from ? 'later' : i.coins >= c.price ? 'can' : 'save';
-    return { id: c.id, name: c.name, price: c.price, from: c.from, state, left: Math.max(0, c.price - i.coins) };
+    const owned = i.bought.includes(c.id);
+    const state: ItemState = owned ? 'bought' : i.cur < c.from ? 'later' : i.coins >= c.price ? 'can' : 'save';
+    return { id: c.id, name: c.name, price: c.price, from: c.from, state, waiting: owned && i.cur < c.from, left: Math.max(0, c.price - i.coins) };
   });
   const d = dreamOf(i);
   const dream = d.kind === 'done' ? null : (items.find((x) => x.id === d.item) ?? null);
@@ -59,6 +62,21 @@ export function safeShopFrom(value: unknown): string {
   const path = value.split(/[?#]/, 1)[0];
   return path === '/shop' || path === '' ? '/home' : value;
 }
+
+/** 10 дворовых превью Лавки, перекрашиваемых в цвета клуба (Момент 20); 2 пары бутс (`boots-yard`, `boots-box`) сохраняют свои цвета. */
+export const SHOP_DECOR_IDS: ReadonlySet<string> = new Set([
+  'gate-sticker',
+  'center-circle',
+  'seats-club',
+  'net-flags',
+  'graffiti',
+  'drum',
+  'banner',
+  'garland',
+  'goal-anim',
+  'yard-whole',
+]);
+export const isShopDecorId = (id: string): boolean => SHOP_DECOR_IDS.has(id);
 
 /** Адрес Лавки с источником перехода из `ScreenHead`; для `/home` и самой Лавки лишний query не вешаем. */
 export function shopAddress(from: string): string {

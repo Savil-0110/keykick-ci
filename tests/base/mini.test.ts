@@ -1,7 +1,8 @@
 // Мини-футбол на экране (067 Т21): app/base/mini. Отдельный файл: finish.test.ts упёрся в 600 строк.
 import { describe, expect, it } from 'vitest';
-import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf } from '../../src/app/base/mini';
-import { startMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
+import cfg from '../../src/content/base.json';
+import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, holdRatio, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf } from '../../src/app/base/mini';
+import { shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
 import { baseDef, type Base } from '../../src/engine/base/section';
 import { schoolDef, type Tour } from '../../src/engine/school/section';
 
@@ -152,5 +153,23 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
       expect(match).toHaveLength(teamSize(cur));
     }
     expect(teamSize(17)).toBe(4);
+  });
+
+  it('К13 Момент 25: баланс base.json, ранний Пробел → earlySpace без отбора, holdRatio для кольца удержания', () => {
+    // Ловит: откат параметров Момента 25 в base.json, потеря подсказки earlySpace или неверный прогресс кольца holdRatio.
+    expect(cfg.mini.shotBase).toBe(0.55);
+    expect(cfg.mini.shotPerRank).toBe(0.06);
+    expect(cfg.mini.tactics.wing.shotBonus).toBe(0.08);
+    expect(cfg.mini.holdMs).toBe(5500);
+    expect(cfg.mini.foeMs).toBe(36000);
+    const s = startMini({ keys: ['а', 'о', 'л'], cur: 7, tactic: 'wing' }, 3, 1000);
+    expect(shotChance(s)).toBeCloseTo(0.55);
+    expect(shotChance({ ...s, prepared: true })).toBeCloseTo(0.63);
+    const next = stepMini(s, { kind: 'key', key: ' ' }, 1500);
+    expect(next.steals).toBe(0);
+    expect(miniEvent(s, next, ' ')).toBe('earlySpace');
+    expect(holdRatio(s, 1000)).toBe(1);
+    expect(holdRatio(s, 1000 + 2750)).toBeCloseTo(0.5);
+    expect(holdRatio(s, 1000 + 6000)).toBe(0);
   });
 });

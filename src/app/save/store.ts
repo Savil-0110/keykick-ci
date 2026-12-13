@@ -259,6 +259,50 @@ export function createStore(opts: StoreOptions): Store {
       return { ok: true, value };
     },
 
+    clearCopies(pid) {
+      if (pid === undefined) return copies.dropAll();
+      if (!validPid(pid)) return { ok: true, value: 0 };
+      let removed = 0;
+      for (let n = 1; n <= RING; n++) {
+        const k = copies.key(pid, n);
+        if (!kv.read(k).ok) continue;
+        if (!kv.remove(k).ok) return { ok: false, err: 'denied' };
+        removed++;
+      }
+      return { ok: true, value: removed };
+    },
+
+    purgePlayer(pid) {
+      if (!validPid(pid)) return { ok: true };
+      if (busy.has(pid)) return { ok: false, err: 'busy' };
+      const pKey = playerKey(pid);
+      if (kv.read(pKey).ok && !kv.remove(pKey).ok) return { ok: false, err: 'denied' };
+      const tKey = trashKey(pid);
+      if (kv.read(tKey).ok) kv.remove(tKey);
+      copies.drop(pid);
+      quar.drop(pid);
+      readOnly.delete(pid);
+      unbacked.delete(pid);
+      brokenRaw.delete(pid);
+      return { ok: true };
+    },
+
+    wipeAll() {
+      const listed = kv.keys(p);
+      if (!listed.ok) return listed;
+      for (const k of listed.value) {
+        if (!kv.remove(k).ok) return { ok: false, err: 'denied' };
+      }
+      session?.remove(sessionTabKey);
+      readOnly.clear();
+      busy.clear();
+      unbacked.clear();
+      brokenRaw.clear();
+      deviceNewer = false;
+      deviceBroken = undefined;
+      return { ok: true };
+    },
+
     quarantined(owner) {
       return quar.list(owner);
     },

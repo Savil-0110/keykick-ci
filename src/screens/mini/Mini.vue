@@ -7,7 +7,7 @@
  */
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { clubOf, isRecord, lessonLetters, wornOf } from '../../app/base/play';
-import { clockAt, finishMini, freezeClock, freshClock, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf, type MiniEvent, type MiniStand } from '../../app/base/mini';
+import { clockAt, finishMini, freezeClock, freshClock, holdRatio, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf, type MiniEvent, type MiniStand } from '../../app/base/mini';
 import { fill, rivalName } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { ENTER_DELAY } from '../../components/panel/focusCycle';
@@ -56,7 +56,7 @@ function advance(inp: { kind: 'tick' } | { kind: 'key'; key: string }, real: num
   const next = stepMini(s, inp, at);
   const flash = tacticFlash(s, next);
   if (flash !== null) tacticPulse.value = { id: flash, at };
-  const ev = miniEvent(s, next);
+  const ev = miniEvent(s, next, inp.kind === 'key' ? inp.key : undefined);
   if (ev !== null) event.value = ev;
   else if (inp.kind === 'key') event.value = null;
   clock = freezeClock(clock, real, pauseOf(ev));
@@ -141,7 +141,10 @@ const title = computed(() => `${ru.base.fun.mini.name} ${sizeText.value}`);
 const foeName = computed(() => rivalName(rival.value.street));
 const score = computed(() => `${game.value?.us ?? 0} : ${game.value?.them ?? 0}`);
 const partners = computed(() => team.value.filter((_, i) => i !== holder.value));
-const hint = computed(() => (event.value !== null ? t.events[event.value] : atGoal.value ? t.atGoal : t.hint));
+const forwardKey = computed(() => team.value[team.value.length - 1] ?? '');
+const earlyHint = computed(() => (event.value === 'earlySpace' ? fill(t.events.earlySpace, { key: forwardKey.value }) : null));
+const hint = computed(() => (earlyHint.value !== null ? earlyHint.value : event.value !== null ? t.events[event.value] : atGoal.value ? t.atGoal : t.hint));
+const holdLeft = computed(() => (phase.value === 'play' && game.value !== null ? holdRatio(game.value, now.value) : undefined));
 const flashText = computed(() => {
   const pulse = tacticPulse.value;
   return pulse !== null && now.value - pulse.at < 1600 ? t.tactic.flash[pulse.id] : null;
@@ -170,6 +173,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
       :built="built"
       :gold="gold"
       :ours="worn.kit.body"
+      :trim="worn.kit.trim"
       :rival="rivalColor"
       @select="picked = $event"
       @go="goMatch"
@@ -188,6 +192,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
           :holder="0"
           :zone="false"
           :ours="worn.kit.body"
+          :trim="worn.kit.trim"
           :ink="ink"
           :rival="rivalColor"
         />
@@ -248,8 +253,10 @@ const streakNow = computed(() => end.value?.score ?? 0);
           :zone="atGoal"
           :prepared="game.prepared"
           :ours="worn.kit.body"
+          :trim="worn.kit.trim"
           :ink="ink"
           :rival="rivalColor"
+          :hold-left="holdLeft"
         />
         <p
           v-if="flashText"
@@ -257,6 +264,13 @@ const streakNow = computed(() => end.value?.score ?? 0);
           role="status"
         >
           {{ flashText }}
+        </p>
+        <p
+          v-else-if="earlyHint"
+          class="early-hint"
+          role="status"
+        >
+          {{ earlyHint }}
         </p>
       </div>
       <KitPanel
@@ -353,6 +367,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
 .row.start { grid-template-columns: 524px 1fr; height: 476px; }
 .field { position: relative; aspect-ratio: 800 / 476; overflow: hidden; border-radius: 18px; background: #1f2242; box-shadow: inset 0 0 0 1.5px var(--border), 0 10px 22px rgb(0 0 0 / 0.35); }
 .tactic-flash { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; border-radius: 18px; background: #1d7a43; color: #fff; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
+.early-hint { position: absolute; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; border-radius: 16px; background: rgb(21 24 48 / 0.9); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45); color: #fff; font-size: 15px; font-weight: 700; text-align: center; white-space: nowrap; }
 .start .field { aspect-ratio: auto; }
 .side { position: relative; box-sizing: border-box; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; opacity: 0.95; overflow: hidden; }
 h2 { margin: 0; font-size: 20px; font-weight: 800; }

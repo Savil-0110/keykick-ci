@@ -4,7 +4,7 @@
  * итог матча и рекорд. Чистые функции: часы, зерно, день и разделы приходят снаружи. Правил здесь нет: пас, удар, отбор — в движке; рекорд — `finishGame`.
  */
 import cfg from '../../content/base.json';
-import { TACTIC_IDS, beginMini, openTactics, scoreMini, startMini, type MiniState, won } from '../../engine/base/games/mini';
+import { TACTIC_IDS, atGoal, beginMini, holdLimit, openTactics, scoreMini, startMini, type MiniState, won } from '../../engine/base/games/mini';
 import { lastNumbered } from '../../engine/school/order';
 import { schoolDef, type School } from '../../engine/school/section';
 import { fingerOf, rank, type FormState } from '../../engine/form/rank';
@@ -51,14 +51,22 @@ export function startMatch(sections: Sections, save: Save): number {
 export const matchLength = (): string => mmss(cfg.mini.matchMs);
 export const matchLeft = (s: MiniState, t: number): string => mmss(Math.max(0, cfg.mini.matchMs - (t - s.startedAt)) + 999);
 
-/** Что случилось на шаге: гол наших, гол соперника, мяч отобрали, удар взял вратарь; ничего заметного — `null`. */
-export type MiniEvent = 'goal' | 'foeGoal' | 'steal' | 'saved';
-export function miniEvent(prev: MiniState, next: MiniState): MiniEvent | null {
+/** Что случилось на шаге: гол наших, гол соперника, мяч отобрали, удар взял вратарь, ранний Пробел; ничего заметного — `null`. */
+export type MiniEvent = 'goal' | 'foeGoal' | 'steal' | 'saved' | 'earlySpace';
+export function miniEvent(prev: MiniState, next: MiniState, key?: string): MiniEvent | null {
   if (next.us > prev.us) return 'goal';
   if (next.them > prev.them) return 'foeGoal';
   if (next.steals > prev.steals) return 'steal';
   if (next.shots > prev.shots) return 'saved';
+  if (key === ' ' && !atGoal(prev)) return 'earlySpace';
   return null;
+}
+
+/** Доля оставшегося времени удержания мяча у текущего игрока (0…1) для кольца до отбора (Момент 25, 13.12). */
+export function holdRatio(s: MiniState, t: number): number {
+  const limit = holdLimit(s, s.holder);
+  if (limit <= 0) return 0;
+  return Math.max(0, Math.min(1, 1 - (t - s.since) / limit));
 }
 
 /** Момент, когда выбранная тактика заметно сработала (067-Р285); Фланг вспыхивает на пасе крайнему (067-Р289). */

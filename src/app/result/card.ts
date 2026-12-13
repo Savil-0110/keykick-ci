@@ -20,6 +20,8 @@ export interface ResultCardModel {
   title: string;
   /** Звёзды этого матча (0…3); `null` — блока звёзд нет («Застрял»). */
   stars: number | null;
+  /** Сколько из звёзд матча новые (не было в рекорде урока): их рисуем ярче (StarIcon kind=new). */
+  newStars: number;
   /** Строка справа от заголовка («Застрял»): счёт и чего не хватило. */
   side: string;
   stats: { acc: string; cpm: string } | null;
@@ -95,6 +97,7 @@ export function cardOf(v: ResultView, ctx: CardCtx = {}): ResultCardModel {
       kind,
       title,
       stars: null,
+      newStars: 0,
       side: `${v.total.me} : ${v.total.opp}${goalLine(v.missing) === '' ? '' : ` · ${goalLine(v.missing)}`}`,
       stats: null,
       record: null,
@@ -113,6 +116,7 @@ export function cardOf(v: ResultView, ctx: CardCtx = {}): ResultCardModel {
     kind,
     title,
     stars: v.stars,
+    newStars: v.passed ? v.newStars : 0,
     side: '',
     stats: { acc: percent(v.permille), cpm: String(v.cpm) },
     record: recordOf(v),

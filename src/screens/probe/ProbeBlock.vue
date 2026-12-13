@@ -5,41 +5,127 @@
  * Запись — `transfer.setSections`: замок, копия прежнего, проверка конверта. Чанк подключает `ParentScreen` под `__NEXT_TOOLS__`;
  * в выпуск блок не входит (ворота `tools/site-gate.mjs`). На стенде кадров блока нет (решает `ParentScreen`): кадры страницы родителя — как на макете.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useSession } from '../../app/save/session';
 import { loadFixture } from '../frame/frameFixture';
 import { asFrame, KEEP } from './asFrame';
 import KeyButton from '../../components/kit/KeyButton.vue';
-import { CUP_STATES, defaultDay, presetPatch, type CupState } from '../../engine/probe/preset';
+import StarIcon from '../../components/kit/StarIcon.vue';
+import {
+  CUP_STATES,
+  STORY_MODES,
+  defaultCounters,
+  defaultDay,
+  presetPatch,
+  totalStars,
+  type CupState,
+  type StoryMode,
+} from '../../engine/probe/preset';
 import { ru } from '../../i18n/ru';
 import { probe as t } from '../../i18n/ru/probe';
 import { ProbeReport } from './report';
 
-const props = defineProps<{ pid: string; order: readonly string[]; names: Readonly<Record<string, string>> }>();
+const props = defineProps<{ pid: string; playersCount?: number; order: readonly string[]; names: Readonly<Record<string, string>> }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const session = useSession();
 
 const lesson = ref(1);
 const stars = ref<0 | 1 | 2 | 3>(3);
-const coins = ref(500);
-const fans = ref(0);
+const cup = ref<CupState>('none');
+const story = ref<StoryMode>('by-lesson');
+const grade = ref<number | null>(null);
+const GRADES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
+const initCounters = defaultCounters(1, 'none');
+const coins = ref(initCounters.coins);
+const fans = ref(initCounters.fans);
+const coinsEdited = ref(false);
+const fansEdited = ref(false);
 const day = ref(defaultDay(1));
 const dayEdited = ref(false);
 const todayN = ref(0);
-const cup = ref<CupState>('none');
 const bought = ref(false);
 const busy = ref(false);
 const code = ref('');
 const note = ref('');
 const ok = ref(false);
 
+type CleanKind = 'resetClub' | 'deletePlayer' | 'deleteOthers' | 'clearCopiesBin' | 'wipeAll';
+const cleanAsk = ref<CleanKind | null>(null);
+const root = ref<HTMLElement | null>(null);
+
+const totalLessons = computed(() => (props.order.length > 0 ? props.order.length : 32));
+const starInfo = computed(() => totalStars(lesson.value, stars.value, totalLessons.value));
+const hasOthers = computed(() => (props.playersCount ?? 0) > 1 && props.pid !== '');
+
 /** Уроки списка: «N. название», последняя строка — «Двор пройден». */
 const lessons = computed(() => [...props.order.map((id, i) => `${i + 1}. ${props.names[id] ?? id}`), t.lessonAll]);
-// день идёт за уроком, пока его не меняли руками (образец кадров — 0,55 дня на урок)
-watch(lesson, (n) => {
+
+// день, монеты и болельщики идут за уроком и Кубком, пока их не меняли руками (Момент 4, 13.12)
+watch([lesson, cup, totalLessons], ([n, c, all]) => {
   if (!dayEdited.value) day.value = defaultDay(n);
+  const next = defaultCounters(n, c, all);
+  if (!coinsEdited.value) coins.value = next.coins;
+  if (!fansEdited.value) fans.value = next.fans;
 });
+
+function resetCoins(): void {
+  coinsEdited.value = false;
+  coins.value = defaultCounters(lesson.value, cup.value, totalLessons.value).coins;
+}
+
+function resetFans(): void {
+  fansEdited.value = false;
+  fans.value = defaultCounters(lesson.value, cup.value, totalLessons.value).fans;
+}
+
+async function askClean(kind: CleanKind): Promise<void> {
+  cleanAsk.value = kind;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>('[data-probe="clean-dialog"] [data-cancel]')?.focus();
+}
+
+async function runClean(): Promise<void> {
+  const kind = cleanAsk.value;
+  if (kind === null || busy.value) return;
+  cleanAsk.value = null;
+  busy.value = true;
+  try {
+    if (kind === 'resetClub') {
+      if (props.pid === '') return;
+      const res = await session.transfer.setSections(props.pid, {}, []);
+      ok.value = res.ok;
+      note.value = res.ok ? t.cleanup.done.resetClub : refusal(res);
+    } else if (kind === 'deletePlayer') {
+      if (props.pid === '') return;
+      const res = await session.transfer.purgePlayers([props.pid]);
+      ok.value = res.ok;
+      note.value = res.ok ? t.cleanup.done.deletePlayer : refusal(res);
+    } else if (kind === 'deleteOthers') {
+      const here = session.transfer.here();
+      const others = [...here.players.map((e) => e.pid), ...here.stuck.map((s) => s.pid)].filter((id) => id !== props.pid);
+      if (others.length === 0) {
+        ok.value = true;
+        note.value = t.cleanup.noOthers;
+        return;
+      }
+      const res = await session.transfer.purgePlayers(others);
+      ok.value = res.ok;
+      note.value = res.ok ? t.cleanup.done.deleteOthers : refusal(res);
+    } else if (kind === 'clearCopiesBin') {
+      const res = session.transfer.clearCopiesAndBin();
+      ok.value = res.ok;
+      note.value = res.ok ? t.cleanup.done.clearCopiesBin : t.failed;
+    } else {
+      const res = await session.transfer.wipeAll();
+      ok.value = res.ok;
+      note.value = res.ok ? t.cleanup.done.wipeAll : t.failed;
+    }
+    emit('changed');
+  } finally {
+    busy.value = false;
+  }
+}
 
 /** Отказ записи → строка итога. */
 function refusal(res: { why: string; name?: string }): string {
@@ -69,7 +155,7 @@ async function once(write: () => Promise<boolean>): Promise<void> {
 const put = (): Promise<void> =>
   once(async () => {
     const patch = presetPatch(
-      { lesson: lesson.value, stars: stars.value, coins: coins.value, fans: fans.value, day: day.value, todayN: todayN.value, cup: cup.value, bought: bought.value },
+      { lesson: lesson.value, stars: stars.value, coins: coins.value, fans: fans.value, day: day.value, todayN: todayN.value, cup: cup.value, bought: bought.value, story: story.value, grade: grade.value },
       { order: props.order, dayAgo: (ago) => new Date(Date.now() - ago * 86400e3).toLocaleDateString('sv-SE'), now: Date.now() },
     );
     const res = await session.transfer.setSections(props.pid, patch, ['club']);
@@ -89,7 +175,11 @@ const putFrame = (keepCup: boolean): Promise<void> =>
 </script>
 
 <template>
-  <section class="pa-blk pr">
+  <section
+    ref="root"
+    class="pa-blk pr"
+    @keydown.esc="cleanAsk = null"
+  >
     <details
       open
       class="pr-det"
@@ -131,6 +221,8 @@ const putFrame = (keepCup: boolean): Promise<void> =>
             <select
               v-model.number="stars"
               class="pr-in"
+              :disabled="starInfo.passed === 0"
+              data-probe="stars"
             >
               <option
                 v-for="(label, n) in t.starsOpt"
@@ -138,6 +230,13 @@ const putFrame = (keepCup: boolean): Promise<void> =>
                 :value="n"
               >{{ label }}</option>
             </select>
+            <span
+              class="pr-sub"
+              data-probe="stars-sum"
+            >
+              <template v-if="starInfo.passed === 0">0 {{ ru.match.status.of }} {{ starInfo.max }} <StarIcon :size="14" /> — {{ t.noPassed }}</template>
+              <template v-else>= {{ starInfo.earned }} {{ ru.match.status.of }} {{ starInfo.max }} <StarIcon :size="14" /></template>
+            </span>
           </label>
           <label class="pa-fld">{{ ru.frame.menu.cup }}
             <select
@@ -152,20 +251,42 @@ const putFrame = (keepCup: boolean): Promise<void> =>
               >{{ t.cupOpt[c] }}</option>
             </select>
           </label>
-          <label class="pa-fld">{{ ru.start.lost.coins }}
+          <label class="pa-fld">
+            <span class="pr-head">{{ ru.start.lost.coins }}
+              <button
+                v-if="coinsEdited"
+                type="button"
+                class="pr-reset"
+                data-probe="reset-coins"
+                @click.prevent="resetCoins"
+              >{{ t.byLesson }}</button>
+            </span>
             <input
               v-model.number="coins"
               class="pr-in"
               type="number"
               min="0"
+              data-probe="coins"
+              @input="coinsEdited = true"
             >
           </label>
-          <label class="pa-fld">{{ t.fans }}
+          <label class="pa-fld">
+            <span class="pr-head">{{ t.fans }}
+              <button
+                v-if="fansEdited"
+                type="button"
+                class="pr-reset"
+                data-probe="reset-fans"
+                @click.prevent="resetFans"
+              >{{ t.byLesson }}</button>
+            </span>
             <input
               v-model.number="fans"
               class="pr-in"
               type="number"
               min="0"
+              data-probe="fans"
+              @input="fansEdited = true"
             >
           </label>
           <label class="pa-fld">{{ ru.parent.facts.days }}
@@ -184,6 +305,33 @@ const putFrame = (keepCup: boolean): Promise<void> =>
               type="number"
               min="0"
             >
+          </label>
+          <label class="pa-fld">{{ ru.school.grade.label }}
+            <select
+              v-model="grade"
+              class="pr-in"
+              data-probe="grade"
+            >
+              <option :value="null">{{ ru.school.grade.unset }}</option>
+              <option
+                v-for="g in GRADES"
+                :key="g"
+                :value="g"
+              >{{ g }}</option>
+            </select>
+          </label>
+          <label class="pa-fld">{{ t.story }}
+            <select
+              v-model="story"
+              class="pr-in"
+              data-probe="story"
+            >
+              <option
+                v-for="m in STORY_MODES"
+                :key="m"
+                :value="m"
+              >{{ t.storyOpt[m] }}</option>
+            </select>
           </label>
         </div>
         <label class="pr-check"><input
@@ -238,6 +386,94 @@ const putFrame = (keepCup: boolean): Promise<void> =>
           {{ note }}
         </p>
       </template>
+      <div class="pr-clean">
+        <p class="pa-hint">
+          {{ t.cleanup.title }}
+        </p>
+        <div class="pa-row">
+          <KeyButton
+            md
+            quiet
+            :state="busy || pid === '' ? 'off' : undefined"
+            data-probe="clean-reset-club"
+            @click="askClean('resetClub')"
+          >
+            {{ t.cleanup.resetClub }}
+          </KeyButton>
+          <KeyButton
+            md
+            quiet
+            :state="busy || pid === '' ? 'off' : undefined"
+            data-probe="clean-delete-player"
+            @click="askClean('deletePlayer')"
+          >
+            {{ ru.parent.players.delete }}
+          </KeyButton>
+          <KeyButton
+            md
+            quiet
+            :state="busy || !hasOthers ? 'off' : undefined"
+            data-probe="clean-delete-others"
+            @click="askClean('deleteOthers')"
+          >
+            {{ t.cleanup.deleteOthers }}
+          </KeyButton>
+          <KeyButton
+            md
+            quiet
+            :state="busy ? 'off' : undefined"
+            data-probe="clean-copies-bin"
+            @click="askClean('clearCopiesBin')"
+          >
+            {{ t.cleanup.clearCopiesBin }}
+          </KeyButton>
+          <KeyButton
+            md
+            quiet
+            class="pa-redline"
+            :state="busy ? 'off' : undefined"
+            data-probe="clean-wipe-all"
+            @click="askClean('wipeAll')"
+          >
+            {{ t.cleanup.wipeAll }}
+          </KeyButton>
+        </div>
+        <div
+          v-if="cleanAsk !== null"
+          class="pa-flow"
+          role="alertdialog"
+          data-probe="clean-dialog"
+        >
+          <p>{{ t.cleanup.ask[cleanAsk] }}</p>
+          <div class="pa-row">
+            <KeyButton
+              md
+              class="pa-red"
+              :state="busy ? 'off' : undefined"
+              data-probe="clean-yes"
+              @click="runClean"
+            >
+              {{ t.cleanup.yes }}
+            </KeyButton>
+            <KeyButton
+              md
+              quiet
+              data-cancel
+              @click="cleanAsk = null"
+            >
+              {{ ru.start.club.cancel }}
+            </KeyButton>
+          </div>
+        </div>
+      </div>
+      <p
+        v-if="note && (pid === '' || order.length === 0)"
+        class="pa-note"
+        :class="{ 'pr-bad': !ok }"
+        role="status"
+      >
+        {{ note }}
+      </p>
       <component :is="ProbeReport" />
     </details>
   </section>
@@ -253,7 +489,11 @@ const putFrame = (keepCup: boolean): Promise<void> =>
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 4px 14px; }
 .pr-in { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--paper-border); border-radius: 10px; background: var(--paper-field); color: inherit; font: inherit; }
 .pa-fld { font-weight: 700; font-size: 12px; }
+.pr-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.pr-reset { padding: 0 6px; border: 1px solid var(--paper-border); border-radius: 6px; background: var(--paper-note); color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.pr-sub { font-weight: 400; color: #555; font-size: 12px; }
 .pr-code { width: 140px; }
 .pr-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; font-weight: 700; }
+.pr-clean { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--paper-border); }
 .pr-bad { border: 2px solid var(--paper-wrong); }
 </style>
