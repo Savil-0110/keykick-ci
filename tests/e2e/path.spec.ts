@@ -454,7 +454,7 @@ test('4.4: латинская f на ожидаемой русской А — п
   await expect(current).toHaveText('а')
 
   const before = await cursorPos(page)
-  await expect(page.locator('.status .reserve .b')).toHaveCount(3)
+  await expect(page.locator('.status .reserve .b, .status .reserve .save-dot')).toHaveCount(3)
   await pressPhysical(cdp, 'f', 'KeyF')
   await expect(hint).toHaveText(ru.match.status.layout)
   await expect(hint).toBeVisible()

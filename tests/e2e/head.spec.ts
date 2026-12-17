@@ -147,6 +147,8 @@ test('К13 067 Т22: на модальном приветствии /start Tab �
   expect(await greeting.ariaSnapshot()).toContain(`- switch "${ru.sound.all}"`)
   await expect(all).toHaveAttribute('aria-checked', 'true')
   await page.keyboard.press('Tab')
+  await expect(menu.getByRole('button', { name: ru.sound.levels })).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(all).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(all).toHaveAttribute('aria-checked', 'false')
@@ -159,8 +161,8 @@ test('К13 067 Т22: на модальном приветствии /start Tab �
   await expect(next).toBeFocused() // из разрешённого звука цикл возвращается в окно
 })
 
-test('К13 067 Т22: особая шапка на шагах /start, белая обводка, приветствие и обычная шапка на /home', async ({ page }) => {
-  // Ловит: потерю логотипа/звука, возврат nav или PlayerMenu, открытие HeadWindows по `?win=`, золотую обводку и потерю реплики тренера.
+test('К13 067 Т22: особая шапка на шагах /start, золотая кайма (Момент 8), приветствие и обычная шапка на /home', async ({ page }) => {
+  // Ловит: потерю логотипа/звука, возврат nav или PlayerMenu, открытие HeadWindows по `?win=`, потерю золотой каймы #f4c24a и реплики тренера.
   await page.goto('./#/start?win=club')
   const fresh = page.getByRole('dialog', { name: ru.start.fresh.title })
   await expect(fresh).toBeVisible()
@@ -187,16 +189,13 @@ test('К13 067 Т22: особая шапка на шагах /start, белая 
   const pick = page.getByRole('button', { name: ru.start.coach.pick })
   const shadowOf = () => pick.evaluate((el) => getComputedStyle(el).boxShadow)
   const normalShadow = await shadowOf()
-  expect(normalShadow).toContain('rgb(255, 255, 255)')
-  expect(normalShadow).not.toContain('rgb(244, 194, 74)')
+  expect(normalShadow).toContain('rgb(244, 194, 74)')
   await pick.focus()
   await page.keyboard.press('Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(pick).toBeFocused()
   expect(await pick.evaluate((el) => el.matches(':focus-visible'))).toBe(true)
-  const focusShadow = await shadowOf()
-  expect(focusShadow).toContain('rgb(255, 255, 255)')
-  expect(focusShadow).not.toContain('rgb(244, 194, 74)')
+  await expect.poll(shadowOf).toContain('rgb(255, 246, 224)')
   expect(await pick.evaluate((el) => getComputedStyle(el).outlineColor)).toBe('rgb(255, 255, 255)')
 
   await pick.click()

@@ -67,7 +67,7 @@ const t = ru.match;
     </span>
     <span
       v-if="warn"
-      class="hint warn-hint"
+      class="hint warn-hint layout-hint"
       role="status"
     >{{ warn }}</span>
     <span
