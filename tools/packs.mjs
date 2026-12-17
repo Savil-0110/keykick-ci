@@ -54,9 +54,14 @@ export function readManifests(packsDir) {
     .map((name) => ({ ...JSON.parse(fs.readFileSync(path.join(packsDir, name, 'pack.json'), 'utf8')), dir: path.join(packsDir, name) }));
 }
 
-/** Файлы пакета, которые нужны загрузчику: манифест, уроки, тексты — пути внутри папки пакета. */
+/** Файлы пакета, которые нужны загрузчику: манифест, уроки, тексты и необязательные рецепты — пути внутри папки пакета. */
 export function packFiles(manifest) {
-  return ['pack.json', manifest.files.lessons, ...Object.values(manifest.files.text)];
+  return [
+    'pack.json',
+    manifest.files.lessons,
+    ...Object.values(manifest.files.text),
+    ...(manifest.files.recipes ? [manifest.files.recipes] : []),
+  ];
 }
 
 /** Указатель `packs/index.json`: «id → ревизия» отобранных пакетов. */

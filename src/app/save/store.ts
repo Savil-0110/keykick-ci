@@ -259,6 +259,11 @@ export function createStore(opts: StoreOptions): Store {
       return { ok: true, value };
     },
 
+    dropSlot(pid, slot) {
+      if (!validPid(pid)) return { ok: true };
+      return copies.dropSlot(pid, slot);
+    },
+
     clearCopies(pid) {
       if (pid === undefined) return copies.dropAll();
       if (!validPid(pid)) return { ok: true, value: 0 };

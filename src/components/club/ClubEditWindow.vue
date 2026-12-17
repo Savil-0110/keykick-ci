@@ -107,6 +107,7 @@ function number(e: Event): void {
         <ClubRow
           v-if="firstRun"
           :label="ru.school.grade.label"
+          as="div"
         >
           <div
             class="gchips"
@@ -127,8 +128,13 @@ function number(e: Event): void {
               {{ g }}
             </button>
           </div>
-          <span class="ghint">{{ ru.school.grade.hint }}</span>
         </ClubRow>
+        <p
+          v-if="firstRun"
+          class="ghint"
+        >
+          {{ ru.school.grade.hint }}
+        </p>
         <p
           v-if="problems.includes('name')"
           class="note bad"
@@ -230,7 +236,8 @@ function number(e: Event): void {
   outline: 3px solid var(--text); /* выбранная — белая кайма (Э2К.36), не золотая: ТАБУ */
   outline-offset: 1px;
 }
-.warn {
+.warn,
+.ghint {
   margin: 0;
   font-size: 12px;
   line-height: 1.2;
@@ -242,12 +249,15 @@ function number(e: Event): void {
   color: var(--error);
 }
 .gchips {
-  display: flex;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 4px;
 }
 .gchip {
   box-sizing: border-box;
-  width: 30px;
+  width: 100%;
   height: 30px;
   border: 1.5px solid #2b2f72;
   border-radius: 8px;
@@ -265,9 +275,11 @@ function number(e: Event): void {
   border-color: #fff;
   outline: none;
 }
-.ghint {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
+@media (hover: hover) {
+  .tile:not(.sel):hover,
+  .gchip:not(.sel):hover {
+    border-color: var(--text);
+    background: #25285e;
+  }
 }
 </style>

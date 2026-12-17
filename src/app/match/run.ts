@@ -6,11 +6,13 @@
 import { parseDictionary } from '../../engine/plan/dictionary';
 import { parseLessons } from '../../engine/plan/parseLessons';
 import type { CourseLesson, Dictionary } from '../../engine/plan/lesson';
-import { idleMatch, snapshotRules, soften, step, type Effect, type MatchEvent, type MatchRules, type MatchState, type RunningMatch, type StartEvent } from '../../engine/match';
+import { idleMatch, methodSettings, snapshotRules, soften, step, type Effect, type MatchEvent, type MatchRules, type MatchState, type RunningMatch, type StartEvent } from '../../engine/match';
 import dictionaryRaw from '../../content/dictionary.json';
 import type { Pack } from '../../content/schema/pack';
+import { ruCourseDef } from '../../engine/course/section';
+import type { CourseProgress } from '../../engine/course/reconcile';
 import { keymap } from '../../engine/typing/layouts';
-import { matchDef } from '../../engine/match/section';
+import { matchDef, type MatchSettings } from '../../engine/match/section';
 
 export type Overlay = 'none' | 'pause' | 'quit' | 'help';
 
@@ -50,10 +52,19 @@ export function startRun(start: StartEvent): { run: Run; effects: Effect[] } {
   return { run: { start, state: out.state, events: [], overlay: 'none', below: 'none' }, effects: out.effects };
 }
 
-/** Обычный матч из разделов текущего игрока: тот же старт, который запускает экран, без кадровой подстановки. */
-export function prepareLessonRun(lesson: CourseLesson, seed: number, sections: Readonly<Record<string, { data: unknown } | undefined>>): Run {
-  const saved = (sections[matchDef.name]?.data as Partial<MatchRules> | undefined) ?? matchDef.empty();
-  return startRun(buildStart(lesson, seed, dictionaryOf(), saved)).run;
+/** Обычный матч из разделов текущего игрока: методические пороги урока (пока родитель не включил `custom`) и номер попытки (073 Т1). При возвращении после паузы ≥ 5 дней (`comeback`) разминка сохраняется. */
+export function prepareLessonRun(
+  lesson: CourseLesson,
+  seed: number,
+  sections: Readonly<Record<string, { data: unknown } | undefined>>,
+  comeback = false,
+): Run {
+  const saved = sections[matchDef.name]?.data as MatchSettings | undefined;
+  const rules = saved?.custom ? saved : methodSettings(lesson);
+  const course = sections[ruCourseDef.name]?.data as CourseProgress | undefined;
+  const attempt = course?.lessons[lesson.id]?.tries ?? 0;
+  const ready: CourseLesson = attempt > 0 && !comeback ? { ...lesson, attempt, warmup: 0 } : { ...lesson, attempt };
+  return startRun(buildStart(ready, seed, dictionaryOf(), rules)).run;
 }
 
 /** Событие движку. Под окном печать и тики не идут (М1): «Второй тайм» и ответ на пенальти — тоже. */

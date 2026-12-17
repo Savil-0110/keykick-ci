@@ -24,6 +24,8 @@ export interface Copies {
    * ценой старших копий: запись идёт, а не `quota` на каждую попытку (063, долг 060).
    */
   put(pid: string, raw: string): Done<CopyErr>;
+  /** Стирает один слот копии (`1…3`) и сдвигает оставшиеся вверх (`c2→c1, c3→c2`), без дыр в нумерации (Момент 10, 17.12). */
+  dropSlot(pid: string, slot: 1 | 2 | 3): Done<'denied'>;
   /** Стирает все копии игрока (хвосты корзины). */
   drop(pid: string): void;
   /** Стирает все копии c1…c3 всех игроков устройства (Момент 5, 13.12). */
@@ -96,6 +98,28 @@ export function createCopies(kv: KeyValue, p: string): Copies {
       const done = writeRelieved(key(pid, 1), raw, pid);
       if (!done.ok) return { ok: false, err: done.err === 'quota' ? 'quota' : 'denied' };
       trim(pid);
+      return { ok: true };
+    },
+    dropSlot(pid, slot) {
+      const existing = new Map<number, string>();
+      for (let n = 1; n <= RING; n++) {
+        const got = kv.read(key(pid, n));
+        if (got.ok) existing.set(n, got.value);
+        else if (got.err !== 'absent') return { ok: false, err: 'denied' };
+      }
+      const keep: string[] = [];
+      for (let n = 1; n <= RING; n++) {
+        if (n !== slot && existing.has(n)) keep.push(existing.get(n)!);
+      }
+      for (let i = 0; i < keep.length; i++) {
+        const target = i + 1;
+        const val = keep[i]!;
+        if (existing.get(target) === val) continue;
+        if (!kv.write(key(pid, target), val).ok) return { ok: false, err: 'denied' };
+      }
+      for (let n = keep.length + 1; n <= RING; n++) {
+        if (existing.has(n) && !kv.remove(key(pid, n)).ok) return { ok: false, err: 'denied' };
+      }
       return { ok: true };
     },
     drop(pid) {

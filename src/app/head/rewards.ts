@@ -1,28 +1,44 @@
 /**
- * Окно «Награды Двора» (072 Т53, лист П18, кадры Э9.09–12): из `milestonesView` (движок: пороги, состояния, остаток) собирает то, что рисует окно —
- * витрину «Следующая награда» выбранной шкалы и сетку 3×3 (7 вех звёзд, затем 2 вехи болельщиков). Чистая: тексты из `ru.rewards`, ничего не считает сама.
- * Звёзды — одна «следующая» веха на шкалу; на шкале выбранной вкладки она подсвечена (`focus`), на другой — просто закрыта.
+ * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6): из `milestonesView` собирает
+ * сетку 3×3 (7 вех звёзд, затем 2 вехи болельщиков), данные инспектора 1:1 для любой выбранной карточки,
+ * защиту от петли `Esc` (`safeAwardsFrom`) и мягкий редирект старых ссылок `?win=stars|fans`.
  */
+import type { LocationQueryRaw } from 'vue-router';
 import type { ArtKey } from '../../art/assets';
-import type { FanStepId, MilestonesView, StarStepId } from '../../engine/home/milestones';
+import type { FanStep, FanStepId, MilestonesView, StarStep, StarStepId } from '../../engine/home/milestones';
 import { ru } from '../../i18n/ru';
 import { fill } from '../home/texts';
+import { withWindow } from './windows';
 
 export type RewardTab = 'stars' | 'fans';
-/** Что нарисовать в окошке: форма клуба (`prize` — призовая форма, иначе клубная; `stars` — порог знака вехи), объёмная звезда или картинка. */
-export type Thumb = { kind: 'shirt'; prize: string | null; stars: number } | { kind: 'star'; star: 'full' | 'new' } | { kind: 'art'; art: ArtKey };
 
-export interface RewardTile {
-  id: string;
-  scale: RewardTab;
-  /** Число на значке: порог звёзд или болельщиков (звезду и значок толпы рисует вид). */
-  badge: string;
-  name: string;
-  where: string;
-  foot: string;
-  mode: 'done' | 'focus' | 'locked';
-  thumb: Thumb;
+/** Стенд кадров для `#/awards` (лежит в `app/head/`, чтобы `FrameStand.vue` не импортировал из `screens/awards`). */
+export interface AwardsStand {
+  tab?: RewardTab;
+  selected?: number;
 }
+
+/** Что нарисовать в превью: форма клуба (призовая или клубная, ракурс спереди/сзади) или картинка (с квадратом 1:1 и перекраской). */
+export type Thumb =
+  | {
+      kind: 'shirt';
+      prize: string | null;
+      stars: number;
+      /** Ракурс по умолчанию: `'back'` для `80 ★` (две звезды на спине), иначе `'front'`. */
+      defaultView?: 'front' | 'back';
+      /** Показывать переключатель «Спереди / Сзади» в инспекторе `1:1` (формы со знаками на спине: `10 ★`, `80 ★`). */
+      flippable?: boolean;
+    }
+  | {
+      kind: 'art';
+      /** Прямоугольный арт `520×274` для плитки `3×3`. */
+      art: ArtKey;
+      /** Квадратный арт `520×520` для инспектора `1:1` (если отличается от плитки). */
+      sq?: ArtKey;
+      /** Перекрашивать в цвета клуба через `decorSprite(src, decorOf(kit))` (трибуны болельщиков). */
+      repaint?: boolean;
+    };
+
 export interface Showcase {
   scale: RewardTab;
   lab: string;
@@ -34,89 +50,190 @@ export interface Showcase {
   left: string;
   note: string;
 }
-export interface RewardsVm { showcase: Showcase; tiles: RewardTile[]; cup: boolean; allStars: number }
+
+export interface RewardTile {
+  id: string;
+  scale: RewardTab;
+  /** Число на значке: порог звёзд или болельщиков (звезду и значок толпы рисует вид). */
+  badge: string;
+  name: string;
+  where: string;
+  foot: string;
+  mode: 'done' | 'focus' | 'locked';
+  thumb: Thumb;
+  /** Полное описание для левого инспектора `1:1` при выборе этой карточки. */
+  detail: Showcase;
+}
+
+export interface RewardsVm {
+  showcase: Showcase;
+  defaultIndex: number;
+  tiles: RewardTile[];
+  cup: boolean;
+  allStars: number;
+}
 
 const t = ru.rewards;
 const NB = String.fromCharCode(160);
 /** Число с пробелом-разделителем тысяч, который не переносится: «18 400». */
 export const numNb = (n: number): string => n.toLocaleString('ru-RU').replace(/\s/g, NB);
 
+/** Безопасный внутренний адрес возврата (073): отвергает чужие/протокольные URL и перечисленные пути `exclude`; иначе `/home`. */
+export function safeFromPath(value: unknown, exclude: readonly string[]): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return '/home';
+  const path = value.split(/[?#]/, 1)[0] ?? '';
+  return path === '' || exclude.includes(path) ? '/home' : value;
+}
+
+/** Безопасный адрес возврата из `#/awards` (073 Т5): отвергает `/awards`, `/shop` и чужие пути; по умолчанию `/home`. */
+export const safeAwardsFrom = (value: unknown): string => safeFromPath(value, ['/awards', '/shop']);
+
+/** Вкладка наград из query-параметра: `'fans'` или `'stars'` по умолчанию. */
+export const awardsTabOf = (value: unknown): RewardTab => (value === 'fans' ? 'fans' : 'stars');
+
+/** Query для перехода на `#/awards` с сохранением исходного `from` (для `/home` лишний `from` не пишем). */
+export function awardsQuery(tab: RewardTab, from: unknown): { tab: RewardTab; from?: string } {
+  const safe = safeAwardsFrom(from);
+  return safe === '/home' ? { tab } : { tab, from: safe };
+}
+
+/** Мягкий редирект старых ссылок `?win=stars|fans` на полноэкранный `#/awards` с сохранением исходного экрана. */
+export function legacyAwardsRedirect(to: {
+  path: string;
+  query: LocationQueryRaw;
+}): { path: '/awards'; query: { tab: RewardTab; from?: string }; replace: true } | null {
+  const w = to.query.win;
+  if (w !== 'stars' && w !== 'fans') return null;
+  const rest = withWindow(to.query, null);
+  const qs = new URLSearchParams(
+    Object.entries(rest).flatMap(([k, v]) => (typeof v === 'string' ? [[k, v]] : [])),
+  ).toString();
+  const origin = qs ? `${to.path}?${qs}` : to.path;
+  return { path: '/awards', query: awardsQuery(w, origin), replace: true };
+}
+
 const STAR_THUMB: Record<StarStepId, (stars: number) => Thumb> = {
-  chest: (stars) => ({ kind: 'shirt', prize: null, stars }),
+  chest: (stars) => ({ kind: 'shirt', prize: null, stars, defaultView: 'front', flippable: true }),
   kant: (stars) => ({ kind: 'shirt', prize: null, stars }),
   form1: (stars) => ({ kind: 'shirt', prize: 'p-star1', stars }),
-  sector: () => ({ kind: 'star', star: 'full' }),
-  sparks: () => ({ kind: 'star', star: 'new' }),
-  form2: (stars) => ({ kind: 'shirt', prize: 'p-star2', stars }),
+  sector: () => ({ kind: 'art', art: 'awardStarSector', sq: 'awardStarSectorSq' }),
+  sparks: () => ({ kind: 'art', art: 'awardEntrySparks', sq: 'awardEntrySparksSq' }),
+  form2: (stars) => ({ kind: 'shirt', prize: 'p-star2', stars, defaultView: 'back', flippable: true }),
   plaque: () => ({ kind: 'art', art: 'albumMuseumGold' }),
 };
-const FAN_THUMB: Record<FanStepId, Thumb> = { stand: { kind: 'art', art: 'shopSeatsClub' }, sector: { kind: 'art', art: 'shopYardWhole' } };
+
+const FAN_THUMB: Record<FanStepId, Thumb> = {
+  stand: { kind: 'art', art: 'shopSeatsClub', sq: 'shopSeatsClubSq', repaint: true },
+  sector: { kind: 'art', art: 'shopYardWhole', sq: 'shopYardWholeSq', repaint: true },
+};
 
 const pct = (n: number, to: number): number => (to > 0 ? Math.max(0, Math.min(100, Math.round((n / to) * 100))) : 100);
+
+/** Индекс карточки по умолчанию для выбранной вкладки: ближайшая неоткрытая веха или последняя открытая, если все получены. */
+export function defaultSelectedIndex(ms: MilestonesView, tab: RewardTab): number {
+  const starsLen = ms.stars.steps.length;
+  if (tab === 'stars') {
+    const idx = ms.stars.next ? ms.stars.steps.findIndex((s) => s.id === ms.stars.next?.id) : -1;
+    return idx >= 0 ? idx : Math.max(0, starsLen - 1);
+  }
+  const idx = ms.fans.next ? ms.fans.steps.findIndex((s) => s.id === ms.fans.next?.id) : -1;
+  return starsLen + (idx >= 0 ? idx : Math.max(0, ms.fans.steps.length - 1));
+}
+
+function starDetail(ms: MilestonesView, step: StarStep, vars: Record<string, string | number>, isNext: boolean, allDone: boolean): Showcase {
+  const x = t.stars[step.id];
+  const done = ms.stars.steps.filter((s) => s.state === 'done').length;
+  const isDone = step.state === 'done';
+  const lab = isDone ? (allDone ? t.lab.starsDone : t.lab.got) : isNext ? t.lab.stars : t.lab.starsLocked;
+  const num = isDone
+    ? fill(t.starAllNum, { n: allDone ? ms.stars.n : step.stars })
+    : fill(t.starNum, { n: ms.stars.n, to: step.stars, left: Math.max(0, step.stars - ms.stars.n) });
+  return {
+    scale: 'stars',
+    lab,
+    thumb: STAR_THUMB[step.id](step.stars),
+    title: fill('title' in x ? x.title : x.name, vars),
+    sub: fill(x.sub, vars),
+    note: fill(x.note, vars),
+    pct: isDone ? 100 : pct(ms.stars.n, step.stars),
+    num,
+    left: allDone ? t.starAll : fill(t.starOpen, { k: done, all: ms.stars.steps.length }),
+  };
+}
+
+function fanDetail(ms: MilestonesView, step: FanStep, vars: Record<string, string | number>, isNext: boolean, allDone: boolean): Showcase {
+  const x = t.fans[step.id];
+  const isDone = step.state === 'done';
+  const lab = isDone ? (allDone ? t.lab.fansDone : t.lab.got) : isNext ? t.lab.fans : t.lab.fansLocked;
+  const leftFans = Math.max(0, step.fans - ms.fans.n);
+  const needStars = step.needStars === null ? 0 : Math.max(0, step.needStars - ms.stars.n);
+  const left = isDone
+    ? allDone
+      ? t.fanAll
+      : t.got
+    : needStars > 0 && leftFans === 0
+      ? fill(t.fanOnlyStars, { need: needStars })
+      : needStars > 0
+        ? fill(t.fanLeftNeed, { left: numNb(leftFans), need: needStars })
+        : step.id === 'sector'
+          ? fill(t.fanLeftOk, { left: numNb(leftFans), n: ms.stars.n, need: step.needStars ?? 0 })
+          : fill(t.fanLeft, { left: numNb(leftFans) });
+  return {
+    scale: 'fans',
+    lab,
+    thumb: FAN_THUMB[step.id],
+    title: fill(x.name, vars),
+    sub: fill(x.sub, vars),
+    note: fill(x.note, vars),
+    pct: isDone ? 100 : pct(ms.fans.n, step.fans),
+    num: isDone ? fill(t.fanAllNum, { n: numNb(ms.fans.n) }) : fill(t.fanNum, { n: numNb(ms.fans.n), to: numNb(step.fans) }),
+    left,
+  };
+}
 
 export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string): RewardsVm {
   const last = ms.fans.steps[ms.fans.steps.length - 1];
   const sector = ms.fans.steps.find((s) => s.id === 'sector');
   const vars = { club, total: numNb(last?.fans ?? 0), need: sector?.needStars ?? 0 };
   const focus = tab === 'stars' ? ms.stars.next?.id : ms.fans.next?.id;
+  const allStarsDone = ms.stars.next === null;
+  const allFansDone = ms.fans.next === null;
 
   const starTiles = ms.stars.steps.map((s): RewardTile => {
     const x = t.stars[s.id];
+    const isNext = s.id === ms.stars.next?.id;
     return {
-      id: s.id, scale: 'stars', badge: String(s.stars), name: fill(x.name, vars), where: fill(x.where, vars),
+      id: s.id,
+      scale: 'stars',
+      badge: String(s.stars),
+      name: fill(x.name, vars),
+      where: fill(x.where, vars),
       foot: s.state === 'done' ? t.got : fill(t.starLeft, { n: s.stars - ms.stars.n }),
       mode: s.state === 'done' ? 'done' : s.id === focus && tab === 'stars' ? 'focus' : 'locked',
       thumb: STAR_THUMB[s.id](s.stars),
+      detail: starDetail(ms, s, vars, isNext, allStarsDone),
     };
   });
+
   const fanTiles = ms.fans.steps.map((s): RewardTile => {
     const x = t.fans[s.id];
     const needy = s.needStars !== null && ms.stars.n < s.needStars;
+    const isNext = s.id === ms.fans.next?.id;
     return {
-      id: s.id, scale: 'fans', badge: numNb(s.fans), name: fill(x.name, vars), where: fill(x.where, vars),
+      id: s.id,
+      scale: 'fans',
+      badge: numNb(s.fans),
+      name: fill(x.name, vars),
+      where: fill(x.where, vars),
       foot: s.state === 'done' ? t.got : fill(needy ? t.fanFootNeed : t.fanFoot, { n: numNb(ms.fans.n), to: numNb(s.fans), need: s.needStars ?? 0 }),
       mode: s.state === 'done' ? 'done' : s.id === focus && tab === 'fans' ? 'focus' : 'locked',
       thumb: FAN_THUMB[s.id],
+      detail: fanDetail(ms, s, vars, isNext, allFansDone),
     };
   });
 
-  const showcase = tab === 'stars' ? starsShowcase(ms, vars) : fansShowcase(ms, vars);
-  return { showcase, tiles: [...starTiles, ...fanTiles], cup: ms.stadiumFull, allStars: ms.stars.steps.length };
-}
-
-function starsShowcase(ms: MilestonesView, vars: Record<string, string | number>): Showcase {
-  const next = ms.stars.next;
-  const step = ms.stars.steps.find((s) => s.id === next?.id) ?? ms.stars.steps[ms.stars.steps.length - 1]!;
-  const x = t.stars[step.id];
-  const done = ms.stars.steps.filter((s) => s.state === 'done').length;
-  return {
-    scale: 'stars', lab: next ? t.lab.stars : t.lab.starsDone, thumb: STAR_THUMB[step.id](step.stars),
-    title: fill('title' in x ? x.title : x.name, vars), sub: fill(x.sub, vars), note: fill(x.note, vars),
-    pct: next ? pct(ms.stars.n, next.stars) : 100,
-    num: next ? fill(t.starNum, { n: ms.stars.n, to: next.stars, left: next.left }) : fill(t.starAllNum, { n: ms.stars.n }),
-    left: next ? fill(t.starOpen, { k: done, all: ms.stars.steps.length }) : t.starAll,
-  };
-}
-
-function fansShowcase(ms: MilestonesView, vars: Record<string, string | number>): Showcase {
-  const next = ms.fans.next;
-  const step = ms.fans.steps.find((s) => s.id === next?.id) ?? ms.fans.steps[ms.fans.steps.length - 1]!;
-  const x = t.fans[step.id];
-  const sector = next?.id === 'sector';
-  const left = !next
-    ? t.fanAll
-    : next.needStars > 0 && next.left === 0
-      ? fill(t.fanOnlyStars, { need: next.needStars })
-      : next.needStars > 0
-        ? fill(t.fanLeftNeed, { left: numNb(next.left), need: next.needStars })
-        : sector
-          ? fill(t.fanLeftOk, { left: numNb(next.left), n: ms.stars.n, need: step.needStars ?? 0 })
-          : fill(t.fanLeft, { left: numNb(next.left) });
-  return {
-    scale: 'fans', lab: next ? t.lab.fans : t.lab.fansDone, thumb: FAN_THUMB[step.id],
-    title: fill(x.name, vars), sub: fill(x.sub, vars), note: fill(x.note, vars),
-    pct: next ? pct(ms.fans.n, next.fans) : 100,
-    num: next ? fill(t.fanNum, { n: numNb(ms.fans.n), to: numNb(next.fans) }) : fill(t.fanAllNum, { n: numNb(ms.fans.n) }),
-    left,
-  };
+  const tiles = [...starTiles, ...fanTiles];
+  const defaultIndex = defaultSelectedIndex(ms, tab);
+  const showcase = tiles[defaultIndex]!.detail;
+  return { showcase, defaultIndex, tiles, cup: ms.stadiumFull, allStars: ms.stars.steps.length };
 }

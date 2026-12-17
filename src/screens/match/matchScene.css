@@ -36,20 +36,11 @@
 .row .c { display: inline-block; width: 0.76em; text-align: center; line-height: 1.15; border-radius: 6px; margin: 0 1px; }
 .row .c.sp { width: 0.45em; }
 .row .c.done { color: var(--zone-middle); opacity: 0.85; }
+.row .c.done.miss { color: #ff9a8b; opacity: 0.95; text-decoration: underline; text-decoration-color: rgb(255 123 107 / 0.8); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .row .c.cur { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); color: #fff; }
+.row .c.cur.err { box-shadow: 0 0 0 2px #ff7b6b; background: rgb(255 107 95 / 0.28); color: #fff; }
 .row.next { opacity: 0.88; font-weight: 700; }
 .row .tag { width: 0.85em; height: 0.85em; margin-right: 8px; flex: none; }
-.status { position: absolute; left: 50%; margin-left: -400px; width: 800px; top: 438px; height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 15px; color: var(--text-muted); white-space: nowrap; }
-.status b { color: var(--text); }
-.hint b { color: var(--zone-index); }
-.lines { display: flex; align-items: center; gap: 8px; }
-.segs { display: flex; gap: 4px; }
-.segs i { display: block; width: 22px; height: 9px; border-radius: 5px; background: rgb(255 255 255 / 0.2); }
-.segs i.on { background: var(--accent); }
-.segs i.now { background: none; box-shadow: inset 0 0 0 2px var(--accent); }
-.reserve { display: flex; align-items: center; gap: 6px; }
-.reserve .b { width: 18px; height: 18px; }
-.reserve .b.off { opacity: 0.25; filter: grayscale(1); }
 .kbback { position: absolute; left: 50%; margin-left: -290px; width: 580px; top: 462px; height: 178px; border-radius: 18px 18px 0 0; background: rgb(21 20 58 / 0.7); }
 /* клавиатура: 15,18 единиц по ширине (поле вокруг) при 34 px на единицу, как в макете (510 px на 15 единиц); верх — по замеру
    кадра Э1.03 (ряды клавиш в кадре ниже на ≈ 3 px при 1920) */
@@ -167,6 +158,14 @@
   .scene:not(.static-motion) .score .opp-bump {
     animation: opp-bump 260ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
   }
+  .scene:not(.static-motion) .row .c.cur.err {
+    animation: err-shake 160ms var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  }
+}
+@keyframes err-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(calc(-3px * var(--motion-k, 1))); }
+  75% { transform: translateX(calc(3px * var(--motion-k, 1))); }
 }
 @keyframes save-glove {
   0% { opacity: 0; transform: translate(calc(-24px * var(--motion-k, 1)), calc(20px * var(--motion-k, 1))) scale(calc(1 - 0.28 * var(--motion-k, 1))); }
@@ -255,5 +254,6 @@
   .scene:not(.static-motion) .pitch.warm .warm-glow,
   .scene:not(.static-motion) .pitch.warm .shout,
   .scene:not(.static-motion) .score .bump,
-  .scene:not(.static-motion) .score .opp-bump { animation: none; }
+  .scene:not(.static-motion) .score .opp-bump,
+  .scene:not(.static-motion) .row .c.cur.err { animation: none; }
 }

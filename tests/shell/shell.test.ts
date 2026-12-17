@@ -399,7 +399,8 @@ describe('072 Т35 (Ц3.2): единые шапки, честный возвра
     for (const bad of ['', '/shop', '/shop?x=1', 'https://evil.example', '//evil.example', '/\\evil', ['/school']]) {
       expect(safeShopFrom(bad), String(bad)).toBe('/home');
     }
-    expect(source('src/components/league/ScreenHead.vue')).toContain('shopAddress(route.fullPath)');
+    expect(source('src/components/league/ScreenHead.vue')).toContain('shopAddress(originFrom.value)');
+    expect(source('src/components/league/ScreenHead.vue')).toContain('router.replace');
     expect(source('src/screens/shop/ShopScreen.vue')).toContain('safeShopFrom(route.query.from)');
   });
 
@@ -407,6 +408,7 @@ describe('072 Т35 (Ц3.2): единые шапки, честный возвра
     // Ловит: возврат разнобоя «Дом · Esc» / «На Базу · Esc», потерю «Выйти из тура» и лишний префикс «Дом › » в Школе.
     const screens = [
       'src/screens/shop/ShopScreen.vue',
+      'src/screens/awards/AwardsScreen.vue',
       'src/screens/album/LockerScreen.vue',
       'src/screens/school/SchoolScreen.vue',
       'src/screens/museum/MuseumScreen.vue',
@@ -462,5 +464,66 @@ describe('072 Т35 (Ц3.2): единые шапки, честный возвра
     expect(modal).toContain('<template #head>');
     expect(modal).toContain('{{ ru.kit.close }}');
     expect(modal).toContain('{{ ru.home.buildingClose }}');
+  });
+});
+
+describe('073 Т6 (Ц5.5): золотая кайма, 3 роли кнопок с :hover и двухрежимный SoundMenu', () => {
+  const source = (path: string): string => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+
+  it('К13 073 Т6 (Момент 8 ч. 1): все главные зелёные кнопки .key-btn.primary держат золотую кайму #f4c24a без до-В1 правила белой каймы', () => {
+    // Ловит: возврат костыля 11.11 с белой каймой `.key-btn.primary` внутри `.panel`/`.pop`/`.on-blue`/`.sc-main`.
+    const css = source('src/styles/kit/buttons.css');
+    expect(css).toContain('0 0 0 3px #f4c24a');
+    expect(css).not.toContain(':is(.panel, .kb-event, .kb-bub, .pop, .on-blue, .sc-main) .key-btn.primary');
+  });
+
+  it('К13 073 Т6 (Момент 7): единый живой :hover под @media (hover: hover) в ките и шапке, закрытые .lock без подсветки', () => {
+    // Ловит: пропажу @media (hover: hover) (залипание тача / сдвиг покоя) или подсветку закрытых .lock объектов.
+    const files = [
+      'src/styles/kit/buttons.css',
+      'src/styles/kit/header.css',
+      'src/styles/kit/head.css',
+      'src/styles/kit/places.css',
+      'src/styles/kit/cupcard.css',
+      'src/styles/kit/coach.css',
+      'src/screens/start/SplashPanel.vue',
+      'src/screens/start/SplashScreen.vue',
+      'src/components/shell/PlayerMenu.vue',
+    ];
+    for (const file of files) {
+      expect(source(file), file).toContain('@media (hover: hover)');
+    }
+    expect(source('src/styles/kit/places.css')).toContain('button.kb-place:not(.lock):not(:disabled):hover');
+    expect(source('src/styles/kit/head.css')).toContain('.kb-stats .st.link:hover');
+    expect(source('src/styles/kit/head.css')).toContain('.kb-stats .co.shop.link:hover');
+    expect(source('src/styles/kit/head.css')).toContain('.kb-stats .fa.link:hover');
+    expect(source('src/styles/kit/cupcard.css')).toContain('button.kb-cupcard:not(:disabled):hover');
+    expect(source('src/styles/kit/coach.css')).toContain('.kb-bub .x:hover');
+  });
+
+  it('К13 073 Т6 (Момент 9): двухрежимный SoundMenu (~300px) — быстрый ↔ Уровни, Esc закрывает всё меню, повторное открытие в быстром режиме', () => {
+    // Ловит: сломанное переключение quick ↔ levels, потерю размонтирования поповера при закрытии (повторное открытие в «Уровнях») или ломку одиночного KitToggle.
+    const menu = source('src/components/shell/SoundMenu.vue');
+    expect(menu).toContain("ref<'quick' | 'levels'>('quick')");
+    expect(menu).toContain('width: 300px;');
+    expect(menu).toContain("switchMode('levels')");
+    expect(menu).toContain("switchMode('quick')");
+    expect(menu).toContain('<SoundLevels');
+    expect(menu).toContain('full');
+
+    const levels = source('src/components/sound/SoundLevels.vue');
+    expect(levels).toContain('ru.kit.back');
+    expect(levels).toContain('ru.sound.levels');
+    expect(levels).toContain('type="range"');
+
+    const btn = source('src/components/shell/SoundButton.vue');
+    expect(btn).toContain('<SoundMenu v-if="open && !show" />');
+    expect(btn).toContain('usePopover(root, button)');
+
+    const toggle = source('src/components/kit/KitToggle.vue');
+    expect(toggle).toContain('full?: boolean');
+    const toggleCss = source('src/styles/kit/toggle.css');
+    expect(toggleCss).toContain('.toggle.full');
+    expect(toggleCss).toContain('justify-content: space-between;');
   });
 });

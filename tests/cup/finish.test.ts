@@ -238,23 +238,19 @@ describe('068-Т6: app/cup — матч Кубка', () => {
     expect(normalized.start.rules).toEqual({ goalMax: 3, concedeMin: 4, breakMs: 5000 });
   });
 
-  it('К13 (071-Т65-Р2) cup.prepare передаёт в Run раздел match текущего игрока 1/4', () => {
-    // Ловит: удаление sec(matchDef) из cup.prepare — настоящий вход в Кубок молча играет 0/3.
-    const player = computed(() => ({
-      pid: 'p1',
-      env: { sections: {
-        match: { data: { goalMax: 1, concedeMin: 4, custom: true } }, cup: { data: emptyCup() }, form: { data: formDef.empty() },
-      } },
-    }));
-    const cup = useCupMatch({
-      session: {} as ReturnType<typeof useSession>,
-      router: {} as Router,
-      player,
-      frame: undefined,
-      today: () => '2026-11-20',
-    });
-    const prepared = cup.prepare('g1', lessons, 1000);
-    expect(prepared?.run.state).toMatchObject({ rules: { goalMax: 1, concedeMin: 4, breakMs: 5000 } });
+  it('К13 (071-Т65-Р2, 073) cup.prepare: custom 1/4 идёт в Run, без custom — методические пороги якоря', () => {
+    // Ловит: удаление sec(matchDef) из cup.prepare; Кубок без custom играет 0/3 вместо g/c урока-якоря.
+    const prep = (match: { goalMax: number; concedeMin: number; custom: boolean }) =>
+      useCupMatch({
+        session: {} as ReturnType<typeof useSession>,
+        router: {} as Router,
+        player: computed(() => ({ pid: 'p1', env: { sections: { match: { data: match }, cup: { data: emptyCup() }, form: { data: formDef.empty() } } } })),
+        frame: undefined,
+        today: () => '2026-11-20',
+      }).prepare('g1', lessons, 1000);
+    expect(prep({ goalMax: 1, concedeMin: 4, custom: true })?.run.state).toMatchObject({ rules: { goalMax: 1, concedeMin: 4, breakMs: 5000 } });
+    const anchor = lessons.find((l) => l.n === 9)!;
+    expect(prep({ goalMax: 0, concedeMin: 3, custom: false })?.run.state).toMatchObject({ rules: { goalMax: anchor.g, concedeMin: anchor.c } });
   });
 
   it('068-Т6-К3 свисток пишет раздел cup и кошелёк один раз; повтор того же matchId — repeat; не свисток — none', () => {

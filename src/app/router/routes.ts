@@ -49,8 +49,9 @@ export const routes: RouteRecordRaw[] = [
   }),
   // Музей клуба (067 Т11): здание Дома — в шапке подсвечен пункт «Дом» (`meta.menu`); ярлык открывает его, когда замок снят
   { path: '/museum', name: 'museum', meta: { menu: 'home' }, component: () => import('../../screens/museum/MuseumScreen.vue') },
-  // Лавка (067 Т12): здание Дома — в шапке подсвечен «Дом»; пак после матча — сам рисует шапку «матч», как итог
+  // Лавка (067 Т12) и Награды Двора (073 Т5): здания Дома — в шапке подсвечен «Дом»; пак после матча — сам рисует шапку «матч», как итог
   { path: '/shop', name: 'shop', meta: { menu: 'home' }, component: () => import('../../screens/shop/ShopScreen.vue') },
+  { path: '/awards', name: 'awards', meta: { menu: 'home' }, component: () => import('../../screens/awards/AwardsScreen.vue') },
   { path: '/pack', name: 'pack', meta: { bare: true }, component: () => import('../../screens/album/PackScreen.vue') },
   // адреса волны 4 (067 К-А): заглушки, пока экраны не сделаны; каждая задача меняет только свою строку
   ...WAVE4_ROUTES.map(([name, path]) => {

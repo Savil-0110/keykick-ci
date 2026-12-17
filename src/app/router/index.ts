@@ -7,6 +7,7 @@ import { phoneNow, watchPhone } from '../phone/device';
 import { NEXT_TOOLS } from '../release/tools';
 import { useSession } from '../save/session';
 import { guardBreak } from '../break/guard';
+import { legacyAwardsRedirect } from '../head/rewards';
 import { guardRoute } from './guard';
 import { houseLockedOf } from './houseLock';
 import { routes } from './routes';
@@ -31,7 +32,10 @@ router.beforeEach(async (to) => {
   if (!phoneNow() && !(NEXT_TOOLS && isFrameRoute(`#${to.fullPath}`))) await openSession(to.fullPath);
   const session = useSession();
   const entered = await guardRoute(to, session, () => crash.crashed(), phoneNow, houseLocked);
-  return entered === true ? guardBreak(to, session.break, Date.now) : entered;
+  if (entered !== true) return entered;
+  const brk = guardBreak(to, session.break, Date.now);
+  if (brk !== true) return brk;
+  return legacyAwardsRedirect(to) ?? true;
 });
 
 /** Устройство сменилось (поворот планшета, подключили клавиатуру с мышью): охрана решает заново для текущего адреса. */

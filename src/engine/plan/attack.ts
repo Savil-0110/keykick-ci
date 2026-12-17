@@ -20,6 +20,7 @@ import {
 } from './lessonHalf';
 import { HOME_KEYS, unique, type Material } from './lessonModel';
 import { letterWeights, weakKeysOf } from './lessonPlan';
+import { recipeExtra, recipeHalf } from './recipes';
 import { createRandom, randomInt } from '../random';
 import type { TypingStats } from '../typing/typing';
 import type { CourseLesson, Dictionary } from './lesson';
@@ -202,9 +203,10 @@ function tokenSeq(c: Ctx, rnd: () => number, material: Material, room: number, p
       return [w];
     }
     case 'phrases': {
-      // Выбор равномерный: вес «по буквам» тянул к коротким фразам без пробелов (016-Р12).
+      // Выбор равномерный: вес «по буквам» тянул к коротким фразам без пробелов (016-Р12); на стыке двух фраз не повторяем крайнее слово.
       const pool = c.chants.length > 0 && c.l.chants && rnd() < CHANT_SHARE ? c.chants : c.phrases;
-      const fresh = pool.filter((p) => p.length <= room && !c.used.has(p) && !parts.includes(p));
+      const lastWord = prev?.split(' ').at(-1);
+      const fresh = pool.filter((p) => p.length <= room && !c.used.has(p) && !parts.includes(p) && p.split(' ')[0] !== lastWord);
       const phrase = fresh[randomInt(rnd, fresh.length)];
       if (phrase === undefined) {
         const w = fromPool(c, rnd, c.words, room, parts, loose);
@@ -228,7 +230,7 @@ function makeLine(c: Ctx, rnd: () => number, i: number, trap: boolean): string {
   const { l } = c;
   // Явное усечение (016-Р10): атака длиннее `rows·rowWidth` не ляжет в строки; разбор такие уроки не пропускает,
   // а копия тренера (017) обязана укладываться — иначе длина сжимается, а не выходит россыпью одиночных букв.
-  const max = Math.min(l.attacks[i] ?? 1, l.rows * l.rowWidth);
+  const max = Math.min(l.attacks[i] ?? 1, l.rows * l.rowWidth + l.rows - 1);
   const min = Math.max(1, max - ATTACK_SLACK);
   const [a, b] = unique(l.newKeys);
   // Ловушка — две новые буквы (разбор `parseLeagueFile` требует этого у `trap`); иначе обычная атака.
@@ -266,6 +268,8 @@ function halfLines(c: Ctx, seed: number, second: boolean): string[] {
  * Фразы 1-го тайма во 2-м не повторяются (016-Р12): 1-й тайм пересобирается тем же зерном и теми же ошибками.
  */
 export function makeCourseHalf(l: CourseLesson, d: Dictionary, map: Keymap, seed: number, stats?: TypingStats, second = false): string[] {
+  const fromRecipe = recipeHalf(l, seed, map, stats, second);
+  if (fromRecipe !== null) return fromRecipe.map((rows) => rows.join(' '));
   const c = makeCtx(l, d, map, stats);
   if (second) halfLines(c, seed, false);
   return halfLines(c, seed, second);
@@ -273,6 +277,8 @@ export function makeCourseHalf(l: CourseLesson, d: Dictionary, map: Keymap, seed
 
 /** Доп. время (011-Р12): одна атака длиной последней и её ступени; фраз обоих таймов она тоже не повторяет. */
 export function makeExtraAttack(l: CourseLesson, d: Dictionary, map: Keymap, seed: number, stats?: TypingStats): string {
+  const fromRecipe = recipeExtra(l, seed, map, stats);
+  if (fromRecipe !== null) return fromRecipe.join(' ');
   const c = makeCtx(l, d, map, stats);
   halfLines(c, seed, false);
   halfLines(c, seed, true);

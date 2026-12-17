@@ -119,13 +119,21 @@ function onNews(): void {
   padding: 0 10px;
   border-radius: 15px;
   background: rgb(21 20 58 / 0.85);
-  border: 1.5px solid var(--border);
+  border: 1.5px solid rgb(184 202 246 / 0.52);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+@media (hover: hover) {
+  .kb-who-btn:hover {
+    background: rgb(42 46 112 / 0.94);
+    border-color: #fff;
+    box-shadow: 0 0 12px 2px rgb(255 246 224 / 0.3);
+  }
 }
 .kb-who-btn:focus-visible,
 .kb-who-panel a:focus-visible,
@@ -167,9 +175,11 @@ function onNews(): void {
   font-weight: 700;
   cursor: pointer;
 }
-.kb-who-panel a:hover,
-.kb-who-panel .kb-who-item:hover {
-  background: rgb(255 255 255 / 0.12);
+@media (hover: hover) {
+  .kb-who-panel a:hover,
+  .kb-who-panel .kb-who-item:hover {
+    background: rgb(255 255 255 / 0.12);
+  }
 }
 .kb-who-panel p {
   margin: 0;

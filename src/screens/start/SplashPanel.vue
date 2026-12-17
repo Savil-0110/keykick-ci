@@ -222,8 +222,8 @@ defineEmits<{
   padding: 8px 14px;
   min-height: 38px;
   border-radius: 10px;
-  border: 1.5px solid rgb(232 236 255 / 0.56);
-  background: rgb(30 33 84 / 0.86);
+  border: 1.5px solid rgb(184 202 246 / 0.52);
+  background: rgb(21 20 58 / 0.85);
   color: var(--text);
   font-family: inherit;
   font-size: 14px;
@@ -231,10 +231,14 @@ defineEmits<{
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
-.w3-btn-quiet:hover {
-  background: rgb(42 46 112 / 0.94);
-  border-color: #ffffff;
+@media (hover: hover) {
+  .w3-btn-quiet:hover {
+    background: rgb(42 46 112 / 0.94);
+    border-color: #ffffff;
+    box-shadow: 0 0 12px 2px rgb(255 246 224 / 0.3);
+  }
 }
 .w3-btn-quiet:focus-visible {
   outline: 3px solid var(--text);
@@ -242,7 +246,6 @@ defineEmits<{
 }
 .w3-subrow .w3-btn-quiet {
   flex: 1;
-  border-color: rgb(255 255 255 / 0.26);
 }
 .w3-v1-link {
   width: 100%;

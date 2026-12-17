@@ -6,6 +6,7 @@ import cfg from '../../content/match.json';
 import { rank, type FormState } from '../form/rank';
 import type { CourseLesson } from '../plan/lesson';
 import { lettersOf, unique } from '../plan/lessonModel';
+import { cupRecipe } from '../plan/recipes';
 import { KO_ROUNDS } from './rounds';
 import type { RoundKey } from './types';
 
@@ -40,8 +41,9 @@ export function cupLesson(anchor: number, course: readonly CourseLesson[], form:
   const keys = unique(course.filter((l) => l.n <= anchor).map((l) => l.keys).join('')).join('');
   const weak = weakFingerKeys(form, lettersOf({ keys }));
   const attacks = base.attacks.map((a) => Math.round(a * CUP_BOOST));
-  const rows = Math.max(base.rows, Math.ceil(Math.max(...attacks) / base.rowWidth));
-  return {
+  const recipe = cupRecipe(base, course, weak, attacks);
+  const rows = recipe ? recipe.rows : Math.max(base.rows, Math.ceil(Math.max(...attacks) / base.rowWidth));
+  const out: CourseLesson = {
     ...base,
     id: `${base.id.replace(/\.[^.]+$/, '')}.cup-${anchor}`,
     friendly: false,
@@ -54,4 +56,7 @@ export function cupLesson(anchor: number, course: readonly CourseLesson[], form:
     rows,
     tips: [],
   };
+  if (recipe !== undefined) out.recipe = recipe;
+  else delete out.recipe;
+  return out;
 }

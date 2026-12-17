@@ -11,6 +11,7 @@ export const sound = {
   keyClick: 'Щелчок клавиш',
   music: 'Музыка',
   voice: 'Голос',
+  levels: 'Уровни',
   volume: 'Громкость',
   percent: '{n} %',
 } as const;

@@ -4,6 +4,7 @@
  */
 import { HOME_KEYS, lettersOf, unique } from './lessonModel';
 import { weakKeysOf } from './lessonPlan';
+import { recipeWarmup } from './recipes';
 import { createRandom, randomInt, shuffle } from '../random';
 import type { Keymap } from '../typing/keymap';
 import type { TypingStats } from '../typing/typing';
@@ -177,6 +178,8 @@ function fitKick(kick: Kick, seed: number, budget: number, rowWidth: number): st
  */
 export function makeCourseWarmup(l: CourseLesson, d: Dictionary, map: Keymap, seed: number, stats?: TypingStats): string[][] {
   if (l.warmup <= 0) return [];
+  const fromRecipe = recipeWarmup(l, seed, map, stats);
+  if (fromRecipe !== null) return fromRecipe;
   const rnd = createRandom(seed ^ SALT_WARMUP);
   const kicks = warmupKicks(l, d, map, stats);
   const seeds = kicks.map(() => randomInt(rnd, 0x7fffffff));

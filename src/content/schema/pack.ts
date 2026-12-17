@@ -24,6 +24,8 @@ export interface PackManifest {
     lessons: string;
     /** Файлы текстов по языку объяснения. */
     text: Record<string, string>;
+    /** Необязательный файл режиссёрских рецептов уроков (Методика keykick v2.4, 073 Т1). */
+    recipes?: string;
   };
 }
 
@@ -63,11 +65,29 @@ export interface PackText {
   stages: Record<string, string>;
 }
 
+/** Слот строки в рецепте урока: каноническая строка или пул 2–3 вычитанных строк-дублёров ([0] — канон). */
+export type RecipeSlot = string | string[];
+
+/** Режиссёрский рецепт одного урока: разминка, два тайма атак и доп. время. */
+export interface PackLessonRecipe {
+  rows: number;
+  archetype?: string;
+  repeatMode?: string;
+  warmup: RecipeSlot[][];
+  half1: RecipeSlot[][];
+  half2: RecipeSlot[][];
+  extra: RecipeSlot[];
+}
+
+/** Файл рецептов пакета: id урока → рецепт. */
+export type PackRecipes = Record<string, PackLessonRecipe>;
+
 /** Пакет целиком, как его отдаёт загрузчик. */
 export interface Pack {
   manifest: PackManifest;
   lessons: PackLessons;
   text: Record<string, PackText>;
+  recipes?: PackRecipes;
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -101,6 +121,9 @@ export function check(x: unknown): string[] {
         if (!WORD.test(lang)) errs.push(`files.text.${lang}: язык — латиница`);
         if (typeof path !== 'string' || !SAFE_PATH.test(path)) errs.push(`files.text.${lang}: ожидался путь внутри пакета`);
       }
+    }
+    if (files.recipes !== undefined && (typeof files.recipes !== 'string' || !SAFE_PATH.test(files.recipes))) {
+      errs.push('files.recipes: ожидался путь внутри пакета');
     }
   }
   return errs;
@@ -160,5 +183,52 @@ export function checkText(x: unknown, order: readonly string[], stageNumbers: re
   }
   if (!isObj(stages)) errs.push('stages: ожидался объект');
   else for (const n of stageNumbers) if (!filled(stages[String(n)])) errs.push(`stages.${n}: нет названия ступени`);
+  return errs;
+}
+
+/** Проверка одного слота строки рецепта: непустая строка или непустой массив непустых строк ≤ rowWidth. */
+function checkSlot(slot: unknown, rowWidth: number, label: string, errs: string[]): void {
+  const lines: unknown[] = Array.isArray(slot) ? slot : [slot];
+  if (lines.length === 0) {
+    errs.push(`${label}: пустой список вариантов`);
+    return;
+  }
+  for (const s of lines) {
+    if (!filled(s)) errs.push(`${label}: пустая строка`);
+    else if (s.length > rowWidth) errs.push(`${label}: строка длиннее ${rowWidth} зн.`);
+  }
+}
+
+/** Проверка списка атак (массив массивов слотов). */
+function checkBlocks(blocks: unknown, rowWidth: number, label: string, errs: string[], allowEmpty = false): void {
+  if (!Array.isArray(blocks) || (!allowEmpty && blocks.length === 0)) {
+    errs.push(`${label}: ожидался массив блоков`);
+    return;
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    const b: unknown = blocks[i];
+    if (!Array.isArray(b) || b.length === 0) errs.push(`${label}[${i}]: ожидался непустой блок строк`);
+    else for (let j = 0; j < b.length; j++) checkSlot(b[j], rowWidth, `${label}[${i}][${j}]`, errs);
+  }
+}
+
+/** Проверка файла рецептов против порядка уроков и ширины строки. */
+export function checkRecipes(x: unknown, order: readonly string[], rowWidth: number): string[] {
+  if (!isObj(x)) return ['рецепты: ожидался объект'];
+  const errs: string[] = [];
+  for (const id of order) {
+    const r = x[id];
+    if (!isObj(r)) {
+      errs.push(`${id}: нет рецепта`);
+      continue;
+    }
+    if (!isInt(r.rows, 1)) errs.push(`${id}.rows: ожидалось целое от 1`);
+    checkBlocks(r.warmup, rowWidth, `${id}.warmup`, errs, true);
+    checkBlocks(r.half1, rowWidth, `${id}.half1`, errs);
+    checkBlocks(r.half2, rowWidth, `${id}.half2`, errs);
+    if (!Array.isArray(r.extra) || r.extra.length === 0) errs.push(`${id}.extra: ожидался непустой блок строк`);
+    else for (let j = 0; j < r.extra.length; j++) checkSlot(r.extra[j], rowWidth, `${id}.extra[${j}]`, errs);
+  }
+  for (const id of Object.keys(x)) if (!order.includes(id)) errs.push(`${id}: лишний рецепт — урока нет в order`);
   return errs;
 }

@@ -133,7 +133,7 @@ function begin(): void {
       goalText: shout === 'goal' ? scoredRow : null,
     };
     if (props.frame.show?.task !== undefined) penalty.openFrame(props.frame.show);
-  } else run.value = prepareLessonRun(lesson, t0 % 2147483647, player.value.env.sections);
+  } else run.value = prepareLessonRun(lesson, t0 % 2147483647, player.value.env.sections, comeback.value);
   lessonId = lesson.id;
   nextId = lessons[lessons.findIndex((l) => l.id === lesson.id) + 1]?.id; // после первого прохода текущего урока указатель идёт сюда
   const firstHelp = props.frame ? null : seeHandsHelp(player.value.env.sections, today());
@@ -233,17 +233,25 @@ function finish(r: Run): void {
   void router.push('/result');
 }
 
+function blurActive(): void {
+  const active = globalThis.document?.activeElement;
+  if (active instanceof globalThis.HTMLElement) active.blur();
+}
 function act(action: UiAction): void {
   const before = run.value;
   if (!before) return;
-  run.value = sync(before, ui(before, action), now());
+  const after = sync(before, ui(before, action), now());
+  run.value = after;
+  if (before.overlay !== 'none' && after.overlay === 'none') blurActive();
 }
 function closeAll(): void {
   let r = run.value;
   if (!r) return;
   const before = r;
   for (let i = 0; i < 3 && r.overlay !== 'none'; i++) r = ui(r, 'esc');
-  run.value = sync(before, r, now());
+  const after = sync(before, r, now());
+  run.value = after;
+  if (before.overlay !== 'none' && after.overlay === 'none') blurActive();
 }
 const secondHalf = (source: HalfTwoSource = 'keyboard', repeat = false): void => {
   if (run.value) apply(feed(run.value, { type: 'half2', t: now(), source, repeat }));

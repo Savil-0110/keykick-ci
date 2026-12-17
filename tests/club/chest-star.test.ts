@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { kitColors, prizeOf } from '../../src/engine/album/kit';
 import { CHEST_STAR_FROM, KANT_FROM, milestoneDeco } from '../../src/engine/album/locker';
 import { KIT_IDS, PRIZE_IDS } from '../../src/engine/album/order';
-import { hasRed, hexToRgb, hue, isBluish, kantTrim, KANT_GOLD, KANT_SILVER, milestoneMarks, paintKit, starTrim, yellowWithBlue, type KitDeco, type KitLayers } from '../../src/engine/club/paint';
+import { EMBROIDER_BRONZE, EMBROIDER_DARK, STAR_PLATINUM, fabricAt, hasRed, hexToRgb, hue, isBluish, isBluishColor, kantTrim, KANT_GOLD, KANT_SILVER, markStyle, milestoneMarks, paintKit, starTrim, type KitDeco, type KitLayers } from '../../src/engine/club/paint';
 import type { ClubKit } from '../../src/engine/club/section';
 import { PALETTES } from '../../src/engine/club/start';
 import { STAR_STEPS } from '../../src/engine/home/milestones';
@@ -91,8 +91,8 @@ describe('знак вехи 10 ★ на форме (Момент 19)', () => {
     expect(milestoneMarks(blue, { chest: true }, true)[0]!.shield).toBe(false);
   });
 
-  it('К13 перебор «все палитры × 13 форм альбома × призовые × кант 20 ★ × грудь/спина»: 0 нарушений ТАБУ 071-Р91', () => {
-    // Ловит: золото знака или канта касается синего (серебро не включилось, в том числе по синему канту/полосам); красное со звездой.
+  it('К13 перебор «все палитры × 13 форм альбома × призовые × вехи 10/20/80 ★ × грудь/спина»: 0 нарушений ТАБУ 071-Р91 (уточнено 17.12)', () => {
+    // Ловит: золото знака на синей ткани (u, v); золото канта на синем корпусе/рукаве; красное со звездой.
     const kits: Array<{ name: string; kit: ClubKit; deco: KitDeco }> = [];
     for (const p of PALETTES) kits.push({ name: `палитра ${p.body}`, kit: p, deco: {} });
     expect(KIT_IDS).toHaveLength(13);
@@ -113,26 +113,98 @@ describe('знак вехи 10 ★ на форме (Момент 19)', () => {
       }
       return false;
     };
+    const isYellow = (hex: string): boolean => {
+      const h = hue(hex);
+      return h !== null && h >= 38 && h <= 62;
+    };
     for (const { name, kit, deco } of kits) {
+      const sleeves = kit.sleeves === 'split' ? [kit.body, kit.alt ?? kit.body] : [kit.sleeves];
+      const kantOnBlue = isBluishColor(kit.body) || sleeves.some(isBluishColor);
       for (const kant of [false, true]) {
         const d: KitDeco = { ...deco, chest: true, ...(kant ? { kant: true } : {}) };
         for (const front of [true, false]) {
           const where = `${name}${kant ? ' + кант' : ''} ${front ? 'грудь' : 'спина'}`;
           const marks = milestoneMarks(kit, d, front);
           if (marks.some((m) => !m.shield) && hasRed(kit)) bad.push(`${where}: красное со звездой`);
-          if (marks.length > 0 && yellowWithBlue({ ...kit, trim: starTrim(kit) })) bad.push(`${where}: цвет знака касается синего`);
-          if (kant && yellowWithBlue({ ...kit, trim: kantTrim(kit) })) bad.push(`${where}: кант касается синего`);
-          if (isBluish(kit) && marks.length > 0 && starTrim(kit) !== KANT_SILVER) bad.push(`${where}: у синего не серебро`);
-          if (!isBluish(kit)) continue;
-          for (const zone of [[255, 0, 0], [0, 0, 255]] as Array<[number, number, number]>) {
-            // знак лежит на корпусе (зона R); на зоне канта (B) проверяем один кант — край знака по своей жёлтой окантовке палитры не считаем
-            const base = paintKit(layer(n, zone), kit, boxOf(n, !front), deco);
-            const test = zone[0] === 255 ? d : { ...d, chest: false };
-            if (gold(paintKit(layer(n, zone), kit, boxOf(n, !front), test), base)) bad.push(`${where}: на холсте золотой пиксель у синей формы`);
+          if (kant && kantOnBlue && isYellow(kantTrim(kit))) bad.push(`${where}: золотой кант на синем корпусе/рукаве`);
+          for (const m of marks) {
+            const st = markStyle(kit, m, !front);
+            const localBlue = isBluishColor(fabricAt(kit, m.u, m.v, !front));
+            if (localBlue && (isYellow(st.fill) || isYellow(st.rim))) bad.push(`${where}: золотой знак на синей ткани (${m.u}, ${m.v})`);
+          }
+          if (kant && kantOnBlue) {
+            const base = paintKit(layer(n, [0, 0, 255]), kit, boxOf(n, !front), deco);
+            if (gold(paintKit(layer(n, [0, 0, 255]), kit, boxOf(n, !front), { ...d, chest: false }), base)) bad.push(`${where}: на зоне канта золотой пиксель у синей формы`);
+          }
+          const allLocalBlue = marks.length > 0 && marks.every((m) => isBluishColor(fabricAt(kit, m.u, m.v, !front)));
+          if (allLocalBlue) {
+            const base = paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, !front), deco);
+            if (gold(paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, !front), d), base)) bad.push(`${where}: на синей ткани золотой пиксель знака`);
           }
         }
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('К13 Момент 5 (17.12): локальная ткань (u, v) и вышитый ободок ~1.5 px — золото с тёмным ободком на № 5 «Гром», платина с тёмным ободком на синей № 1', () => {
+    // Ловит: золото на белом полотне № 5 «Гром» ошибочно гасится в серебро; отсутствует вышитый ободок знака; золото на сплошной синей груди.
+    const n = 200;
+    const grom = PALETTES.find((p) => p.body === '#f4f4f4')!;
+    const blue = PALETTES.find((p) => p.body === '#2f6fe0')!;
+    const gromOut = paintKit(layer(n, [255, 0, 0]), grom, boxOf(n, false), { chest: true });
+    const cx = Math.round(0.68 * n);
+    const cy = Math.round(0.24 * n);
+    const rad = Math.round(0.055 * n);
+    // Центр звезды на белом полотне № 5 «Гром» — тёпло-золотой
+    expect(pixel(gromOut, n, cx, cy)).toEqual(rgbOf(KANT_GOLD));
+    // В области ободка вокруг звезды есть тёмно-бронзовые пиксели (значительно темнее белой ткани #f4f4f4)
+    let bronzeRimPixels = 0;
+    const bronze = rgbOf(EMBROIDER_BRONZE);
+    for (let y = cy - rad - 3; y <= cy + rad + 3; y++) {
+      for (let x = cx - rad - 3; x <= cx + rad + 3; x++) {
+        const px = pixel(gromOut, n, x, y);
+        if (Math.abs(px[0]! - bronze[0]!) <= 20 && Math.abs(px[1]! - bronze[1]!) <= 20 && Math.abs(px[2]! - bronze[2]!) <= 20) bronzeRimPixels++;
+      }
+    }
+    expect(bronzeRimPixels).toBeGreaterThan(10);
+    // На сплошной синей груди № 1 — платиново-белая звезда с глубоким тёмным ободком
+    const blueOut = paintKit(layer(n, [255, 0, 0]), blue, boxOf(n, false), { chest: true });
+    expect(pixel(blueOut, n, cx, cy)).toEqual(rgbOf(STAR_PLATINUM));
+    let darkRimPixels = 0;
+    const dark = rgbOf(EMBROIDER_DARK);
+    for (let y = cy - rad - 3; y <= cy + rad + 3; y++) {
+      for (let x = cx - rad - 3; x <= cx + rad + 3; x++) {
+        const px = pixel(blueOut, n, x, y);
+        if (Math.abs(px[0]! - dark[0]!) <= 20 && Math.abs(px[1]! - dark[1]!) <= 20 && Math.abs(px[2]! - dark[2]!) <= 20) darkRimPixels++;
+      }
+    }
+    expect(darkRimPixels).toBeGreaterThan(10);
+  });
+
+  it('К13 Момент 5 (17.12): кант 20 ★ kantTrim не сливается белым по белому на № 5 «Гром» и даёт графит на светло-голубом рукаве', () => {
+    // Ловит: кант 20 ★ на № 5 «Гром» превращает синий воротник в белый по белому (#ffffff на #f4f4f4); золото на голубом рукаве.
+    const grom = PALETTES.find((p) => p.body === '#f4f4f4')!;
+    expect(kantTrim(grom)).toBe(KANT_GOLD);
+    const comet = kitColors('comet')!;
+    expect(kantTrim(comet)).toBe(KANT_GOLD);
+    const skySleeve: ClubKit = { pattern: 'plain', body: '#7fc8f0', sleeves: '#7fc8f0', trim: '#1d4fa0' };
+    const skyTrim = kantTrim(skySleeve);
+    expect(skyTrim).not.toBe(KANT_GOLD);
+    expect(skyTrim).not.toBe('#ffffff');
+    const blue = PALETTES.find((p) => p.body === '#2f6fe0')!;
+    expect(kantTrim(blue)).toBe('#ffffff');
+  });
+
+  it('К13 Момент 8 ч. 2 (17.12): bluish сужен до 195..255° — бирюза и фиолет получают настоящее золото', () => {
+    // Ловит: широкий bluish 176..300° лишает бирюзовые (№ 9, p-turq) и фиолетовые (№ 7) клубы золота.
+    const violet = PALETTES.find((p) => p.body === '#6a2c91')!;
+    const turq = PALETTES.find((p) => p.body === '#12a4a8')!;
+    const prizeTurq = prizeOf('p-turq')!.kit!;
+    for (const kit of [violet, turq, prizeTurq]) {
+      expect(isBluish(kit), kit.body).toBe(false);
+      expect(starTrim(kit), kit.body).toBe(KANT_GOLD);
+      expect(kantTrim(kit), kit.body).toBe(KANT_GOLD);
+    }
   });
 });

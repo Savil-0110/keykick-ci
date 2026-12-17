@@ -88,6 +88,8 @@ export interface Transfer {
   exportText(made: string, from: string, memory?: readonly Envelope[], only?: string): ExportResult;
   /** Существующие копии c1…c3 игрока для страницы родителя: только чтение, без миграции и записи (071-Т65-Р7). */
   copies(pid: string): ReturnType<typeof readCopyPreviews>;
+  /** Удалить одну резервную копию игрока (слот 1…3) со сдвигом оставшихся вверх (Момент 10, 17.12). */
+  dropSlot(pid: string, slot: 1 | 2 | 3): { ok: true } | { ok: false; why: 'denied' };
   /** Очистить резервные копии одного игрока или всех игроков устройства (Момент 5, 13.12). */
   clearCopies(pid?: string): { ok: true; count: number } | { ok: false; why: 'denied' };
   /** Удалить указанных игроков мимо корзины и без ввода имён (тестовый пульт, Момент 5, 13.12). */
@@ -241,6 +243,10 @@ export function createTransfer(deps: TransferDeps): Transfer {
       return { ok: true, name: exportFileName(made), text: serializeSnapshot(snap) };
     },
     copies: (pid) => readCopyPreviews(store, pid, defs),
+    dropSlot(pid, slot) {
+      const done = store.dropSlot(pid, slot);
+      return done.ok ? { ok: true } : { ok: false, why: 'denied' };
+    },
     clearCopies(pid) {
       const done = store.clearCopies(pid);
       return done.ok ? { ok: true, count: done.value } : { ok: false, why: 'denied' };

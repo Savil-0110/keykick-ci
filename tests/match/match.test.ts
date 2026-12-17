@@ -49,7 +49,7 @@ class Bench {
     for (;;) {
       const s = running(this.state);
       if (s.typing === null || s.at !== at || s.phase === 'result') return;
-      const miss = left > 0 && typedOk;
+      const miss = left > 0 && typedOk && s.typing.missed.at(-1) !== s.typing.pos;
       const hit = expectedHit(keymap, s.typing);
       const ev: KeyEvent = miss
         ? { type: 'key', code: '', key: '§', t: this.t }
@@ -136,11 +136,11 @@ describe('К27: исход атаки по ошибкам', () => {
     expect(attackRules({ goalMax: 1, concedeMin: 4, custom: true })).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000 });
   });
 
-  it('К13 (071-Т65-Р2) «По методике» берёт g/c урока: урок 17 — 1/6 и custom:false', () => {
+  it('К13 (071-Т65-Р2) «По методике» берёт g/c урока: урок 17 — 2/5 и custom:false', () => {
     // Ловит: сброс возвращает всегда 0/3 вместо порогов выбранного урока или оставляет признак ручной настройки.
     const lesson17 = courseLessons.find((l) => l.n === 17)!;
-    expect({ g: lesson17.g, c: lesson17.c }).toEqual({ g: 1, c: 6 });
-    expect(methodSettings(lesson17)).toEqual({ goalMax: 1, concedeMin: 6, custom: false });
+    expect({ g: lesson17.g, c: lesson17.c }).toEqual({ g: 2, c: 5 });
+    expect(methodSettings(lesson17)).toEqual({ goalMax: 2, concedeMin: 5, custom: false });
   });
 
   it('К13 (071-Т65-Р2) ручная ступень ограничена 0…3 и 1…6, c строго больше g; входы не мутируются', () => {
@@ -390,14 +390,36 @@ describe('К28: переигровка матча по семени и нажа�
     expect(running(s).plan).toEqual(running(b.state).plan);
   });
 
-  it('К28: итог зависит от семени и нажатий: другое семя — другой план, другая запись — другой счёт', () => {
+  it('К28: итог зависит от семени и нажатий: другое семя на переигровке — другой план, другая запись — другой счёт', () => {
     // Ловит: игнор семени (одинаковый план при любом) и игнор нажатий (счёт не зависит от ошибок).
+    const retry = { ...serious, attempt: 1 };
     const a = noisyMatch(11, true);
-    const other = running(replay({ ...a.start, seed: 12 }, []));
-    expect(other.plan.map((x) => x.rows)).not.toEqual(running(a.state).plan.map((x) => x.rows));
+    const r1 = running(replay(startOf(retry, {}, 11), []));
+    const r2 = running(replay(startOf(retry, {}, 12), []));
+    expect(r2.plan.map((x) => x.rows)).not.toEqual(r1.plan.map((x) => x.rows));
     const clean = new Bench(startOf(serious, {}, 11));
     clean.playAll(() => 0);
     expect(running(clean.state).result?.score).not.toEqual(running(a.state).result?.score);
+  });
+
+  it('К28 (073 Т1): на HalfTwoEvent 2-й тайм детерминированно пересобирается от seed и свежих keyErrors 1-го тайма', () => {
+    // Ловит: игнор ошибок 1-го тайма на перерыве или нарушение детерминизма replay.
+    const l = courseLessons.find((x) => x.id === 'ru.yard.return-match')!;
+    const clean = new Bench(startOf(l, {}, 17));
+    while (running(clean.state).phase === 'warmup') clean.play(0);
+    for (let i = 0; i < l.attacks.length; i++) clean.play(0);
+    clean.endBreak();
+    const cleanHalf2 = running(clean.state).plan.filter((a) => a.phase === 'half2').map((a) => a.rows);
+
+    const rough = new Bench(startOf(l, {}, 17));
+    while (running(rough.state).phase === 'warmup') rough.play(0);
+    for (let i = 0; i < l.attacks.length; i++) rough.play(2);
+    rough.endBreak();
+    const roughHalf2 = running(rough.state).plan.filter((a) => a.phase === 'half2').map((a) => a.rows);
+
+    expect(roughHalf2).not.toEqual(cleanHalf2);
+    // Переигровка того же журнала событий даёт бит-в-бит тот же 2-й тайм.
+    expect(running(replay(rough.start, rough.events)).plan).toEqual(running(rough.state).plan);
   });
 
   it('К28: пауза посреди атаки не меняет счёт и не даёт промежутка в темп: интервалы те же, что без паузы, кроме одного', () => {

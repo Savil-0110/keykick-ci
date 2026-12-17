@@ -207,6 +207,17 @@ describe('потолок <style> ≤ 180 строк и храповик сыро
     'src/screens/museum/MuseumScreen.vue': 189,
   };
   const RAW_STAR_BASELINE = new Set<string>([]);
+  const UNSCOPED_STYLE_BASELINE = new Set<string>([
+    'src/components/home/SceneFill.vue',
+    'src/screens/dev/KitSheet.vue',
+  ]);
+
+  function hasUnscopedStyle(source: string): boolean {
+    for (const m of source.matchAll(/<style\b([^>]*)>/g)) {
+      if (!/\bscoped\b/.test(m[1] ?? '')) return true;
+    }
+    return false;
+  }
 
   it('блок <style> в .vue не превышает 180 строк (с храповиком легаси)', () => {
     expect(styleLineCount('<style scoped>\n.a{}\n.b{}\n</style>')).toBe(4);
@@ -216,6 +227,18 @@ describe('потолок <style> ≤ 180 строк и храповик сыро
       .filter(({ f, lines }) => lines > (STYLE_BASELINE[f] ?? 180))
       .map(({ f, lines }) => `${f}: ${lines} > ${STYLE_BASELINE[f] ?? 180}`);
     expect(over).toEqual([]);
+  });
+
+  it('в src/components/ и src/screens/ все блоки <style> имеют атрибут scoped (кроме храповика)', () => {
+    expect(hasUnscopedStyle('<style scoped>.a{}</style>')).toBe(false);
+    expect(hasUnscopedStyle('<style>.a{}</style>')).toBe(true);
+    const found = srcFiles
+      .filter((f) => f.endsWith('.vue') && (f.startsWith('src/components/') || f.startsWith('src/screens/')))
+      .filter((f) => hasUnscopedStyle(readFileSync(join(root, f), 'utf8')));
+    const added = found.filter((f) => !UNSCOPED_STYLE_BASELINE.has(f));
+    const stale = [...UNSCOPED_STYLE_BASELINE].filter((f) => !found.includes(f));
+    expect(added).toEqual([]);
+    expect(stale).toEqual([]);
   });
 
   it('новые .vue-файлы не используют сырую ★ в <template> мимо StarIcon.vue', () => {

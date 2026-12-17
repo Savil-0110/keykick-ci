@@ -64,4 +64,8 @@ button.kb-place {
   color: inherit;
   cursor: pointer;
 }
+button.kb-place:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
 </style>

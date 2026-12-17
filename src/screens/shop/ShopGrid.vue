@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /**
- * Витрина Лавки (Э2К.01): сетка вещей 4×3, у каждой одно из состояний — «Купить ●» (хватает), «ещё N» (копим), «с урока N» (рано),
- * «куплено · на Доме». Мечта помечена. Рамка фокуса — белая, не золотая: рядом с вещами с синим (049-Р31).
+ * Витрина Лавки (Э2К.01; интерактивный выбор 11 карточек — 073 Т4): сетка вещей 4×3, у каждой одно из состояний —
+ * «Купить ●» (хватает), «ещё N» (копим), «с урока N» (рано), «куплено · на Доме». Мечта помечена.
+ * Клик по карточке выбирает её в инспекторе слева (`.sc-tile.is-selected`, белая рамка по 049-Р31);
+ * клик по кнопке «Купить N ●» (`@click.stop`) сразу открывает подтверждение в 1 шаг.
  */
 import { fill } from '../../app/home/texts';
 import type { ShopItem } from '../../app/shop/input';
@@ -12,18 +14,34 @@ import type { ClubKit } from '../../engine/club/section';
 import { ru } from '../../i18n/ru';
 import ShopThumb from './ShopThumb.vue';
 
-defineProps<{ items: ShopItem[]; dream: string | null; locked: boolean; focus?: string | undefined; height: number; justBought?: string | null | undefined; staticMotion?: boolean | undefined; kit?: ClubKit | null | undefined; clubCity?: string | undefined; clubName?: string | undefined }>();
-defineEmits<{ buy: [id: string] }>();
+defineProps<{
+  items: ShopItem[];
+  dream: string | null;
+  selectedIndex: number;
+  locked: boolean;
+  focus?: string | undefined;
+  height: number;
+  justBought?: string | null | undefined;
+  staticMotion?: boolean | undefined;
+  kit?: ClubKit | null | undefined;
+  clubCity?: string | undefined;
+  clubName?: string | undefined;
+}>();
+const emit = defineEmits<{
+  buy: [id: string];
+  select: [index: number];
+}>();
 const t = ru.shop;
 </script>
 
 <template>
   <div class="g4">
     <div
-      v-for="c in items"
+      v-for="(c, idx) in items"
       :key="c.id"
-      class="item"
-      :class="[c.state, { focus: c.id === focus, 'just-bought': !staticMotion && c.id === justBought }]"
+      class="item sc-tile"
+      :class="[c.state, { 'is-selected': idx === selectedIndex, focus: c.id === focus, 'just-bought': !staticMotion && c.id === justBought }]"
+      @click="emit('select', idx)"
     >
       <i
         v-if="c.id === dream"
@@ -50,7 +68,7 @@ const t = ru.shop;
           v-else-if="c.state === 'can'"
           md
           :state="locked ? 'off' : undefined"
-          @click="$emit('buy', c.id)"
+          @click.stop="emit('buy', c.id)"
         >
           {{ t.buy }} {{ c.price }}&nbsp;<CoinIcon :size="14" />
         </KeyButton>
@@ -72,10 +90,12 @@ const t = ru.shop;
 .item b { flex: none; font-size: 13px; line-height: 1.15; white-space: nowrap; letter-spacing: -0.02em; }
 .item.bought { border-color: #5fae7d; }
 .item.later { opacity: 0.72; }
+.item.later.is-selected { opacity: 1; }
 .item.focus { outline: 3px solid #fff; outline-offset: 1px; }
 .dream { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 1px 7px; border-radius: 9px; background: #9fe3b8; color: #0d2a1a; font-style: normal; font-size: 11px; font-weight: 900; }
 .where { font-size: 12px; line-height: 1.15; color: var(--text-muted); }
 .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.foot :deep(.key-btn) { white-space: nowrap; padding-inline: 10px; }
 .price { font-size: 13px; font-weight: 800; }
 .price.off { opacity: 0.6; }
 .left { font-size: 11px; font-weight: 800; color: #c9c6ec; }

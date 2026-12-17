@@ -8,6 +8,7 @@ import { cupDef, weakFingerKeys, type Cup, type RoundKey, type SeriesResult } fr
 import { formDef } from '../../engine/form/section';
 import { storyDef, type Story } from '../../engine/story';
 import { matchIdOf } from '../../engine/journal';
+import { methodSettings } from '../../engine/match';
 import { matchDef } from '../../engine/match/section';
 import type { CourseLesson } from '../../engine/plan/lesson';
 import { matchJournal } from '../journal/app';
@@ -69,7 +70,10 @@ export function useCupMatch(o: {
     const view = cupViewFor(sec<Cup>(cupDef), i, o.today(), p.pid);
     if (!o.frame && playableRound(view.next, true) !== r) return toHome();
     const item = view.path.find((x) => x.round === r);
-    const built = item === undefined ? null : cupStart(r, item.flag, lessons, sec(formDef), o.frame?.seed ?? t0 % 2147483647, dictionaryOf(), sec(matchDef));
+    const savedRules = sec(matchDef);
+    const anchorLesson = item === undefined ? undefined : lessons.find((l) => l.n === item.flag);
+    const cupRules = o.frame || savedRules.custom || anchorLesson === undefined ? savedRules : methodSettings(anchorLesson);
+    const built = item === undefined ? null : cupStart(r, item.flag, lessons, sec(formDef), o.frame?.seed ?? t0 % 2147483647, dictionaryOf(), cupRules);
     if (built === null) return toHome();
     const next = cupMatchInfo(view, r, weakFingerKeys(sec(formDef), [...built.lesson.keys]));
     if (next === null) return toHome();

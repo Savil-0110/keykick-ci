@@ -4,16 +4,18 @@
  * мяч и клавиатура с руками. Только показ: всё приходит готовым из `viewOf` и `shownOf`, ничего не считает. Единицы — базовые px
  * сцены (на 1920 сцена шире: 1137,78; на 1024 — 1024), как в генераторе кадров `tools/mock-mk1/frames-b.mjs`.
  */
-import { computed } from 'vue';
+import { computed, onUnmounted } from 'vue';
 import { artUrl } from '../../art/assets';
 import ShirtView from '../../components/club/ShirtView.vue';
 import KeyboardHands from '../../components/keyboard/KeyboardHands.vue';
+import AttackStatus from '../../components/match/AttackStatus.vue';
 import type { ClubKit } from '../../engine/club/section';
 import type { KitDeco } from '../../engine/club/paint';
 import type { Layout } from '../../engine/typing/keymap';
 import { goalLetters, type Shown } from '../../app/match/effects';
-import { storyArtUrl } from '../../app/art/storyArt';
-import type { StoryArtKey } from '../../app/art/storyArt';
+import { matchKeyFeedback, resetMatchKeyFeedback } from '../../app/match/keys';
+import { attackStatusOf, statusWarnOf } from '../../app/match/statusView';
+import { storyArtUrl, type StoryArtKey } from '../../app/art/storyArt';
 import { cupResultKeeper } from '../../app/cup/resultScene';
 import { ru } from '../../i18n/ru';
 import KitSprite from '../fun/KitSprite.vue';
@@ -25,47 +27,16 @@ import type { SeriesBoard } from './seriesView';
 import type { MatchView } from './view';
 
 const props = defineProps<{
-  view: MatchView;
-  kit: ClubKit;
-  /** Отделка надетой формы (кант вехи, звёзды, блик; 072 Т2, 3.4): рисуется на нашей рубашке в карточке стороны и на табло. */
-  deco?: KitDeco | undefined;
-  rivalKit: ClubKit;
+  view: MatchView; kit: ClubKit; deco?: KitDeco | undefined; rivalKit: ClubKit;
   us: { name: string; city?: string; backName: string; backNumber: number };
   rival: { name: string; city: string };
-  /** Матч Кубка (068 Т6): эмблемы двух команд на табло и у сторон, короткое имя соперника на табло. */
   cup?: { ours: StoryArtKey; rival: StoryArtKey; rivalShort: string } | undefined;
-  width: number;
-  /** Раскладка клавиатуры; без неё (итог матча) клавиатуры и кнопки «Как держать руки?» нет. */
-  layout?: Layout | undefined;
-  shout: Shown['shout'];
-  bump: Shown['bump'];
-  /** Реальная забитая строка в честном регистре для веера букв-«снарядов» гола (072 Т39 Момент 4). */
-  goalText?: string | null;
-  /** Предыдущий счёт наших до гола — для кроссфейда цифры счёта на табло (Э1.М5). */
-  prevScore?: number | null;
-  /** Купленное в Лавке улучшение «анимация гола на табло» (072 Т39 Момент 4). */
-  goalAnim?: boolean;
-  lit?: readonly string[];
-  /** Мяч у ворот (не в разминке без удара и не после гола). */
-  ball?: boolean;
-  /** Вступление (окно «Начать» поверх): строки набора, статуса и цели нет — как в кадре Э1.01 (065 Т9е). */
-  intro?: boolean;
-  /** Серия ударов Кубка (068 Т6-2, Э5.30–.33): отметки в табло, вратарь в воротах и статус серии вместо запаса ошибок. */
-  series?: SeriesBoard | undefined;
-  /** Финал Кубка (Э5.36): тот же стадион ночью. */
-  night?: boolean;
-  /** Победа (итог, Э1.22/.32): конфетти над сеткой и мяч в сетке; без движения — статичный вид кадра. */
-  win?: boolean;
-  /** Итог Кубка (Г11): вратарь в воротах — грустный, радующийся или стоящий с мячом по исходу. */
-  cupResult?: 'win' | 'draw' | 'loss' | undefined;
-  /** Итог со строкой тренера (068 Т8в-3, Э6.38–.42): карточка выше на столько px — фон поднят так же, мяч в сетке убран (макет: `ball: false`). */
-  lift?: number;
-  /** Без табло «Матч окончен · 3:1» — полоса «Итог дня» (Э6.36/.37). */
-  noBoard?: boolean;
-  /** Скрыть фоновую клавиатуру и чип справки под открытым окном «Как держать руки» (072 Т25, Ц2.5). */
-  hideKeyboard?: boolean;
-  /** Статичный кадр без моушна М5 (для стенда). */
-  staticMotion?: boolean;
+  width: number; layout?: Layout | undefined; shout: Shown['shout']; bump: Shown['bump'];
+  goalText?: string | null; prevScore?: number | null; goalAnim?: boolean;
+  lit?: readonly string[]; ball?: boolean; intro?: boolean; series?: SeriesBoard | undefined;
+  night?: boolean; win?: boolean; cupResult?: 'win' | 'draw' | 'loss' | undefined;
+  lift?: number; noBoard?: boolean; hideKeyboard?: boolean; staticMotion?: boolean;
+  wrongCode?: string | null; warnHint?: string | null;
 }>();
 defineEmits<{ help: [] }>();
 
@@ -76,14 +47,39 @@ const shirtW = computed(() => (big.value ? 100 : 84));
 const BG_W = 1900;
 const BG_H = Math.round(BG_W * (1536 / 2752));
 const bg = computed(() => ({ left: `${Math.round((props.width - BG_W) / 2)}px`, top: `${Math.round(324 - 0.575 * BG_H) - (props.lift ?? 0)}px`, width: `${BG_W}px`, height: `${BG_H}px`, backgroundImage: `url('${artUrl(props.night === true ? 'matchBgFinal' : 'matchBgB')}')` }));
-const sideW = computed(() => `calc(var(--stage-work-w, 100%) / 2 - 380px)`);
+const REST_PARTS = [{ part: 'shorts' as const, w: 50 }, { part: 'socks' as const, w: 30 }];
+const GOAL_STATIC = ['goal-halo', 'goal-ripple r1', 'goal-ripple r2'];
+const sideW = 'calc(var(--stage-work-w, 100%) / 2 - 380px)';
+const sides = computed(() => [
+  { key: 'us' as const, pos: { left: 'var(--stage-inset, 0px)', width: sideW }, kit: props.kit, deco: props.deco ?? {}, back: { name: props.us.backName, number: props.us.backNumber }, em: props.cup?.ours, role: t.sides.us, name: props.us.name, city: props.us.city },
+  { key: 'rival' as const, pos: { right: 'var(--stage-inset, 0px)', width: sideW }, kit: props.rivalKit, deco: {}, back: null, em: props.cup?.rival, role: t.sides.foe, name: props.rival.name, city: props.rival.city },
+]);
 const cells = (text: string): { ch: string; sp: boolean }[] => [...text].map((ch) => ({ ch, sp: ch === ' ' }));
 const shoutText = computed(() => (props.shout === null ? '' : props.shout === 'save' && props.series !== undefined ? t.shoutSeriesSave : t.shout[props.shout]));
-const reserve = computed(() => t.status.reserve);
 const finger = computed(() => (props.view.target === null ? '' : props.view.target.finger));
 const resultKeeper = computed(() => cupResultKeeper(props.cupResult));
+const keeperSprite = computed(() => {
+  if (resultKeeper.value) return { ...resultKeeper.value, x: props.width / 2 + resultKeeper.value.dx };
+  if (props.series) return { ...KEEPER_SPRITES[props.series.keeper.pose], height: props.series.keeper.h, x: props.width / 2 + props.series.keeper.dx, bottom: props.series.keeper.bottom };
+  if (props.cup && !props.intro) return { ...KEEPER_SPRITES.ready, height: 134, x: props.width / 2 - 110, bottom: 322 };
+  return null;
+});
+const pitchBalls = computed(() => [
+  ...(props.cupResult === 'loss' ? [{ key: 'loss', style: { left: `${props.width / 2 + 49}px`, top: '290px', width: '34px', height: '34px' } }] : []),
+  ...(props.ball ? [{ key: 'live', style: { left: '50%', marginLeft: '-14px', top: '286px', width: '28px', height: '28px' } }] : []),
+]);
 const warm = computed(() => props.view.phase === t.phase.warmup);
 const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? goalLetters(props.goalText) : []));
+const missedSet = computed(() => new Set<number>(props.view.typed?.missed ?? []));
+const attackStatus = computed(() => props.view.attackStatus ?? attackStatusOf(props.view.balls.filter(Boolean).length, { goalMax: 0, concedeMin: Math.max(1, props.view.balls.length) }));
+const liveFb = computed(() => (props.staticMotion === true ? null : matchKeyFeedback.value));
+const activeWarn = computed(() => props.warnHint ?? props.view.warnHint ?? props.view.layoutHint ?? statusWarnOf(null, liveFb.value));
+const activeWrong = computed(() => props.wrongCode ?? (props.intro === true ? null : (liveFb.value?.wrongCode ?? null)));
+const activeWrongSeq = computed(() => liveFb.value?.wrongSeq ?? 0);
+
+onUnmounted(() => {
+  if (!props.staticMotion) resetMatchKeyFeedback();
+});
 </script>
 
 <template>
@@ -97,42 +93,18 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
     />
     <div class="shade" />
     <KitSprite
-      v-if="resultKeeper"
-      v-bind="resultKeeper"
+      v-if="keeperSprite"
+      v-bind="keeperSprite"
       :color="rivalKit.body"
-      :x="width / 2 + resultKeeper.dx"
-    />
-    <KitSprite
-      v-else-if="series"
-      v-bind="KEEPER_SPRITES[series.keeper.pose]"
-      :color="rivalKit.body"
-      :height="series.keeper.h"
-      :x="width / 2 + series.keeper.dx"
-      :bottom="series.keeper.bottom"
-    />
-    <KitSprite
-      v-else-if="cup && !intro"
-      v-bind="KEEPER_SPRITES.ready"
-      :color="rivalKit.body"
-      :height="134"
-      :x="width / 2 - 110"
-      :bottom="322"
     />
     <img
-      v-if="cupResult === 'loss'"
+      v-for="pb in pitchBalls"
+      :key="pb.key"
       class="ball"
       :src="artUrl('ball')"
       alt=""
-      :style="{ left: `${width / 2 + 49}px`, top: '290px', width: '34px', height: '34px' }"
+      :style="pb.style"
     >
-    <img
-      v-if="ball"
-      class="ball"
-      :src="artUrl('ball')"
-      alt=""
-      style="left: 50%; margin-left: -14px; top: 286px; width: 28px; height: 28px"
-    >
-
     <div
       v-if="!noBoard"
       class="board"
@@ -177,94 +149,52 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
         class="cap r"
       >{{ view.detail }}</span>
     </div>
-
     <figure
+      v-for="s in sides"
+      :key="s.key"
       class="side"
-      :style="{ left: 'var(--stage-inset, 0px)', width: sideW }"
+      :style="s.pos"
     >
       <div class="look">
         <div :style="{ width: `${shirtW}px` }">
           <ShirtView
             crop
-            :kit="kit"
-            :deco="deco ?? {}"
-            :back="{ name: us.backName, number: us.backNumber }"
+            :kit="s.kit"
+            :deco="s.deco"
+            :back="s.back"
           />
         </div>
         <div
           v-if="big"
           class="rest"
         >
-          <div style="width: 50px">
+          <div
+            v-for="p in REST_PARTS"
+            :key="p.part"
+            :style="{ width: `${p.w}px` }"
+          >
             <ShirtView
               crop
-              part="shorts"
-              :kit="kit"
-            />
-          </div>
-          <div style="width: 30px">
-            <ShirtView
-              crop
-              part="socks"
-              :kit="kit"
+              :part="p.part"
+              :kit="s.kit"
             />
           </div>
         </div>
       </div>
       <figcaption>
         <img
-          v-if="cup"
+          v-if="s.em"
           class="em side-em"
-          :src="storyArtUrl(cup.ours)"
+          :src="storyArtUrl(s.em)"
           alt=""
-        ><br v-if="cup"><span class="role">{{ t.sides.us }}</span><br><b class="name">{{ us.name }}</b>
-        <template v-if="us.city">
-          <br><span class="city">{{ us.city }}</span>
+        ><br v-if="s.em"><span class="role">{{ s.role }}</span><br><b class="name">{{ s.name }}</b>
+        <template v-if="s.city">
+          <br><span class="city">{{ s.city }}</span>
         </template>
-        <slot name="us" />
-      </figcaption>
-    </figure>
-    <figure
-      class="side"
-      :style="{ right: 'var(--stage-inset, 0px)', width: sideW }"
-    >
-      <div class="look">
-        <div :style="{ width: `${shirtW}px` }">
-          <ShirtView
-            crop
-            :kit="rivalKit"
-          />
-        </div>
-        <div
-          v-if="big"
-          class="rest"
-        >
-          <div style="width: 50px">
-            <ShirtView
-              crop
-              part="shorts"
-              :kit="rivalKit"
-            />
-          </div>
-          <div style="width: 30px">
-            <ShirtView
-              crop
-              part="socks"
-              :kit="rivalKit"
-            />
-          </div>
-        </div>
-      </div>
-      <figcaption>
-        <img
-          v-if="cup"
-          class="em side-em"
-          :src="storyArtUrl(cup.rival)"
-          alt=""
-        ><br v-if="cup"><span class="role">{{ t.sides.foe }}</span><br><b class="name">{{ rival.name }}</b>
-        <template v-if="rival.city">
-          <br><span class="city">{{ rival.city }}</span>
-        </template>
+        <slot
+          v-if="s.key === 'us'"
+          name="us"
+        />
       </figcaption>
     </figure>
 
@@ -301,7 +231,6 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
         >
       </template>
       <template v-else-if="shout === 'warm'">
-        <!-- разминка, как в кадре Э1.02: свечение у мяча, пунктир полёта от центра ворот, мяч в сетке (065-Р151) -->
         <div class="warm-glow" />
         <svg
           class="warm-path"
@@ -320,20 +249,14 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
       </template>
       <template v-else-if="shout === 'goal'">
         <div
-          class="goal-halo"
+          v-for="cls in GOAL_STATIC"
+          :key="cls"
+          :class="cls"
           aria-hidden="true"
         />
         <div
           v-if="!staticMotion"
           class="goal-flash"
-          aria-hidden="true"
-        />
-        <div
-          class="goal-ripple r1"
-          aria-hidden="true"
-        />
-        <div
-          class="goal-ripple r2"
           aria-hidden="true"
         />
         <svg
@@ -352,14 +275,7 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
           :key="i"
           class="goal-fly"
           aria-hidden="true"
-          :style="{
-            left: `${l.x}px`,
-            top: `${l.y}px`,
-            fontSize: `${l.size}px`,
-            '--op': String(l.opacity),
-            '--rot': `${l.rot}deg`,
-            '--i': String(l.stagger),
-          }"
+          :style="{ left: `${l.x}px`, top: `${l.y}px`, fontSize: `${l.size}px`, '--op': String(l.opacity), '--rot': `${l.rot}deg`, '--i': String(l.stagger) }"
         >{{ l.ch }}</span>
         <span class="goal-ball-wrap">
           <img
@@ -377,7 +293,7 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
       </div>
     </div>
 
-    <!-- без клавиатуры (лист пенальти, итог) строки набора и статуса нет: лист перекрывал их не целиком (Т11, Э1.19) -->
+    <!-- без клавиатуры (лист пенальти, итог) строки набора и статуса нет (Т11, Э1.19) -->
     <div
       v-if="view.typed && !intro && layout"
       class="plate"
@@ -388,9 +304,9 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
       >
         <span
           v-for="(c, i) in cells(view.typed.text)"
-          :key="i"
+          :key="i === view.typed.pos && view.typed.err ? `${i}-e${view.typed.errSeq ?? 0}` : i"
           class="c"
-          :class="{ sp: c.sp, done: i < view.typed.pos, cur: i === view.typed.pos }"
+          :class="{ sp: c.sp, done: i < view.typed.pos, miss: i < view.typed.pos && missedSet.has(i), cur: i === view.typed.pos, err: i === view.typed.pos && Boolean(view.typed.err) }"
         >{{ c.sp ? '' : c.ch }}</span>
       </div>
       <div
@@ -419,42 +335,14 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
       :centre="series.centre"
       :finger="finger"
     />
-    <div
+    <AttackStatus
       v-else-if="view.typed && !intro && layout"
-      class="status"
-    >
-      <span
-        v-if="view.line"
-        class="lines"
-      >{{ t.status.line }} <b>{{ view.line.n }}</b> {{ t.status.of }} {{ view.line.of }}
-        <span class="segs"><i
-          v-for="i in view.line.of"
-          :key="i"
-          :class="{ on: i < view.line.n, now: i === view.line.n }"
-        /></span></span>
-      <span v-if="warm && !view.layoutHint">{{ t.status.warm }}</span>
-      <span
-        v-else-if="!warm"
-        class="reserve"
-      ><img
-        v-for="(off, i) in view.balls"
-        :key="i"
-        class="b"
-        :class="{ off }"
-        :src="artUrl('ball')"
-        alt=""
-      ><span v-if="!view.layoutHint">{{ reserve }}</span></span>
-      <span
-        v-if="view.layoutHint"
-        class="hint layout-hint"
-        role="status"
-      >{{ view.layoutHint }}</span>
-      <span
-        v-else-if="!warm && finger"
-        class="hint"
-      >{{ t.status.finger }} <b>{{ finger }}</b></span>
-      <span v-else />
-    </div>
+      :line="view.line"
+      :warm="warm"
+      :status="attackStatus"
+      :warn="activeWarn"
+      :finger="finger"
+    />
 
     <div
       v-if="layout"
@@ -473,6 +361,10 @@ const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? go
         :target-shift="!intro && (view.target?.shift ?? false)"
         :thumb="view.target?.thumb ?? null"
         :lit="lit ?? []"
+        :wrong="activeWrong"
+        :wrong-seq="activeWrongSeq"
+        :finger-pulse="!intro && (view.fingerPulse ?? false)"
+        :static-motion="staticMotion"
       />
     </div>
     <button

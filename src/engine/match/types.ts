@@ -158,6 +158,9 @@ export interface RunningMatch {
   rules: Readonly<MatchRules>;
   keymap: Keymap;
   layout: Layout;
+  /** Урок и словарь старта — для чистой пересборки 2-го тайма на перерыве (`HalfTwoEvent`, 073 Т1). */
+  lesson: CourseLesson;
+  dict: Dictionary;
   /** План урока от `planLesson`: разминка, тайм 1, тайм 2, доп. атака — по порядку. */
   plan: readonly Attack[];
   /** Индекс текущей (в перерыве — следующей) атаки в плане. */

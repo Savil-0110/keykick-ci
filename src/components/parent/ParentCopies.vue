@@ -1,37 +1,51 @@
 <script setup lang="ts">
 /**
- * «Копии сохранений» (Э6.47, 071-Т65-Р7): существующее кольцо c1…c3 каждого игрока. Показываем только то, что есть в записи
- * (слот, имя, номер записи, версия игры) — даты и причины создания копии в формате нет и не выдумываются.
- * «Восстановить» спрашивает подтверждение здесь же; сама запись — на странице (`transfer.plan/apply`, обычные замки).
+ * «Копии сохранений: <Имя>» (Э6.47, 071-Т65-Р7, Момент 10 17.12): кольцо c1…c3 выбранного игрока.
+ * Показываем только факты записи (слот, имя, номер записи, версия) — даты и причины в формате нет.
+ * Восстановление, удаление отдельной копии и очистка копий игрока спрашивают встроенное подтверждение здесь же.
  */
-import { computed, nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { ru } from '../../i18n/ru';
 import KeyButton from '../kit/KeyButton.vue';
 import type { CopyGroup } from './types';
 
 export type { CopyGroup };
 
-const props = defineProps<{ groups: readonly CopyGroup[]; busy?: boolean }>();
-const emit = defineEmits<{ file: [pid: string, slot: 1 | 2 | 3]; restore: [pid: string, slot: 1 | 2 | 3]; clear: [] }>();
+const props = defineProps<{ group: CopyGroup; busy?: boolean }>();
+const emit = defineEmits<{
+  file: [pid: string, slot: 1 | 2 | 3];
+  restore: [pid: string, slot: 1 | 2 | 3];
+  drop: [pid: string, slot: 1 | 2 | 3];
+  clear: [pid: string];
+}>();
 
 const t = ru.parent.copies;
 const asking = ref('');
 const root = ref<HTMLElement | null>(null);
-const hasCopies = computed(() => props.groups.some((g) => g.copies.length > 0));
-const key = (pid: string, slot: number): string => `${pid}:${slot}`;
+watch(
+  () => props.group.pid,
+  () => {
+    asking.value = '';
+  },
+);
+const key = (kind: 'restore' | 'drop', slot: number): string => `${kind}:${slot}`;
 async function askKey(next: string): Promise<void> {
   asking.value = next;
   await nextTick();
   root.value?.querySelector<HTMLElement>('[role="alertdialog"] [data-cancel]')?.focus();
 }
-const ask = (pid: string, slot: 1 | 2 | 3): Promise<void> => askKey(key(pid, slot));
-function confirm(pid: string, slot: 1 | 2 | 3): void {
+const ask = (kind: 'restore' | 'drop', slot: 1 | 2 | 3): Promise<void> => askKey(key(kind, slot));
+function confirmRestore(slot: 1 | 2 | 3): void {
   asking.value = '';
-  emit('restore', pid, slot);
+  emit('restore', props.group.pid, slot);
+}
+function confirmDrop(slot: 1 | 2 | 3): void {
+  asking.value = '';
+  emit('drop', props.group.pid, slot);
 }
 function confirmClear(): void {
   asking.value = '';
-  emit('clear');
+  emit('clear', props.group.pid);
 }
 </script>
 
@@ -42,26 +56,21 @@ function confirmClear(): void {
     class="pa-blk"
     @keydown.esc="asking = ''"
   >
-    <h2>{{ t.title }}</h2>
+    <h2>{{ t.title }}: {{ group.name }}</h2>
     <p class="pa-hint">
       {{ t.lead }}
     </p>
     <div class="pa-grps">
-      <div
-        v-for="g in groups"
-        :key="g.pid"
-        class="pa-grp"
-      >
-        <h4>{{ g.name }}<small v-if="g.sub"> · {{ g.sub }}</small></h4>
+      <div class="pa-grp">
         <p
-          v-if="g.copies.length === 0"
+          v-if="group.copies.length === 0"
           class="pa-hint"
         >
           {{ t.none }}
         </p>
         <ul v-else>
           <li
-            v-for="c in g.copies"
+            v-for="c in group.copies"
             :key="c.slot"
           >
             <span>{{ t.slot }} {{ c.slot }}</span>
@@ -72,7 +81,7 @@ function confirmClear(): void {
                 md
                 quiet
                 :state="busy ? 'off' : undefined"
-                @click="emit('file', g.pid, c.slot)"
+                @click="emit('file', group.pid, c.slot)"
               >
                 {{ t.saveFile }}
               </KeyButton>
@@ -80,26 +89,62 @@ function confirmClear(): void {
                 md
                 quiet
                 :state="busy ? 'off' : undefined"
-                @click="ask(g.pid, c.slot)"
+                @click="ask('restore', c.slot)"
               >
                 {{ t.restore }}
               </KeyButton>
             </template>
+            <KeyButton
+              md
+              quiet
+              :state="busy ? 'off' : undefined"
+              :data-copy-drop="c.slot"
+              @click="ask('drop', c.slot)"
+            >
+              {{ ru.parent.players.confirm }}
+            </KeyButton>
             <div
-              v-if="asking === key(g.pid, c.slot)"
+              v-if="asking === key('restore', c.slot)"
               class="pa-flow"
               role="alertdialog"
             >
-              <h3>{{ t.restoreAsk }} {{ c.slot }}: {{ g.name }}?</h3>
+              <h3>{{ t.restoreAsk }} {{ c.slot }}: {{ group.name }}?</h3>
               <p>{{ t.restoreTail }}</p>
               <div class="pa-row">
                 <KeyButton
                   md
                   class="pa-red"
                   :state="busy ? 'off' : undefined"
-                  @click="confirm(g.pid, c.slot)"
+                  @click="confirmRestore(c.slot)"
                 >
                   {{ t.restore }}
+                </KeyButton>
+                <KeyButton
+                  md
+                  quiet
+                  data-cancel
+                  @click="asking = ''"
+                >
+                  {{ ru.start.club.cancel }}
+                </KeyButton>
+              </div>
+            </div>
+            <div
+              v-if="asking === key('drop', c.slot)"
+              class="pa-flow"
+              role="alertdialog"
+            >
+              <h3>{{ t.dropAsk }}</h3>
+              <p>{{ t.slot }} {{ c.slot }}: {{ group.name }}.</p>
+              <div class="pa-row">
+                <KeyButton
+                  md
+                  class="pa-red"
+                  :state="busy ? 'off' : undefined"
+                  :data-copy-drop-yes="c.slot"
+                  @click="confirmDrop(c.slot)"
+                >
+                  {{ ru.parent.players.confirm }}
                 </KeyButton>
                 <KeyButton
                   md
@@ -116,7 +161,7 @@ function confirmClear(): void {
       </div>
     </div>
     <div
-      v-if="hasCopies"
+      v-if="group.copies.length > 0"
       class="pa-row"
     >
       <KeyButton
@@ -126,7 +171,7 @@ function confirmClear(): void {
         data-copies="clear"
         @click="askKey('clear')"
       >
-        {{ t.clear }}
+        {{ t.clear }}: {{ group.name }}
       </KeyButton>
     </div>
     <div
@@ -134,8 +179,8 @@ function confirmClear(): void {
       class="pa-flow"
       role="alertdialog"
     >
-      <h3>{{ t.clearAsk }}</h3>
-      <p>{{ t.clearTail }}</p>
+      <h3>{{ t.clear }}: {{ group.name }}?</h3>
+      <p>{{ t.clearOneTail }}</p>
       <div class="pa-row">
         <KeyButton
           md

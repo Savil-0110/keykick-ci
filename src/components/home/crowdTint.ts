@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import { kitTint, recolorCrowd, recolorSprite, tintKey, type SpriteSource, type SpriteTint } from '../../engine/club/crowd';
-import { lookKey, repaintDecor, repaintGoldLayer, type DecorLook } from '../../engine/club/decor';
+import { decorOf, lookKey, needsRepaint, repaintDecor, repaintGoldLayer, type DecorLook } from '../../engine/club/decor';
 import type { ClubKit } from '../../engine/club/section';
 
 const cache = new Map<string, Promise<string>>();
@@ -44,7 +44,7 @@ export const tintedSprite = (src: string, hue: number): Promise<string> => repai
 /** Убранство: зелёное → оттенок клуба, золото → серебро у синего семейства. */
 export const decorSprite = (src: string, look: DecorLook): Promise<string> => repaintedSprite(src, `d${lookKey(look)}`, (d) => repaintDecor(d, look));
 
-/** Золотой слой ступени (`gold-*.webp`) у синего семейства: сплошное холодное серебро (Момент 21, ТАБУ 071-Р91). */
+/** Звезда на флаге (`gold-*-8.webp`) у синих клубов (`195..255°`): сплошное холодное серебро (Момент 21; Момент 8, 17.12). */
 export const goldSilverSprite = (src: string): Promise<string> => repaintedSprite(src, 'gold-silver', (d) => repaintGoldLayer(d));
 
 const byTint = (src: string, source: SpriteSource, tint: SpriteTint): Promise<string> =>
@@ -92,4 +92,37 @@ export function useKitSprites(
     if (t === null) return src;
     return map.value[`${prefix}${tintKey(t)}|${src}`] ?? src;
   };
+}
+
+/**
+ * Реактивная перекраска одного превью убранства (`decorSprite`) в цвета клуба `kit`:
+ * возвращает `ComputedRef<string>` с перекрашенным адресом (пока перекрашивается или при сбое — исходный `src`).
+ */
+export function useDecorSprite(
+  src: () => string,
+  kit: () => ClubKit | null | undefined,
+  enabled: () => boolean,
+) {
+  const look = computed(() => decorOf(kit()));
+  const painted = ref<Record<string, string>>({});
+  watch(
+    () => [src(), enabled(), lookKey(look.value)] as const,
+    ([url, on, lk]) => {
+      if (!url || !on || !needsRepaint(look.value)) return;
+      const cacheKey = `${lk}|${url}`;
+      if (painted.value[cacheKey] !== undefined) return;
+      const snapshot = look.value;
+      void decorSprite(url, snapshot)
+        .then((out) => {
+          painted.value = { ...painted.value, [cacheKey]: out };
+        })
+        .catch(() => undefined);
+    },
+    { immediate: true },
+  );
+  return computed(() => {
+    const url = src();
+    if (!url || !enabled() || !needsRepaint(look.value)) return url;
+    return painted.value[`${lookKey(look.value)}|${url}`] ?? url;
+  });
 }

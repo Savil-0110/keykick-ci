@@ -21,10 +21,10 @@ import { EMBLEM_FULL, emblemN } from '../../engine/school/medal';
 import type { School } from '../../engine/school/section';
 import type { useHomeInput } from '../home/useHomeInput';
 
-/** `stars` и `fans` — одно окно «Награды Двора» (П18) на двух шкалах: ★ и болельщики шапки открывают каждая свою. */
-export type HeadWindow = 'sheet' | 'club' | 'stars' | 'fans';
-/** Окно из значения адреса или стенда; чужое — `null` (окна нет). */
-export const windowOf = (v: unknown): HeadWindow | null => (v === 'sheet' || v === 'club' || v === 'stars' || v === 'fans' ? v : null);
+/** Окна оболочки поверх экранов меню: «Лист лиги» (`sheet`) и «Клуб» (`club`). Награды Двора вынесены на `#/awards` (073 Т5). */
+export type HeadWindow = 'sheet' | 'club';
+/** Окно из значения адреса или стенда; чужое (в т.ч. старые `stars`/`fans`) — `null` (окна нет). */
+export const windowOf = (v: unknown): HeadWindow | null => (v === 'sheet' || v === 'club' ? v : null);
 
 /** Адрес с окном `name` (или без окна — `null`) поверх текущего: остальные ключи адреса остаются. Чистая — тест без роутера. */
 export function withWindow(query: LocationQueryRaw, name: HeadWindow | null): LocationQueryRaw {

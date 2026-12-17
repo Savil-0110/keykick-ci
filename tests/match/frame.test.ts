@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { courseLessons, dictionary } from '../course/yard';
 import { frameRun } from '../../src/app/match/frame';
 import { createMatchKeyHandler, PENALTY_ENTER_GUARD_MS } from '../../src/app/match/keys';
+import { attackStatusOf } from '../../src/app/match/statusView';
 import { quiet } from '../../src/app/match/effects';
 import { buildStart } from '../../src/app/match/run';
 import type { RunningMatch } from '../../src/engine/match';
@@ -191,6 +192,7 @@ describe('4.18: одноимённый соперник на вступлени�
   let learnCard: Component;
   let learnEnd: Component;
   let tourResult: Component;
+  let keyboardHands: Component;
 
   beforeAll(async () => {
     // SSR через настоящий SFC-компилятор, без браузера и сетевого dev-сервера.
@@ -206,6 +208,7 @@ describe('4.18: одноимённый соперник на вступлени�
     learnCard = (await server.ssrLoadModule('/src/components/break/LearnCard.vue')).default as Component;
     learnEnd = (await server.ssrLoadModule('/src/components/learn/LearnEnd.vue')).default as Component;
     tourResult = (await server.ssrLoadModule('/src/screens/school/TourResult.vue')).default as Component;
+    keyboardHands = (await server.ssrLoadModule('/src/components/keyboard/KeyboardHands.vue')).default as Component;
   });
   afterAll(async () => void (await server.close()));
   const render = (component: Component, props: Record<string, unknown>): Promise<string> => renderToString(createSSRApp(component, props));
@@ -482,6 +485,56 @@ describe('4.18: одноимённый соперник на вступлени�
     expect(withCity).toMatch(/<b class="name"[^>]*>Заря<\/b>[\s\S]*?<span class="city"[^>]*>Барнаул<\/span>/);
     const noCity = await render(scene, { ...base, us: { name: 'Заря', backName: 'САША', backNumber: 7 } });
     expect(noCity).not.toContain('Барнаул');
+  });
+
+  it('К13 073-Т2: MatchScene в разминке показывает «Бей пальцем:», при 0 ошибок нет .err/.miss, при ошибке — .c.cur.err и .c.done.miss', async () => {
+    // Ловит: скрытие «Бей пальцем:» в разминке, шум .err/.miss на чистой строке Э1.03 и пропажу подсветки ошибок.
+    const kit = clubDef.empty().kit;
+    const warmView = viewOf(at(3, { outcomes: '' }));
+    const common = {
+      kit, rivalKit: kit, us: { name: 'Заря', backName: 'САША', backNumber: 7 },
+      rival: { name: 'Стриж', city: '' }, width: 1024, layout: 'jcuken-win', intro: false, shout: null, bump: null, staticMotion: true,
+    };
+    const warmHtml = await render(scene, { ...common, view: warmView });
+    expect(warmHtml).toContain(ru.match.status.finger);
+    expect(warmHtml).toContain(warmView.target!.finger);
+
+    const cleanView = viewOf(at(3, { outcomes: warmOf(3) }));
+    const cleanHtml = await render(scene, { ...common, view: cleanView });
+    expect(cleanHtml).toContain(ru.match.status.zone.goal);
+    expect(cleanHtml).toContain('class="b goal-b"');
+    expect(cleanHtml).toContain('class="save-dot"');
+    expect(cleanHtml).not.toMatch(/class="[^"]*\berr\b/);
+    expect(cleanHtml).not.toMatch(/class="[^"]*\bmiss\b/);
+
+    const errView = {
+      ...cleanView,
+      typed: { text: 'ао вл', pos: 2, err: true, missed: [0], errSeq: 1 },
+      attackStatus: attackStatusOf(2, { goalMax: 0, concedeMin: 3 }),
+    };
+    const errHtml = await render(scene, { ...common, view: errView });
+    expect(errHtml).toMatch(/class="(?=[^"]*\bc\b)(?=[^"]*\bdone\b)(?=[^"]*\bmiss\b)[^"]*"/);
+    expect(errHtml).toMatch(/class="(?=[^"]*\bc\b)(?=[^"]*\bcur\b)(?=[^"]*\berr\b)[^"]*"/);
+    expect(errHtml).toContain(ru.match.status.zone.danger);
+
+    const css = readFileSync(new URL('../../src/screens/match/matchScene.css', import.meta.url), 'utf8');
+    expect(css).toContain('@keyframes err-shake');
+    expect(css).toContain('.row .c.cur.err');
+    expect(css).toContain('.row .c.done.miss');
+  });
+
+  it('К13 073-Т2: KeyboardHands рендерит коралловый блик .key.wrong в нижнем регистре и пульс кольца .pulse-ring при fingerPulse', async () => {
+    // Ловит: пропажу блика неверной клавиши, нарушение [letter-case] (заглавные на клавише) и отсутствие пульса на основном ряду.
+    const clean = await render(keyboardHands, { layout: 'jcuken-win', target: 'KeyF', typing: true, staticMotion: true });
+    expect(clean).not.toContain('key wrong');
+    expect(clean).not.toContain('pulse-ring');
+
+    const withErr = await render(keyboardHands, {
+      layout: 'jcuken-win', target: 'KeyF', wrong: 'KeyZ', wrongSeq: 1, fingerPulse: true, typing: true, staticMotion: true,
+    });
+    expect(withErr).toContain('class="key wrong"');
+    expect(withErr).toMatch(/<g[^>]*class="key wrong"[\s\S]*?>я<\/text>/);
+    expect(withErr).toContain('class="pulse-ring"');
   });
 });
 

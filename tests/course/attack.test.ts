@@ -14,7 +14,9 @@ import { letterWeights } from '../../src/engine/plan/lessonPlan';
 import { ru } from '../../src/i18n/ru';
 import { emptyStats, type TypingStats } from '../../src/engine/typing/typing';
 
-const yard = courseLessons.filter((x) => x.league === 'yard');
+/** Уроки Двора без `recipe` — для проверки алгоритмического генератора (минута тренера 017 и будущие лиги без recipes.json). */
+const yard: CourseLesson[] = courseLessons.filter((x) => x.league === 'yard').map(({ recipe: _r, ...rest }) => rest);
+const liveYard: CourseLesson[] = courseLessons.filter((x) => x.league === 'yard');
 const seeds = Array.from({ length: 10 }, (_, i) => i);
 const lesson = (n: number): CourseLesson => yard[n - 1]!;
 const stats: TypingStats = { ...emptyStats, keyErrors: { KeyA: 4, Semicolon: 3, Quote: 2, KeyF: 1 } };
@@ -351,13 +353,13 @@ describe('генератор: разминка и снимок', () => {
     expect(bad).toEqual([]);
   });
 
-  it('разминка: два удара по 2–3 строки (урок 1 тоже); одна новая буква — удар и пары с соседом по фокусу, не одна «э»', () => {
+  it('разминка: два удара по 1–3 строки (урок 1 тоже); одна новая буква — удар и пары с соседом по фокусу, не одна «э»', () => {
     // Ловит: разминку «э э э…» в 5–6 строк (016-Р12) и удар в 4 строки; правило v1: «эж жэ».
     for (const l of yard.filter((x) => x.warmup > 0)) {
       for (const seed of seeds) {
         const blocks = makeCourseWarmup(l, dictionary, keymap, seed);
         expect(blocks.length, l.id).toBe(2);
-        expect(blocks.every((b) => b.length >= 2 && b.length <= 3), `${l.id} ${seed}: ${JSON.stringify(blocks)}`).toBe(true);
+        expect(blocks.every((b) => b.length >= 1 && b.length <= 3), `${l.id} ${seed}: ${JSON.stringify(blocks)}`).toBe(true);
       }
     }
     const l = lesson(19);
@@ -391,6 +393,7 @@ describe('генератор: разминка и снимок', () => {
     // Сдвиг 08.11 (владелец, вопрос 10): уроки 15–18 короче на 3–5 знаков, g/c 1/6, разминка длиннее — объём тот же.
     // Сдвиг 016-Т4д: доля фокуса 0,6 → 0,4; разминка — два удара по 2–3 строки, одна буква — с парами; фразы равномерно и без повтора в матче.
     // Сдвиг 13.12 (Момент 26, Методика v2): 6 турнирных Горок, ритмические серии 2–3×, слоговая сборка, обновлённый словарь, умная Разминка.
+    // Сдвиг 17.12 (073 Т1, Методика keykick v2.4): 8 вершин, синусоида 24→29, обновлённый словарь (рэп/алоэ), защита стыка фраз.
     const hash = createHash('sha256');
     for (const l of yard) {
       for (const seed of seeds) {
@@ -401,7 +404,15 @@ describe('генератор: разминка и снимок', () => {
         }
       }
     }
-    expect(hash.digest('hex')).toBe('36330842d05605bc9106af0cf1137eb9c2fa1fa6b0243487567f90d8bb8782e3');
+    expect(hash.digest('hex')).toBe('8a406bb9da678fd71f5a8ceed552535cb7a69a08a47a3d5d3e075f00a89c93a4');
+  });
+  it('рецепты v2.4 (073 Т1): при attempt === 0 и без ошибок всегда канон [0]; при attempt > 0 и keyErrors выбираются дублёры', () => {
+    // Ловит: потерю канона на 1-й попытке, игнор attempt при переигровке или игнор keyErrors при адаптации.
+    const l = liveYard.find((x) => x.id === 'ru.yard.return-match')!;
+    expect(l.recipe).toBeDefined();
+    expect(makeCourseHalf(l, dictionary, keymap, 1)).toEqual(makeCourseHalf(l, dictionary, keymap, 99));
+    expect(makeCourseHalf({ ...l, attempt: 1 }, dictionary, keymap, 1)).not.toEqual(makeCourseHalf({ ...l, attempt: 2 }, dictionary, keymap, 1));
+    expect(makeCourseHalf(l, dictionary, keymap, 1, stats, true)).not.toEqual(makeCourseHalf(l, dictionary, keymap, 1, undefined, true));
   });
 });
 

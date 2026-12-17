@@ -69,18 +69,37 @@ describe('отбор пакетов по редакции (К12)', () => {
 });
 
 describe('сборка плагином: dist/packs/<id>/<rev>/ (К12)', () => {
-  it('К12: публичная — ru.yard в dist/packs/ru.yard/1/, закрытая фикстура не попадает, в выводе строка о пропуске', () => {
+  it('К12: публичная — ru.yard в dist/packs/ru.yard/2/, закрытая фикстура не попадает, в выводе строка о пропуске', () => {
     // Ловит: пакет не кладётся по адресу загрузчика; закрытый уезжает в публичный dist; пропуск молчаливый.
     const { emitted, log } = runBuild(treeWithClosed(), undefined);
     expect([...emitted.keys()].sort()).toEqual([
       'packs/index.json',
-      'packs/ru.yard/1/lessons.json',
-      'packs/ru.yard/1/pack.json',
-      'packs/ru.yard/1/text.ru.json',
+      'packs/ru.yard/2/lessons.json',
+      'packs/ru.yard/2/pack.json',
+      'packs/ru.yard/2/recipes.json',
+      'packs/ru.yard/2/text.ru.json',
     ]);
-    expect(JSON.parse(emitted.get('packs/index.json') ?? '')).toEqual({ 'ru.yard': 1 });
-    expect(emitted.get('packs/ru.yard/1/pack.json')).toBe(readFileSync(join(REAL, 'ru.yard/pack.json'), 'utf8'));
+    expect(JSON.parse(emitted.get('packs/index.json') ?? '')).toEqual({ 'ru.yard': 2 });
+    expect(emitted.get('packs/ru.yard/2/pack.json')).toBe(readFileSync(join(REAL, 'ru.yard/pack.json'), 'utf8'));
     expect(log.some((l) => l.includes('x.closed') && l.includes('пропущен'))).toBe(true);
+  });
+
+  it('073: необязательный files.recipes попадает в dist/packs/<id>/<rev>/ и не раздувает первый экран', () => {
+    // Ловит: recipes.json не копируется в dist при сборке пакета rev 2.
+    const packsDir = tmp();
+    const dir = join(packsDir, 'ru.yard');
+    cpSync(join(REAL, 'ru.yard'), dir, { recursive: true });
+    const manifest = JSON.parse(readFileSync(join(dir, 'pack.json'), 'utf8')) as {
+      rev: number;
+      files: { lessons: string; text: Record<string, string>; recipes?: string };
+    };
+    manifest.rev = 2;
+    manifest.files.recipes = 'recipes.json';
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify(manifest));
+    writeFileSync(join(dir, 'recipes.json'), JSON.stringify({ 'ru.yard.ao': { rows: 1, warmup: [['аа']], half1: [['аа']], half2: [['оо']], extra: ['ао'] } }));
+    const { emitted } = runBuild(packsDir, undefined);
+    expect(emitted.has('packs/ru.yard/2/recipes.json')).toBe(true);
+    expect(JSON.parse(emitted.get('packs/index.json') ?? '')).toEqual({ 'ru.yard': 2 });
   });
 
   it('К12: закрытая редакция кладёт и закрытый пакет по его ревизии', () => {
@@ -88,7 +107,7 @@ describe('сборка плагином: dist/packs/<id>/<rev>/ (К12)', () => {
     const { emitted, log } = runBuild(treeWithClosed(), 'closed');
     expect(emitted.has('packs/x.closed/3/pack.json')).toBe(true);
     expect(emitted.has('packs/x.closed/3/text.en.json')).toBe(true);
-    expect(JSON.parse(emitted.get('packs/index.json') ?? '')).toEqual({ 'ru.yard': 1, 'x.closed': 3 });
+    expect(JSON.parse(emitted.get('packs/index.json') ?? '')).toEqual({ 'ru.yard': 2, 'x.closed': 3 });
     expect(log).toEqual([]);
   });
 
@@ -107,9 +126,9 @@ describe('сборка плагином: dist/packs/<id>/<rev>/ (К12)', () => {
       handler({ url }, res, () => (out.passed = true));
       return out;
     };
-    expect(JSON.parse(get('/keykick/packs/ru.yard/1/pack.json').body)).toMatchObject({ id: 'ru.yard', rev: 1 });
-    expect(JSON.parse(get('/packs/index.json').body)).toEqual({ 'ru.yard': 1 });
-    expect(get('/keykick/packs/ru.yard/2/pack.json').code).toBe(404);
+    expect(JSON.parse(get('/keykick/packs/ru.yard/2/pack.json').body)).toMatchObject({ id: 'ru.yard', rev: 2 });
+    expect(JSON.parse(get('/packs/index.json').body)).toEqual({ 'ru.yard': 2 });
+    expect(get('/keykick/packs/ru.yard/1/pack.json').code).toBe(404);
     expect(get('/keykick/packs/x.closed/3/pack.json').code).toBe(404);
     expect(get('/keykick/packs/ru.yard/1/../../ru.yard/1/pack.json').code).toBe(404);
     expect(get('/keykick/assets/a.js').passed).toBe(true);

@@ -1,7 +1,10 @@
 /**
  * Страница родителя (063 Т11): чистые функции `engine/parent/progress.ts` — плитки, «последний файл», «Что изменится». У каждого теста строка «Ловит:».
  */
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { saveOnePlayerFile } from '../../src/app/save/exportFile';
+import type { Session } from '../../src/app/save/session';
 import { SECTIONS } from '../../src/app/save/sections';
 import { newDevice } from '../../src/app/save/store';
 import { createTransfer } from '../../src/app/save/transfer';
@@ -435,5 +438,115 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     expect(await w.transfer.wipeAll()).toEqual({ ok: true });
     expect(w.transfer.here().state).toBe('absent');
     expect(w.mem.map.get('other-app:keep')).toBe('1');
+  });
+
+  it('К13 (073 Т7) transfer.dropSlot и clearCopies(pid): точечное удаление со сдвигом и очистка одного игрока не трогают другого', () => {
+    // Ловит: удаление копии или адресная очистка одного игрока задевает копии соседа или оставляет дыру в нумерации слотов.
+    const w = world();
+    const p2 = kid('p-b', 'Миша', { wallet: { coins: 12, rest: 0, paid: [] } });
+    expect(w.store.savePlayer('p-b', p2, null)).toEqual({ ok: true });
+    expect(w.store.saveDevice({ ...newDevice(), rev: 2, players: [{ pid: 'p-a', order: 0 }, { pid: 'p-b', order: 1 }] }, 1)).toEqual({ ok: true });
+    expect(w.store.putCopy('p-a', kid('p-a', 'Саша', { wallet: { coins: 1, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    expect(w.store.putCopy('p-a', kid('p-a', 'Саша', { wallet: { coins: 2, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    expect(w.store.putCopy('p-a', kid('p-a', 'Саша', { wallet: { coins: 3, rest: 0, paid: [] } }))).toEqual({ ok: true });
+    expect(w.store.putCopy('p-b', kid('p-b', 'Миша', { wallet: { coins: 9, rest: 0, paid: [] } }))).toEqual({ ok: true });
+
+    expect(w.transfer.dropSlot('p-a', 1)).toEqual({ ok: true });
+    const afterDrop = w.transfer.copies('p-a');
+    expect(afterDrop.ok && afterDrop.value.map((c) => c.slot)).toEqual([1, 2]);
+    const otherCopies = w.transfer.copies('p-b');
+    expect(otherCopies.ok && otherCopies.value.map((c) => c.slot)).toEqual([1]);
+
+    expect(w.transfer.clearCopies('p-a')).toEqual({ ok: true, count: 2 });
+    expect(w.transfer.copies('p-a')).toEqual({ ok: true, value: [] });
+    expect(w.transfer.copies('p-b')).toMatchObject({ ok: true, value: [{ slot: 1, pid: 'p-b' }] });
+  });
+
+  it('К13 (073 Т7) saveOnePlayerFile и обратная загрузка: файл одного игрока заменяет только его, не трогая остальных', async () => {
+    // Ловит: выгрузка одного игрока кладёт других игроков или при обратной загрузке затирает соседа.
+    const w = world();
+    const p2 = kid('p-b', 'Миша', { wallet: { coins: 12, rest: 0, paid: [] } });
+    expect(w.store.savePlayer('p-b', p2, null)).toEqual({ ok: true });
+    expect(w.store.saveDevice({ ...newDevice(), rev: 2, players: [{ pid: 'p-a', order: 0 }, { pid: 'p-b', order: 1 }] }, 1)).toEqual({ ok: true });
+
+    // Перехват выгрузки в saveOnePlayerFile через Blob/URL/document
+    let savedText: string;
+    const origDoc = globalThis.document;
+    const blobTexts: Promise<string>[] = [];
+    const spyCreate = vi.spyOn(URL, 'createObjectURL').mockImplementation((b: Blob | MediaSource) => {
+      if (b instanceof Blob) blobTexts.push(b.text());
+      return 'blob:test';
+    });
+    const spyRevoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: () => ({ href: '', download: '', click() {}, remove() {} }),
+      body: { append() {} },
+    };
+    try {
+      const fakeSession = { transfer: w.transfer } as unknown as Session;
+      expect(saveOnePlayerFile(fakeSession, 'p-a', new Date('2026-12-17T12:00:00Z'), 'https://example.test/')).toBe(true);
+      savedText = (await blobTexts[0]) ?? '';
+    } finally {
+      spyCreate.mockRestore();
+      spyRevoke.mockRestore();
+      (globalThis as unknown as { document: unknown }).document = origDoc;
+    }
+
+    expect(savedText).not.toBe('');
+    // Отметка выгрузки всего клуба не ставится при выгрузке одного игрока
+    expect(w.transfer.here().device?.parent.exported).toBeUndefined();
+
+    // Изменим обоих игроков на диске, затем загрузим файл только p-a
+    expect(await w.transfer.updateSections('p-a', { wallet: { coins: 999, rest: 0, paid: [] } })).toEqual({ ok: true });
+    expect(await w.transfer.updateSections('p-b', { wallet: { coins: 777, rest: 0, paid: [] } })).toEqual({ ok: true });
+
+    const plan = w.transfer.plan(savedText);
+    expect(plan.kind).toBe('ok');
+    if (plan.kind !== 'ok') return;
+    expect(plan.clash.map((c) => c.pid)).toEqual(['p-a']);
+    expect(plan.add).toEqual([]);
+
+    const applied = await w.transfer.apply(plan, { 'p-a': 'file' });
+    expect(applied).toMatchObject({ ok: true, replaced: 1, kept: 0, added: 0, written: ['p-a'] });
+
+    const now = w.transfer.here().players;
+    const aAfter = now.find((e) => e.pid === 'p-a')!;
+    const bAfter = now.find((e) => e.pid === 'p-b')!;
+    expect(progressFacts(aAfter, ORDER).coins).toBe(55);
+    expect(progressFacts(bAfter, ORDER).coins).toBe(777);
+  });
+
+  it('К13 (073 Т7) экран родителя: копии в левой колонке игрока с подтверждением удаления, общая очистка при >1 и разведённые кнопки файла', () => {
+    // Ловит: ParentCopies остался в правой колонке, показывает всех игроков, нет подтверждения удаления, общая очистка видна при 1 игроке или нет кнопки файла одного игрока.
+    const screen = readFileSync(new URL('../../src/screens/parent/ParentScreen.vue', import.meta.url), 'utf8');
+    const copies = readFileSync(new URL('../../src/components/parent/ParentCopies.vue', import.meta.url), 'utf8');
+    const file = readFileSync(new URL('../../src/screens/parent/ParentFile.vue', import.meta.url), 'utf8');
+
+    // ParentCopies стоит в левой колонке до заголовка правой колонки computerHead и получает только currentCopyGroup
+    const copiesPos = screen.indexOf('<ParentCopies');
+    const computerHeadPos = screen.indexOf('p.computerHead');
+    expect(copiesPos).toBeGreaterThan(-1);
+    expect(computerHeadPos).toBeGreaterThan(copiesPos);
+    expect(screen).toContain(':group="currentCopyGroup"');
+    expect(screen).toContain('@drop="ops.copyDrop"');
+
+    // Тихая общая очистка в правой колонке показывается только при playersWithCopies > 1
+    expect(screen).toContain('v-if="playersWithCopies > 1"');
+    expect(screen).toContain('data-copies="clear-all"');
+
+    // В ParentCopies заголовок с именем игрока, кнопка «Удалить» со встроенным подтверждением (без window.confirm) и адресная очистка
+    expect(copies).toContain('<h2>{{ t.title }}: {{ group.name }}</h2>');
+    expect(copies).toContain('data-copy-drop');
+    expect(copies).toContain('t.dropAsk');
+    expect(copies).toContain('role="alertdialog"');
+    expect(copies).not.toContain('window.confirm');
+    expect(copies).toContain('{{ t.clear }}: {{ group.name }}');
+    expect(copies).toContain("emit('clear', props.group.pid)");
+
+    // В ParentFile разведены «Сохранить все клубы» и «Сохранить игрока: <Имя>» при числе игроков > 1
+    expect(file).toContain('p.file.saveAll');
+    expect(file).toContain('p.file.saveOne');
+    expect(file).toContain('v-if="(playersCount ?? 0) > 1 && playerPid && playerName"');
+    expect(file).toContain('saveOnePlayerFile');
   });
 });

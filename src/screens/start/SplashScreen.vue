@@ -163,9 +163,9 @@ useLayerKeys(onKey);
   z-index: 5;
   padding: 7px 15px;
   border-radius: 999px;
-  background: rgb(14 16 48 / 0.92);
+  background: rgb(21 20 58 / 0.88);
   backdrop-filter: blur(8px);
-  border: 1.5px solid rgb(232 236 255 / 0.5);
+  border: 1.5px solid rgb(184 202 246 / 0.52);
   color: #ffffff;
   font-family: inherit;
   font-size: 13px;
@@ -173,10 +173,16 @@ useLayerKeys(onKey);
   letter-spacing: 0.02em;
   box-shadow: 0 6px 18px rgb(6 7 26 / 0.6);
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
-.w3-ver-pill:hover {
-  border-color: #ffffff;
-  background: rgb(26 30 80 / 0.96);
+@media (hover: hover) {
+  .w3-ver-pill:hover {
+    border-color: #ffffff;
+    background: rgb(42 46 112 / 0.94);
+    box-shadow:
+      0 0 12px 2px rgb(255 246 224 / 0.3),
+      0 6px 18px rgb(6 7 26 / 0.6);
+  }
 }
 .w3-ver-pill:focus-visible {
   outline: 3px solid var(--text);

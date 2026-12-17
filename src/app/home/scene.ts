@@ -112,14 +112,17 @@ function crowd(places: Place[], n: number, pool: { file: string; w: number; h: n
 /** Кадр Двора для ступени `built` (нет такого — первый): Дом, врезка Музея и догрузка графики берут основу отсюда. */
 export const baseOf = (built: number): string => art.bases.find((b) => b.n === built)?.file ?? art.bases[0]!.file;
 
-/** Слои убранства, которым форма клуба меняет цвет (071 Т10; Момент 12): флаги, углы, сиденья, золото, вещи, флажки окон, вывеска. */
-export const isDecorFile = (file: string): boolean => /art\/home\/(flags-|corner-|seats-|gold-|item-|window-|sign\.)/.test(file);
+/** Слои убранства, которым форма клуба меняет цвет (071 Т10; Момент 12; Момент 8, 17.12): флаги, углы, сиденья, вещи, флажки окон, вывеска; 3D-позолота железа (`gold-*-1..7,9,10`) остаётся золотой у всех клубов. */
+export const isDecorFile = (file: string): boolean => /art\/home\/(flags-|corner-|seats-|item-|window-|sign\.)/.test(file);
 
-/** Какой способ перекраски нужен слою сцены Дома: игроки (`team-[pk]`) → `'team'`, болельщики/щит → `'fan'`, золото (`gold-`) → `'gold'`, убранство → `'decor'`, прочее → `null`. */
+/** Слой золотой звезды поверх полотна флага (`gold-*-8.webp`, Момент 8, 17.12): у синих клубов серебрится, у красных скрыт. */
+export const isFlagStarGoldFile = (file: string): boolean => /art\/home\/gold-[^/]*-8\.webp$/.test(file);
+
+/** Какой способ перекраски нужен слою сцены Дома: игроки (`team-[pk]`) → `'team'`, болельщики/щит → `'fan'`, звезда флага (`gold-*-8.webp`) → `'gold'`, убранство → `'decor'`, прочее (включая 3D-позолоту железа `gold-*-1..7,9,10`) → `null`. */
 export function homeSpriteKind(file: string): 'team' | 'fan' | 'gold' | 'decor' | null {
   if (/team-[pk]/.test(file)) return 'team';
   if (/sprite-fans-|shield-/.test(file)) return 'fan';
-  if (/art\/home\/gold-/.test(file)) return 'gold';
+  if (isFlagStarGoldFile(file)) return 'gold';
   if (isDecorFile(file)) return 'decor';
   return null;
 }

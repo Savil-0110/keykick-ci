@@ -3,7 +3,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { homeSpriteKind } from '../../src/app/home/scene';
+import { homeSpriteKind, isDecorFile } from '../../src/app/home/scene';
 import clubs from '../../src/content/clubs.json';
 import homeArt from '../../src/content/home-art.json';
 import { hsv } from '../../src/engine/club/crowd';
@@ -89,8 +89,8 @@ describe('Моменты 20–21: перекраска наклейки воро
     expect([...data.slice(4, 8)]).toEqual([240, 240, 240, 255]);
   });
 
-  it('К13 Момент 21: repaintGoldLayer сплошь серебрит тёплое золото/медь и не трогает зелёную траву; все gold-*.webp учтены', () => {
-    // Ловит: пятнистое серебрение (остаются оранжевые/медные тени), перекраска зелёной кромки травы, неучтённый файл gold-*.webp.
+  it('К13 Момент 21 / Момент 8 (17.12): repaintGoldLayer серебрит только gold-*-8.webp; 3D-позолота gold-1..7,9,10 остаётся золотой у всех клубов', () => {
+    // Ловит: пятнистое серебрение (остаются оранжевые/медные тени), перекраска зелёной травы, лишнее серебрение железа gold-1..7,9,10 или пропуск gold-*-8.webp.
     const samples = [
       [245, 196, 0, 255],
       [180, 95, 50, 255],
@@ -112,6 +112,14 @@ describe('Моменты 20–21: перекраска наклейки воро
     const json = [...new Set(homeArt.golds.map((g) => g.file.replace('art/home/', '')))].sort();
     expect(disk.length).toBeGreaterThanOrEqual(50);
     expect(json).toEqual(disk);
-    for (const f of disk) expect(homeSpriteKind(`art/home/${f}`), f).toBe('gold');
+    const flagStars = disk.filter((f) => /-8\.webp$/.test(f));
+    const ironGolds = disk.filter((f) => !/-8\.webp$/.test(f));
+    expect(flagStars.length).toBeGreaterThanOrEqual(2);
+    expect(ironGolds.length).toBeGreaterThanOrEqual(48);
+    for (const f of flagStars) expect(homeSpriteKind(`art/home/${f}`), f).toBe('gold');
+    for (const f of ironGolds) {
+      expect(homeSpriteKind(`art/home/${f}`), f).toBeNull();
+      expect(isDecorFile(`art/home/${f}`), f).toBe(false);
+    }
   });
 });

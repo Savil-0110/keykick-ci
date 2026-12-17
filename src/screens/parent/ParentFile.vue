@@ -5,6 +5,7 @@
  * После выгрузки и записи блок говорит `changed` — страница перечитывает диск.
  */
 import { onMounted, ref, watch } from 'vue';
+import { saveOnePlayerFile } from '../../app/save/exportFile';
 import { useSession } from '../../app/save/session';
 import { factLine, fileLine } from '../../components/club/restoreLines';
 import KeyButton from '../../components/kit/KeyButton.vue';
@@ -17,7 +18,13 @@ import { ru } from '../../i18n/ru';
 import { saveFileNow } from './saveFile';
 import { useParentStand } from './stand';
 
-const props = defineProps<{ last: string; order: readonly string[] }>();
+const props = defineProps<{
+  last: string;
+  order: readonly string[];
+  playerPid?: string | undefined;
+  playerName?: string | undefined;
+  playersCount?: number | undefined;
+}>();
 const emit = defineEmits<{ changed: [] }>();
 
 const session = useSession();
@@ -29,6 +36,11 @@ const saveNote = ref<'' | 'saved' | 'fail'>('');
 function saveFile(): void {
   saveNote.value = saveFileNow();
   emit('changed');
+}
+function saveOne(): void {
+  if (!props.playerPid) return;
+  const saved = saveOnePlayerFile(session, props.playerPid, new Date(), globalThis.location.origin + globalThis.location.pathname);
+  saveNote.value = saved ? 'saved' : 'fail';
 }
 
 // ---------- загрузка ----------
@@ -137,9 +149,19 @@ defineExpose({ pick: (): void => picker.value?.click() });
       <KeyButton
         md
         quiet
+        data-file="save-all"
         @click="saveFile"
       >
-        {{ p.file.save }}
+        {{ p.file.saveAll }}
+      </KeyButton>
+      <KeyButton
+        v-if="(playersCount ?? 0) > 1 && playerPid && playerName"
+        md
+        quiet
+        data-file="save-one"
+        @click="saveOne"
+      >
+        {{ p.file.saveOne }} {{ playerName }}
       </KeyButton>
       <KeyButton
         md

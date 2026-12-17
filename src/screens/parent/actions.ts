@@ -17,7 +17,7 @@ import { emptySchool, schoolDef, type School } from '../../engine/school/section
 import { ru } from '../../i18n/ru';
 
 const p = ru.parent;
-export type Area = 'lesson' | 'grade' | 'rule' | 'rest' | 'copies' | 'players';
+export type Area = 'lesson' | 'grade' | 'rule' | 'rest' | 'copies' | 'copiesAll' | 'players';
 const day = (): string => new Date().toLocaleDateString('sv-SE');
 const origin = (): string => globalThis.location.origin + globalThis.location.pathname;
 
@@ -30,7 +30,7 @@ function refusal(res: Exclude<SetResult, { ok: true }>): string {
 }
 
 export function useParentOps(session: Session, refresh: () => void) {
-  const notes = reactive<Record<Area, string>>({ lesson: '', grade: '', rule: '', rest: '', copies: '', players: '' });
+  const notes = reactive<Record<Area, string>>({ lesson: '', grade: '', rule: '', rest: '', copies: '', copiesAll: '', players: '' });
   const working = ref(false);
 
   /** Одна операция за раз: второй клик, пока первая пишет, ничего не делает. */
@@ -90,9 +90,16 @@ export function useParentOps(session: Session, refresh: () => void) {
         if (done.ok) return p.copies.restored;
         return done.why === 'busy' ? `${done.name} ${ru.frame.notice.busyTail}` : done.why === 'conflict' ? p.players.conflict : p.copies.fail;
       }),
-    /** Релизная очистка всех резервных копий c1…c3 (Момент 5, 13.12): живые сохранения и корзина не меняются. */
-    clearCopies: () =>
-      run('copies', () => (session.transfer.clearCopies().ok ? p.copies.cleared : p.copies.clearFail)),
+    /** Удаление одной резервной копии игрока со сдвигом оставшихся вверх (Момент 10, 17.12). */
+    copyDrop: (pid: string, slot: 1 | 2 | 3) =>
+      run('copies', () =>
+        session.status.value === 'readonly' ? p.players.readonly : session.transfer.dropSlot(pid, slot).ok ? p.copies.deleted : p.copies.deleteFail,
+      ),
+    /** Очистка резервных копий одного игрока (`pid`) или всех игроков устройства (Момент 10, 17.12). */
+    clearCopies: (pid?: string) =>
+      run(pid === undefined ? 'copiesAll' : 'copies', () =>
+        session.status.value === 'readonly' ? p.players.readonly : session.transfer.clearCopies(pid).ok ? p.copies.cleared : p.copies.clearFail,
+      ),
     rename: (pid: string, name: string) => run('players', async () => settle(await session.transfer.rename(pid, name), p.manage.renamed)),
     add: (name: string) =>
       run('players', async () => {

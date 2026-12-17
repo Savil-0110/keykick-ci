@@ -164,8 +164,8 @@ export function parseLessons(pack: Pack, ctx: LessonsContext): CourseLesson[] {
       fail(where, 'expected 3..6 attacks');
     }
     if (attacks.length !== ladder.length) fail(where, `expected ${ladder.length} attacks for ladder of ${material}`);
-    const rows = int(r, 'rows', where, 1, 3);
-    if (Math.max(...(attacks as number[])) > rows * rowWidth) fail(where, `attack does not fit ${rows} rows`);
+    const rows = int(r, 'rows', where, 1, 4);
+    if (Math.max(...(attacks as number[])) > rows * rowWidth + rows - 1) fail(where, `attack does not fit ${rows} rows`);
     const g = int(r, 'g', where, 0);
     const c = int(r, 'c', where, 1);
     if (g >= c) fail(where, 'expected g < c');
@@ -210,6 +210,7 @@ export function parseLessons(pack: Pack, ctx: LessonsContext): CourseLesson[] {
       }
       lesson.wordLen = [w[0] as number, w[1] as number];
     }
+    if (pack.recipes?.[id] !== undefined) lesson.recipe = pack.recipes[id];
     return lesson;
   });
 }

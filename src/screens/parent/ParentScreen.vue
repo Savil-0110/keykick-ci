@@ -22,6 +22,7 @@ import { canDelete } from '../../engine/save/bin';
 import { remind } from '../../engine/save/remind';
 import { parentNews } from '../../engine/versions/news';
 import { ru } from '../../i18n/ru';
+import KeyButton from '../../components/kit/KeyButton.vue';
 import ParentAttack from '../../components/parent/ParentAttack.vue';
 import ParentBreak from '../../components/parent/ParentBreak.vue';
 import ParentCopies from '../../components/parent/ParentCopies.vue';
@@ -66,6 +67,19 @@ const copyGroups = computed<CopyGroup[]>(() =>
     return env === undefined ? g : { ...g, sub: playerSub(env) };
   }),
 );
+const currentCopyGroup = computed<CopyGroup | undefined>(() => copyGroups.value.find((g) => g.pid === cur.value));
+const playersWithCopies = computed(() => rawCopies.value.filter((g) => g.copies.length > 0).length);
+const clearAllAsk = ref(false);
+const copiesAllRoot = ref<HTMLElement | null>(null);
+async function askClearAll(): Promise<void> {
+  clearAllAsk.value = true;
+  await nextTick();
+  copiesAllRoot.value?.querySelector<HTMLElement>('[role="alertdialog"] [data-cancel]')?.focus();
+}
+function confirmClearAll(): void {
+  clearAllAsk.value = false;
+  void ops.clearCopies();
+}
 const needRemind = ref(false);
 const deletable = ref(false);
 const exported = ref<unknown>(null);
@@ -317,6 +331,22 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
           >
             {{ ops.notes.rule }}
           </p>
+          <ParentCopies
+            v-if="player && currentCopyGroup"
+            :group="currentCopyGroup"
+            :busy="ops.working.value"
+            @file="ops.copyFile"
+            @restore="ops.copyRestore"
+            @drop="ops.copyDrop"
+            @clear="ops.clearCopies"
+          />
+          <p
+            v-if="ops.notes.copies"
+            class="pa-note"
+            role="status"
+          >
+            {{ ops.notes.copies }}
+          </p>
         </div>
 
         <div>
@@ -339,22 +369,67 @@ const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
             ref="file"
             :last="last"
             :order="order"
+            :player-pid="player?.pid"
+            :player-name="player?.name"
+            :players-count="players.length"
             @changed="refresh"
           />
-          <ParentCopies
-            :groups="copyGroups"
-            :busy="ops.working.value"
-            @file="ops.copyFile"
-            @restore="ops.copyRestore"
-            @clear="ops.clearCopies"
-          />
-          <p
-            v-if="ops.notes.copies"
-            class="pa-note"
-            role="status"
+          <section
+            v-if="playersWithCopies > 1 || ops.notes.copiesAll"
+            id="pa-copies-all"
+            ref="copiesAllRoot"
+            class="pa-blk"
+            @keydown.esc="clearAllAsk = false"
           >
-            {{ ops.notes.copies }}
-          </p>
+            <div
+              v-if="playersWithCopies > 1"
+              class="pa-row"
+            >
+              <KeyButton
+                md
+                quiet
+                :state="ops.working.value ? 'off' : undefined"
+                data-copies="clear-all"
+                @click="askClearAll"
+              >
+                {{ p.copies.clearAll }}
+              </KeyButton>
+            </div>
+            <div
+              v-if="clearAllAsk && playersWithCopies > 1"
+              class="pa-flow"
+              role="alertdialog"
+            >
+              <h3>{{ p.copies.clearAsk }}</h3>
+              <p>{{ p.copies.clearTail }}</p>
+              <div class="pa-row">
+                <KeyButton
+                  md
+                  class="pa-red"
+                  :state="ops.working.value ? 'off' : undefined"
+                  data-copies="clear-all-yes"
+                  @click="confirmClearAll"
+                >
+                  {{ p.copies.clear }}
+                </KeyButton>
+                <KeyButton
+                  md
+                  quiet
+                  data-cancel
+                  @click="clearAllAsk = false"
+                >
+                  {{ ru.start.club.cancel }}
+                </KeyButton>
+              </div>
+            </div>
+            <p
+              v-if="ops.notes.copiesAll"
+              class="pa-note"
+              role="status"
+            >
+              {{ ops.notes.copiesAll }}
+            </p>
+          </section>
           <ParentBin
             v-if="ready"
             :pid="player?.pid ?? ''"

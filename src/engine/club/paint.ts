@@ -4,10 +4,57 @@
  *   zones — R = корпус, G = рукава, B = окантовка (доли 0…255);
  *   shade — R = затемнение, G = блик, B = непрозрачность.
  * Цвет пикселя: base = цвет зоны · затемнение; итог = base + (1 − base) · блик. Узор считается в долях рамки корпуса.
- * Возвращено из снесённого движка форм v2 (060 Т0) только в части футболки спереди и сзади: шорты, гетры, бутсы — волна Коллекции.
+ * Знаки вех и цветовые правила ТАБУ вынесены в `milestones.ts` (073 Т3, Момент 5 и Момент 8 от 17.12).
  */
-import cfg from '../../content/decor-repaint.json';
 import type { ClubKit } from './section';
+import {
+  SUBPIXELS,
+  blendMarkPixel,
+  hexToRgb,
+  kantTrim,
+  lightness,
+  markStyle,
+  milestoneMarks,
+  patternAt,
+  prepareMark,
+  segDist,
+  starCover,
+  yellowWithBlue,
+  type KitDeco,
+  type Rgb,
+  type StarSpot,
+} from './milestones';
+
+export {
+  EMBROIDER_BRONZE,
+  EMBROIDER_DARK,
+  EMBROIDER_LIGHT,
+  KANT_GOLD,
+  KANT_GRAPHITE,
+  KANT_SILVER,
+  KANT_WHITE,
+  STAR_PLATINUM,
+  fabricAt,
+  hasRed,
+  hexToRgb,
+  hue,
+  inStar,
+  isBluish,
+  isBluishColor,
+  kantTrim,
+  lightness,
+  markStyle,
+  milestoneMarks,
+  milestoneTone,
+  patternAt,
+  starTrim,
+  yellowWithBlue,
+  type KitDeco,
+  type MarkSpot,
+  type MarkStyle,
+  type Rgb,
+  type StarSpot,
+} from './milestones';
 
 /** Пиксели слоёв в формате ImageData: 4 байта на пиксель, альфа слоя не используется. */
 export interface KitLayers {
@@ -33,19 +80,10 @@ export interface BodyBox {
   mirror?: boolean;
 }
 
-export type Rgb = readonly [number, number, number];
-
 /** Сила блика: при 1 светлые места любой формы становились бы чисто белыми. */
 export const GLOSS = 0.85;
-const HEX = /^#[0-9a-f]{6}$/i;
 /** Цвет пикселя без зон: почти чёрный (подошва и мелочи), с затемнением и бликом как у зон. */
 export const NO_ZONE = '#1a1a1a';
-
-export function hexToRgb(hex: string): Rgb {
-  if (!HEX.test(hex)) throw new Error(`bad color: ${hex}`);
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
-}
 
 /**
  * Рамка пикселей слоя, где канал `channel` (0…3) больше `min`; таких нет — null. Общий обход для рамки корпуса
@@ -89,24 +127,6 @@ export function shadePixel(out: Uint8ClampedArray, i: number, zones: Uint8Clampe
   out[i + 3] = shade[i + 2] ?? 0;
 }
 
-/** Попадает ли точка корпуса (u, v) во второй цвет узора; незнакомый узор — однотонный. */
-export function patternAt(pattern: string, u: number, v: number): boolean {
-  switch (pattern) {
-    case 'stripes':
-      return Math.floor(u * 7) % 2 === 1;
-    case 'hoops':
-      return Math.floor(v * 6.5) % 2 === 1;
-    case 'halves':
-      return u >= 0.5;
-    case 'sash':
-      return Math.abs(u - 0.95 * v - 0.02) < 0.11;
-    case 'checks':
-      return (Math.floor(u * 6) + Math.floor(v * 7)) % 2 === 1;
-    default:
-      return false;
-  }
-}
-
 /** Рамка корпуса по зоне R слоя; корпуса нет — ошибка (основа повреждена). */
 export function bodyBox(layers: KitLayers, mirror = false): BodyBox {
   const bounds = channelBounds(layers.zones, layers.width, layers.height, 0, 128);
@@ -114,26 +134,6 @@ export function bodyBox(layers: KitLayers, mirror = false): BodyBox {
   const { x0, x1, y0, y1 } = bounds;
   const box = { x0, y0, sx: 1 / (x1 - x0 + 1), sy: 1 / (y1 - y0 + 1) };
   return mirror ? { ...box, mirror } : box;
-}
-
-// Доля узора в пикселе — по четырём точкам, чтобы края полос не шли лесенкой.
-const SAMPLES = [
-  [0.25, 0.25],
-  [0.75, 0.25],
-  [0.25, 0.75],
-  [0.75, 0.75],
-] as const;
-
-/**
- * Что добавляют веха и призовая поверх расцветки (067 Т13 ш6, Р158): `kant` — кант в цвет вехи (`kantTrim`), `sheen` — косой блик
- * по корпусу (форма «Звёздная I»), `stars` — звёзды вехи над именем на спине (одна или две, «Звёздная II»); у вида спереди звёзд нет;
- * `chest` — знак первой вехи 10 ★ (Момент 19): звезда на груди спереди и над фамилией на спине (если нет своих `stars`).
- */
-export interface KitDeco {
-  kant?: boolean;
-  sheen?: boolean;
-  stars?: 1 | 2;
-  chest?: boolean;
 }
 
 /** Готовая форма в формате ImageData (RGBA): корпус, рукава (`split` — в цвет своей половины), окантовка, узор и отделка призовой (`decorate`). */
@@ -160,7 +160,7 @@ export function paintKit(layers: KitLayers, kit: ClubKit, box: BodyBox = bodyBox
       if (opacity === 0) continue;
 
       const k = striped
-        ? SAMPLES.reduce((acc, [dx, dy]) => acc + (patternAt(kit.pattern, across(x + dx), (y + dy - box.y0) * box.sy) ? 0.25 : 0), 0)
+        ? SUBPIXELS.reduce((acc, [dx, dy]) => acc + (patternAt(kit.pattern, across(x + dx), (y + dy - box.y0) * box.sy) ? 0.25 : 0), 0)
         : 0;
       const second = split ? (across(x + 0.5) < 0.5 ? body : alt) : sleeves;
       for (let c = 0; c < 3; c++) tone[c] = (body[c] ?? 0) + ((alt[c] ?? 0) - (body[c] ?? 0)) * k;
@@ -177,50 +177,6 @@ export function paintKit(layers: KitLayers, kit: ClubKit, box: BodyBox = bodyBox
 export const OVERLAY_PATTERNS = ['stars', 'champ', 'chevron'] as const;
 /** Цвета шеврона «Бирюзовый»: белая «V» и тонкий кант (050-Р48). */
 export const CHEVRON = { fill: '#f4f6f6', kant: '#0d3b4f' } as const;
-/** Кант вехи: золото; у красного, синего, бирюзового и фиолетового — белый (ТАБУ, 049-Р10). */
-export const KANT_GOLD = '#eab92f';
-export const KANT_WHITE = '#ffffff';
-
-/** Красный или бордо (340…12°) в форме — со звездой ТАБУ (ассоциации): звёзды вехи на такой форме не рисуются, кант — белый. */
-export function hasRed(kit: ClubKit): boolean {
-  return [kit.body, kit.alt, kit.sleeves === 'split' ? undefined : kit.sleeves, kit.trim].some((c) => {
-    const h = c === undefined ? null : hue(c);
-    return h !== null && (h >= 340 || h <= 12);
-  });
-}
-
-/** Серебро звёзд вехи на синих палитрах (071-Р15, слово владельца 20.11 «серебро у синих»): серое, без синего и жёлтого. */
-export const KANT_SILVER = '#c3c9d4';
-
-/** Синее семейство формы: синий, бирюзовый и фиолетовый (049-Р10, ТЗ-4.7 — «как синий»), хотя бы одним цветом формы (оттенок 176…300°). */
-export function isBluish(kit: ClubKit): boolean {
-  return [kit.body, kit.alt, kit.sleeves === 'split' ? undefined : kit.sleeves, kit.trim].some((c) => {
-    const h = c === undefined ? null : hue(c);
-    return h !== null && h >= cfg.bluish.from && h <= cfg.bluish.to;
-  });
-}
-
-/** Тон вех по расцветке: `white` — золото канта коснулось бы синего (`yellowWithBlue`), форма синего семейства или в ней есть красный/бордо. */
-export function milestoneTone(kit: ClubKit): 'gold' | 'white' {
-  return yellowWithBlue({ ...kit, trim: KANT_GOLD }) || isBluish(kit) || hasRed(kit) ? 'white' : 'gold';
-}
-
-/** Цвет звезды вехи (071-Р15): золото — на остальных, серебро — на синем семействе; у красной звезды нет вовсе (`hasRed`). */
-export function starTrim(kit: ClubKit): string {
-  return isBluish(kit) ? KANT_SILVER : milestoneTone(kit) === 'gold' ? KANT_GOLD : KANT_WHITE;
-}
-
-/** Цвет канта вехи для формы. */
-export function kantTrim(kit: ClubKit): string {
-  return milestoneTone(kit) === 'gold' ? KANT_GOLD : KANT_WHITE;
-}
-
-/** Место звезды на корпусе: центр в долях рамки корпуса и радиус в долях её высоты. */
-export interface StarSpot {
-  u: number;
-  v: number;
-  r: number;
-}
 
 /** Звёзды узора: «stars» — семь вразброс, «champ» — одна у плеча; прочие узоры звёзд не имеют. */
 export function starSpots(pattern: string): StarSpot[] {
@@ -230,81 +186,13 @@ export function starSpots(pattern: string): StarSpot[] {
   return pattern === 'champ' ? [{ u: 0.68, v: 0.24, r: 0.07 }] : [];
 }
 
-/** Лежит ли точка (dx, dy) внутри многоугольника `pts` (чётность пересечений луча). */
-function inPoly(pts: readonly (readonly [number, number])[], dx: number, dy: number): boolean {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i] ?? [0, 0];
-    const [xj, yj] = pts[j] ?? [0, 0];
-    if (yi > dy !== yj > dy && dx < ((xj - xi) * (dy - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/** Лежит ли точка (dx, dy) от центра в пятиконечной звезде радиуса r (вершина вверх, внутренний радиус 0,45 r). */
-export function inStar(dx: number, dy: number, r: number): boolean {
-  const pts: [number, number][] = [];
-  for (let i = 0; i < 10; i++) {
-    const a = (Math.PI / 5) * i - Math.PI / 2;
-    const rr = i % 2 === 1 ? r * 0.45 : r;
-    pts.push([rr * Math.cos(a), rr * Math.sin(a)]);
-  }
-  return inPoly(pts, dx, dy);
-}
-
-/** Лежит ли точка (dx, dy) от центра в мини-щите радиуса r: плоский верх, острый низ (знак вехи у красных форм вместо звезды). */
-export function inShield(dx: number, dy: number, r: number): boolean {
-  return inPoly([[-0.8 * r, -r], [0.8 * r, -r], [0.8 * r, 0.1 * r], [0, r], [-0.8 * r, 0.1 * r]], dx, dy);
-}
-
-/** Доля пикселя (x, y) внутри фигуры: по тем же четырём точкам, что и узор, края без лесенки. */
-function cover(x: number, y: number, inside: (px: number, py: number) => boolean): number {
-  let k = 0;
-  for (const [dx, dy] of SAMPLES) if (inside(x + dx, y + dy)) k += 0.25;
-  return k;
-}
-
-/** Доля пикселя (x, y) внутри звезды с центром (cx, cy) и радиусом rad; далёкие пиксели отбрасываются сразу (форма — 400 тыс. пикселей). */
-function starCover(x: number, y: number, cx: number, cy: number, rad: number, shield = false): number {
-  if (Math.abs(x - cx) > rad + 1 || Math.abs(y - cy) > rad + 1) return 0;
-  return cover(x, y, (px, py) => (shield ? inShield : inStar)(px - cx, py - cy, rad));
-}
-
-/** Знак вехи на корпусе: место и фигура (`shield` — мини-щит вместо звезды). */
-export interface MarkSpot extends StarSpot {
-  shield: boolean;
-}
-
-/**
- * Знаки вех на корпусе (071-Р15, Момент 19): спереди — звезда первой вехи 10 ★ на груди (`deco.chest`; у «champ» — слева от своей звезды),
- * на спине — звёзды призовой `deco.stars` над фамилией, а без них — одна звезда вехи 10 ★. На красной и бордовой форме (`hasRed`) звезды нет
- * (ТАБУ «красное со звездой»): призовые звёзды не рисуются, знак 10 ★ — мини-щит. Цвет знака — `starTrim`.
- */
-export function milestoneMarks(kit: ClubKit, deco: KitDeco, front: boolean): MarkSpot[] {
-  const red = hasRed(kit);
-  if (front) return deco.chest === true ? [{ u: kit.pattern === 'champ' ? 0.32 : 0.68, v: 0.24, r: 0.055, shield: red }] : [];
-  if (deco.stars !== undefined) {
-    if (red) return [];
-    return (deco.stars === 2 ? [0.4, 0.6] : [0.5]).map((u) => ({ u, v: 0.07, r: 0.05, shield: false }));
-  }
-  return deco.chest === true ? [{ u: 0.5, v: 0.07, r: 0.05, shield: red }] : [];
-}
-
-/** Расстояние от точки до отрезка. */
-function segDist(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
-}
-
 /** Доля 0…1 для края радиуса r на расстоянии d: край без лесенки. */
 const edge = (d: number, r: number): number => Math.max(0, Math.min(1, r - d + 0.5));
 
 /**
  * Отделка поверх готовой ткани `out` (меняет её на месте): звёзды «stars» и «champ» (цвет `alt` умножается на ткань — складки остаются)
  * и золотая полоса «champ»; шеврон «chevron» — белая «V» с тонким кантом, только спереди; блик `deco.sheen` (у шеврона слабее) — только
- * спереди; знаки вех (`milestoneMarks`): звёзды `deco.stars` — на спине, знак 10 ★ `deco.chest` — на груди и над фамилией. Пиксели без непрозрачности не трогаем.
+ * спереди; знаки вех (`milestoneMarks`, Момент 5 от 17.12 — с локальной проверкой ткани и вышитым ободком ~1.5 px).
  */
 export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit, box: BodyBox, deco: KitDeco): void {
   const { width: w, height: h, zones, shade } = layers;
@@ -322,8 +210,10 @@ export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit
   const half = bw * 0.1;
   const rim = Math.max(2, bw * 0.022);
   const gain = kit.pattern === 'chevron' ? 0.6 : 1;
-  const mark = hexToRgb(starTrim(kit));
-  const marks = milestoneMarks(kit, deco, front);
+  const rimPx = Math.max(1.5, bh * 0.006);
+  const marks = milestoneMarks(kit, deco, front).map((s) =>
+    prepareMark(box.x0 + bw * s.u, box.y0 + bh * s.v, bh * s.r, rimPx, s.shield, markStyle(kit, s, !front)),
+  );
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
@@ -338,20 +228,15 @@ export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit
       }
       if (white !== null && dark !== null && body > 0) {
         const d = Math.min(segDist(x + 0.5, y + 0.5, arms[0][0], arms[0][1], tip[0], tip[1]), segDist(x + 0.5, y + 0.5, arms[1][0], arms[1][1], tip[0], tip[1]));
-        const outer = edge(d, half + rim) * body;
-        const inner = edge(d, half) * body;
-        blendChevron(out, i, outer, inner, dark, white);
+        blendChevron(out, i, edge(d, half + rim) * body, edge(d, half) * body, dark, white);
       }
       if (front && (deco.sheen === true || chevron) && body > 0) {
         const t = ((x - 0.25 * w) * 0.5 * w + y * h) / ((0.5 * w) ** 2 + h * h);
         const a = (t < 0.3 || t > 0.7 ? 0 : t < 0.46 ? ((t - 0.3) / 0.16) * 0.55 : t < 0.5 ? 0.55 + ((t - 0.46) / 0.04) * 0.25 : t < 0.54 ? 0.8 - ((t - 0.5) / 0.04) * 0.25 : 0.55 - ((t - 0.54) / 0.16) * 0.55) * gain * body;
         for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] ?? 0) * (1 - a) + 255 * a);
       }
-      for (const s of marks) {
-        const k = starCover(x, y, box.x0 + bw * s.u, box.y0 + bh * s.v, bh * s.r, s.shield);
-        const dim = (shade[i] ?? 0) / 255;
-        for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] ?? 0) * (1 - k) + 255 * (mark[c] ?? 0) * dim * k);
-      }
+      const dim = (shade[i] ?? 0) / 255;
+      for (const m of marks) blendMarkPixel(out, i, x, y, m, dim);
     }
   }
 }
@@ -362,12 +247,6 @@ function blendChevron(out: Uint8ClampedArray, i: number, outer: number, inner: n
   for (let c = 0; c < 3; c++) {
     out[i + c] = Math.round((out[i + c] ?? 0) * (1 - outer) + (dark[i + c] ?? 0) * (outer - inner) + (white[i + c] ?? 0) * inner);
   }
-}
-
-/** Яркость цвета по-простому (0…1). */
-export function lightness(hex: string): number {
-  const [r, g, b] = hexToRgb(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**
@@ -392,23 +271,4 @@ export function pieceRim(body: string, trim?: string): string {
   if (Math.abs(lightness(body) - lightness(trim)) < 0.22) return fallback;
   if (yellowWithBlue({ pattern: 'plain', body, sleeves: body, trim })) return fallback;
   return trim;
-}
-
-/** Оттенок цвета 0…360; у серого, белого и почти чёрного оттенка нет — null. */
-export function hue(hex: string): number | null {
-  const [r, g, b] = hexToRgb(hex);
-  const max = Math.max(r, g, b);
-  const c = max - Math.min(r, g, b);
-  if (c < 0.25 || max < 0.35) return null;
-  const h = max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
-  return (h * 60 + 360) % 360;
-}
-
-/** ТАБУ (В1): жёлтое или золотое рядом с синим на форме — нельзя. Истина, если в форме есть и то, и другое. */
-export function yellowWithBlue(kit: ClubKit): boolean {
-  const colors = [kit.body, kit.alt, kit.sleeves === 'split' ? undefined : kit.sleeves, kit.trim].filter((c): c is string => c !== undefined);
-  const hues = colors.map(hue);
-  const yellow = hues.some((h) => h !== null && h >= 38 && h <= 62);
-  const blue = hues.some((h) => h !== null && h >= 195 && h <= 260);
-  return yellow && blue;
 }

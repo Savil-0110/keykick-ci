@@ -61,11 +61,21 @@ describe('К13 (071-Т65-Р2): старт обычного матча с пер�
     expect(buildStart(lesson, 7, dictionary, { goalMax: 3, concedeMin: 1 }).rules).toEqual({ goalMax: 3, concedeMin: 4, breakMs: 5000 });
   });
 
-  it('К13 обычная подготовка матча берёт 1/4 из раздела match текущего игрока', () => {
-    // Ловит: удаление чтения match из реальной подготовки MatchScreen — матч молча возвращается к 0/3.
+  it('К13 обычная подготовка матча: без custom берёт методические пороги урока g/c, с custom — ручные 1/4, при переигровке убирает разминку', () => {
+    // Ловит: удаление чтения match/course из prepareLessonRun, игнор methodSettings(lesson) или незачищенную разминку на переигровке.
+    const multiRow = courseLessons.find((l) => l.rows === 3)!;
+    const byMethod = prepareLessonRun(multiRow, 7, {});
+    expect(typing(byMethod).rules).toEqual({ goalMax: multiRow.g, concedeMin: multiRow.c, breakMs: 5000 });
+    expect(typing(byMethod).plan.some((a) => a.phase === 'warmup')).toBe(true);
+
     const sections = { match: { data: { goalMax: 1, concedeMin: 4, custom: true } } };
     const run = prepareLessonRun(lesson, 7, sections);
     expect(typing(run).rules).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000 });
+
+    const replaySections = { 'course:ru': { data: { current: multiRow.id, lessons: { [multiRow.id]: { stars: 1, best: 100, tries: 2 } }, archive: {}, leaguesDone: {} } } };
+    const replayRun = prepareLessonRun(multiRow, 7, replaySections);
+    expect(typing(replayRun).lesson.attempt).toBe(2);
+    expect(typing(replayRun).plan.some((a) => a.phase === 'warmup')).toBe(false);
   });
 });
 
@@ -311,7 +321,7 @@ describe('К-Т9б: что показывает экран', () => {
     for (let i = 0; i < 1000; i++) {
       const s = typing(r);
       const line = s.typing!;
-      if (line.text[line.pos] === 'а' && line.pos < line.text.length - 1) break;
+      if (line.text[line.pos] === 'а' && line.pos > 0 && line.pos < line.text.length - 1) break;
       t += 150;
       r = feed(r, { type: 'key', code: expectedHit(keymap, line)!.key.code, key: line.text[line.pos] ?? '', t }).run;
     }
@@ -546,5 +556,16 @@ describe('068-Т8 доправка: свисток и ритм дня', () => {
     s.set({ day: { ...dayDef.empty(), last: 1_000 } });
     const near = finishRun(playToWhistle(fresh()), { ...c('m-r9', 1), now: 1_000 + 5 * DAYMS - 1 }, s.d);
     expect(near.kind === 'done' && near.rhythm?.returned).toBe(false);
+  });
+
+  it('073-К1: prepareLessonRun обнуляет разминку при переигровке, но сохраняет её при возвращении после паузы ≥ 5 дней', () => {
+    // Ловит: пропажу разминки при возвращении (comeback=true) или лишнюю разминку при обычной переигровке (attempt > 0).
+    const sections = {
+      [ruCourseDef.name]: { data: { ...ruCourseDef.empty(), lessons: { [lesson.id]: { stars: 0, best: 0, tries: 1, fails: 1, back: false } } } },
+    };
+    const replay = prepareLessonRun(lesson, 42, sections, false);
+    expect(replay.state.phase).toBe('half1');
+    const returned = prepareLessonRun(lesson, 42, sections, true);
+    expect(returned.state.phase).toBe('warmup');
   });
 });

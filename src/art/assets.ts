@@ -115,8 +115,24 @@ export const artFiles = {
   shopGarland: 'art/shop/garland.webp',
   shopGoalAnim: 'art/shop/goal-anim.webp',
   shopYardWhole: 'art/shop/yard-whole.webp',
+  // Квадратные превью 520×520 для инспектора витрины 1:1 Лавки (073, Момент 3).
+  shopGateStickerSq: 'art/shop/gate-sticker-sq.webp',
+  shopCenterCircleSq: 'art/shop/center-circle-sq.webp',
+  shopSeatsClubSq: 'art/shop/seats-club-sq.webp',
+  shopNetFlagsSq: 'art/shop/net-flags-sq.webp',
+  shopGraffitiSq: 'art/shop/graffiti-sq.webp',
+  shopDrumSq: 'art/shop/drum-sq.webp',
+  shopBannerSq: 'art/shop/banner-sq.webp',
+  shopGarlandSq: 'art/shop/garland-sq.webp',
+  shopGoalAnimSq: 'art/shop/goal-anim-sq.webp',
+  shopYardWholeSq: 'art/shop/yard-whole-sq.webp',
   shopBootsYard: 'art/shop/boots-yard.webp',
   shopBootsBox: 'art/shop/boots-box.webp',
+  // Превью наград 45 ★ и 60 ★ в #/awards (073, Момент 6 Вариант Б): 520×274 для плитки 3×3 и 520×520 для инспектора 1:1.
+  awardStarSector: 'art/awards/star-sector.webp',
+  awardStarSectorSq: 'art/awards/star-sector-sq.webp',
+  awardEntrySparks: 'art/awards/entry-sparks.webp',
+  awardEntrySparksSq: 'art/awards/entry-sparks-sq.webp',
   // Карта: превью золотых ступеней при наведении (Э2.102), из принятых слоев docs/mockups/map-yard/img; грузятся по наведению.
   mapGold1: 'art/map/e2b-gold-1.webp',
   mapGold2: 'art/map/e2b-gold-2.webp',
@@ -296,7 +312,7 @@ export const artPathLazy: readonly ArtKey[] = [
  * Новая картинка в экране — ключ сюда же, иначе тест веса её не увидит, а догрузка не подготовит.
  * Для Пути своя пара `artPathEager`/`artPathLazy`, для Дома — манифест `src/content/home-art.json` (слои печи).
  */
-export type ScreenArtId = 'base' | 'keepy' | 'memo' | 'mini' | 'keeper' | 'free' | 'school' | 'locker' | 'museum' | 'shop' | 'pack' | 'match' | 'club' | 'learn';
+export type ScreenArtId = 'base' | 'keepy' | 'memo' | 'mini' | 'keeper' | 'free' | 'school' | 'locker' | 'museum' | 'shop' | 'awards' | 'pack' | 'match' | 'club' | 'learn';
 export const screenArt: Record<ScreenArtId, readonly ArtKey[]> = {
   // База: фон, поле карточек игр (две ступени: «вытертое» до урока 6, дальше с воротами), Саша и майка на карточках.
   base: ['baseBgBase', 'baseFieldWorn', 'baseFieldGoals', 'baseSashaKnee', 'baseSashaKick', 'iconShirt'],
@@ -331,10 +347,19 @@ export const screenArt: Record<ScreenArtId, readonly ArtKey[]> = {
     'kitZones', 'kitShade', 'shortsZones', 'shortsShade', 'socksZones', 'socksShade',
   ],
   museum: ['albumMuseumIn', 'albumMuseumGold', 'albumCupYardGold', 'albumTvWhite'],
-  // Лавка: вырезки всех вещей и бутс.
+  // Лавка: вырезки всех вещей и бутс (прямоугольники 4×3 + квадраты 1:1 инспектора).
   shop: [
     'shopGateSticker', 'shopCenterCircle', 'shopSeatsClub', 'shopNetFlags', 'shopGraffiti', 'shopDrum', 'shopBanner',
     'shopGarland', 'shopGoalAnim', 'shopYardWhole', 'shopBootsYard', 'shopBootsBox',
+    'shopGateStickerSq', 'shopCenterCircleSq', 'shopSeatsClubSq', 'shopNetFlagsSq', 'shopGraffitiSq', 'shopDrumSq',
+    'shopBannerSq', 'shopGarlandSq', 'shopGoalAnimSq', 'shopYardWholeSq',
+  ],
+  // Награды Двора (#/awards, 073 Т5): превью 45 ★ / 60 ★, трибуны, табличка Музея, Кубок и слои формы спереди/сзади.
+  awards: [
+    'awardStarSector', 'awardStarSectorSq', 'awardEntrySparks', 'awardEntrySparksSq',
+    'shopSeatsClub', 'shopSeatsClubSq', 'shopYardWhole', 'shopYardWholeSq',
+    'albumMuseumGold', 'albumCupYardGold',
+    'kitZones', 'kitShade', 'kitBackZones', 'kitBackShade',
   ],
   // Пак: фон матча, пак закрытый, открытый и в фольге, карточки, восемь игроков, слои майки.
   pack: [

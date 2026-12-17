@@ -7,9 +7,8 @@
 import { useHeadWin } from '../../app/head/windows';
 import ClubWindow from '../club/ClubWindow.vue';
 import LeagueSheet from './LeagueSheet.vue';
-import RewardsWindow from './RewardsWindow.vue';
 
-const { win, close, swap } = useHeadWin();
+const { win, close } = useHeadWin();
 </script>
 
 <template>
@@ -20,11 +19,5 @@ const { win, close, swap } = useHeadWin();
   <ClubWindow
     v-else-if="win === 'club'"
     @close="close"
-  />
-  <RewardsWindow
-    v-else-if="win === 'stars' || win === 'fans'"
-    :tab="win"
-    @close="close"
-    @tab="swap"
   />
 </template>

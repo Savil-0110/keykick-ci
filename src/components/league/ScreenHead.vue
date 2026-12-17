@@ -5,10 +5,11 @@
  * Монеты — вход в Лавку на любом экране, кроме самой Лавки (`:coins-link="false"`); ярлык «Лист лиги» (`league`) открывает окно поверх экрана.
  * Копилка — подсказкой по наведению. ★ и болельщики открывают окно «Награды Двора» (072 Т53).
  */
+import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useHead, type ClubFacts } from '../../app/head/useHead';
-import { numNb } from '../../app/head/rewards';
-import { useHeadWin, type HeadWindow } from '../../app/head/windows';
+import { awardsQuery, awardsTabOf, numNb, safeAwardsFrom, type RewardTab } from '../../app/head/rewards';
+import { useHeadWin } from '../../app/head/windows';
 import { shopAddress } from '../../app/shop/input';
 import type { HomeInput } from '../../engine/home';
 import { plural } from '../../i18n/plural';
@@ -33,19 +34,30 @@ const props = withDefaults(
     chips?: string[];
     /** Монеты — вход в Лавку. */
     coinsLink?: boolean;
+    /** Активная шкала на экране `#/awards` (для подсветки капсулы ★ или 👥, включая стенд кадров). */
+    activeAward?: RewardTab | null;
   }>(),
-  { title: undefined, sub: 'city', club: undefined, league: false, chips: () => [], coinsLink: true },
+  { title: undefined, sub: 'city', club: undefined, league: false, chips: () => [], coinsLink: true, activeAward: null },
 );
 defineEmits<{ chip: [name: string] }>();
 const route = useRoute();
 const router = useRouter();
 const head = useHead(() => props.input, () => props.club);
-const { win, open, swap } = useHeadWin();
+const { win, open } = useHeadWin();
 const NB = String.fromCharCode(160);
 const fansLine = (n: number): string => `${numNb(n)}${NB}${plural(n, ru.home.fansWord)}`;
-/** ★ и болельщики открывают окно «Награды Двора» на своей шкале; если оно уже открыто — переключают шкалу, не копя историю. */
-const rewards = (name: HeadWindow): void => (win.value === 'stars' || win.value === 'fans' ? swap(name) : open(name));
-const toShop = (): void => void router.push(shopAddress(route.fullPath));
+const onShowcase = computed(() => route.path === '/awards' || route.path === '/shop');
+const originFrom = computed(() => (onShowcase.value ? safeAwardsFrom(route.query.from) : safeAwardsFrom(route.fullPath)));
+const activeTab = computed<RewardTab | null>(() => props.activeAward ?? (route.path === '/awards' ? awardsTabOf(route.query.tab) : null));
+/** ★ и болельщики ведут на `#/awards`; если уже на `/awards` или `/shop` — `replace` с переносом исходного `from`, без петли `Esc`. */
+const awards = (tab: RewardTab): void => {
+  const dest = { path: '/awards', query: awardsQuery(tab, originFrom.value) };
+  void (onShowcase.value ? router.replace(dest) : router.push(dest));
+};
+const toShop = (): void => {
+  const dest = shopAddress(originFrom.value);
+  void (onShowcase.value ? router.replace(dest) : router.push(dest));
+};
 </script>
 
 <template>
@@ -57,21 +69,21 @@ const toShop = (): void => void router.push(shopAddress(route.fullPath));
     <div class="kb-stats">
       <b
         class="st link"
-        :class="{ over: win === 'stars' }"
+        :class="{ over: activeTab === 'stars' }"
         role="button"
         tabindex="0"
         :title="ru.rewards.tabs.stars"
-        @click="rewards('stars')"
-        @keydown.enter.stop.prevent="rewards('stars')"
+        @click="awards('stars')"
+        @keydown.enter.stop.prevent="awards('stars')"
       ><StarIcon :size="18" />{{ head.stars }}</b>
       <b
         class="fa link"
-        :class="{ over: win === 'fans' }"
+        :class="{ over: activeTab === 'fans' }"
         role="button"
         tabindex="0"
         :title="ru.rewards.tabs.fans"
-        @click="rewards('fans')"
-        @keydown.enter.stop.prevent="rewards('fans')"
+        @click="awards('fans')"
+        @keydown.enter.stop.prevent="awards('fans')"
       ><span :title="ru.home.fansTitle"><svg
         class="fan-ic"
         width="15"

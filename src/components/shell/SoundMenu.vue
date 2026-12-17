@@ -1,11 +1,17 @@
 <script setup lang="ts">
 /**
- * Меню звука у кнопки шапки (071-Р16, Момент 14): общий и раздельные каналы с компактным ползунком 0–100 %
- * в одну строку и запоминанием прошлого уровня при выключении тумблера.
+ * Двухрежимное меню звука у кнопки шапки (071-Р16; 073 Т6, Момент 9):
+ * — Быстрый режим (по умолчанию при каждом открытии): заголовок «Настройки звука» + чип «Уровни»,
+ *   ровный столбец из 6 тумблеров по одной правой вертикали.
+ * — Режим «Уровни» (`SoundLevels.vue`): «‹ Назад» + «Уровни» и 6 полноширинных бегунков 0–100 %.
+ * Esc в любом режиме закрывает всё меню через `usePopover` в `SoundButton.vue`.
  */
-import KitToggle from '../kit/KitToggle.vue';
+import { computed, nextTick, ref } from 'vue';
 import { setChannelLevel, shownLevel, toggleChannel, type SoundControl } from '../../engine/sound/settings';
 import { ru } from '../../i18n/ru';
+import KitChip from '../kit/KitChip.vue';
+import KitToggle from '../kit/KitToggle.vue';
+import SoundLevels, { type SoundLevelRow } from '../sound/SoundLevels.vue';
 import { setSound, soundSettings } from './sound';
 
 const master = { key: 'on', label: ru.sound.all } as const;
@@ -18,70 +24,96 @@ const channels = [
   { key: 'voice', label: ru.sound.voice },
 ] as const;
 
+const mode = ref<'quick' | 'levels'>('quick');
+const panel = ref<HTMLElement | null>(null);
+
 function percentOf(key: SoundControl): number {
   return Math.round(shownLevel(soundSettings.value, key) * 100);
 }
 function percentText(key: SoundControl): string {
   return ru.sound.percent.replace('{n}', String(percentOf(key)));
 }
+
+const levelRows = computed<SoundLevelRow[]>(() => [
+  {
+    key: master.key,
+    label: master.label,
+    on: soundSettings.value.on,
+    percent: percentOf(master.key),
+    percentText: percentText(master.key),
+    ariaLabel: ru.sound.volume,
+    master: true,
+  },
+  ...channels.map((row) => ({
+    key: row.key,
+    label: row.label,
+    on: soundSettings.value[row.key],
+    percent: percentOf(row.key),
+    percentText: percentText(row.key),
+    ariaLabel: row.label,
+    muted: !soundSettings.value.on,
+  })),
+]);
+
 function toggle(key: SoundControl): void {
   setSound(toggleChannel(soundSettings.value, key));
 }
-function onSlide(key: SoundControl, e: Event): void {
-  const input = e.currentTarget as HTMLInputElement;
-  setSound(setChannelLevel(soundSettings.value, key, Number(input.value) / 100));
+function onSlide(key: SoundControl, level: number): void {
+  setSound(setChannelLevel(soundSettings.value, key, level));
+}
+async function switchMode(next: 'quick' | 'levels'): Promise<void> {
+  mode.value = next;
+  await nextTick();
+  panel.value?.querySelector<HTMLButtonElement>('button.kb-chip')?.focus();
 }
 </script>
 
 <template>
   <section
+    ref="panel"
     class="sound-menu"
     :aria-label="ru.sound.title"
   >
-    <strong>{{ ru.sound.title }}</strong>
-    <div class="row master">
-      <KitToggle
-        :on="soundSettings.on"
-        @toggle="toggle(master.key)"
+    <template v-if="mode === 'quick'">
+      <div class="menu-head">
+        <strong>{{ ru.sound.title }}</strong>
+        <KitChip
+          sm
+          @click="switchMode('levels')"
+        >
+          {{ ru.sound.levels }}
+        </KitChip>
+      </div>
+      <div class="row master">
+        <KitToggle
+          full
+          :on="soundSettings.on"
+          @toggle="toggle(master.key)"
+        >
+          {{ master.label }}
+        </KitToggle>
+      </div>
+      <div
+        v-for="row in channels"
+        :key="row.key"
+        class="row"
+        :class="{ muted: !soundSettings.on }"
       >
-        {{ master.label }}
-      </KitToggle>
-      <input
-        type="range"
-        min="0"
-        max="100"
-        step="5"
-        :value="percentOf(master.key)"
-        :aria-label="ru.sound.volume"
-        :aria-valuetext="percentText(master.key)"
-        @input="onSlide(master.key, $event)"
-      >
-      <output>{{ percentText(master.key) }}</output>
-    </div>
-    <div
-      v-for="row in channels"
-      :key="row.key"
-      class="row"
-      :class="{ muted: !soundSettings.on }"
-    >
-      <KitToggle
-        :on="soundSettings[row.key]"
-        @toggle="toggle(row.key)"
-      >
-        {{ row.label }}
-      </KitToggle>
-      <input
-        type="range"
-        min="0"
-        max="100"
-        step="5"
-        :value="percentOf(row.key)"
-        :aria-label="row.label"
-        :aria-valuetext="percentText(row.key)"
-        @input="onSlide(row.key, $event)"
-      >
-      <output>{{ percentText(row.key) }}</output>
-    </div>
+        <KitToggle
+          full
+          :on="soundSettings[row.key]"
+          @toggle="toggle(row.key)"
+        >
+          {{ row.label }}
+        </KitToggle>
+      </div>
+    </template>
+    <SoundLevels
+      v-else
+      :rows="levelRows"
+      @back="switchMode('quick')"
+      @slide="onSlide"
+    />
   </section>
 </template>
 
@@ -91,54 +123,41 @@ function onSlide(key: SoundControl, e: Event): void {
   z-index: 40;
   top: 36px;
   right: 0;
-  width: 292px;
+  width: 300px;
   box-sizing: border-box;
-  padding: 12px;
+  padding: 12px 14px;
   display: grid;
-  gap: 10px;
-  border-radius: 10px;
+  gap: 9px;
+  border-radius: 12px;
   background: rgb(21 20 58 / 0.97);
   border: 1.5px solid var(--border);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.5);
   color: var(--text);
-  font-size: 13px;
+  font-size: 14px;
   white-space: nowrap;
 }
-.sound-menu strong {
+.menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+}
+.menu-head strong {
   font-size: 15px;
 }
 .row {
-  display: grid;
-  grid-template-columns: minmax(136px, 1fr) 74px 36px;
+  display: flex;
   align-items: center;
-  gap: 7px;
 }
 .row.master {
-  padding-bottom: 9px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
-  font-weight: 700;
 }
 .row.muted {
   opacity: 0.55;
 }
 .row :deep(.toggle) {
-  min-width: 0;
-  gap: 6px;
-}
-input {
-  min-width: 0;
-  width: 100%;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-input:focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 2px;
-}
-output {
-  min-width: 36px;
-  text-align: right;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+  font-size: 14px;
 }
 </style>

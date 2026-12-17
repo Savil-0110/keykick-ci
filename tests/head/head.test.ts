@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { headOf, NO_CLUB } from '../../src/app/head/useHead';
 import { seasonOf, windowOf, withWindow } from '../../src/app/head/windows';
-import { rewardsOf } from '../../src/app/head/rewards';
+import { awardsQuery, awardsTabOf, defaultSelectedIndex, legacyAwardsRedirect, rewardsOf, safeAwardsFrom } from '../../src/app/head/rewards';
 import { dreamText } from '../../src/app/home/texts';
 import { previewInputOf } from '../../src/app/home/preview';
 import { homeView } from '../../src/engine/home';
@@ -107,15 +107,70 @@ describe('окна оболочки: ключ адреса', () => {
   });
 });
 
-describe('окно «Награды Двора» (072 Т53, П18)', () => {
+describe('полноэкранный зал «Награды Двора» #/awards (073 Т5, Моменты 4–6)', () => {
   const vm = (stars: number, fans: number, tab: 'stars' | 'fans' = 'stars', cupWon = false) => rewardsOf(milestonesView({ stars, fans, cupWon }), tab, 'Фрегат');
   const tile = (v: ReturnType<typeof vm>, id: string) => v.tiles.find((x) => x.id === id)!;
 
-  it('К-П18 окна наград — из адреса: звёзды и болельщики открывают каждая своё; чужое — окна нет', () => {
-    // Ловит: ★ или болельщики шапки не открывают окно после перезагрузки (?win=stars|fans терялся).
-    expect(windowOf('stars')).toBe('stars');
-    expect(windowOf('fans')).toBe('fans');
-    expect(withWindow({ win: 'stars' }, 'fans')).toEqual({ win: 'fans' });
+  it('К13 защита от петли Esc: safeAwardsFrom отвергает /awards, /shop и чужие пути; старые ?win=stars|fans редиректят на #/awards', () => {
+    // Ловит: петлю Esc между #/awards и #/shop, открытый редирект и потерю старых ссылок ?win=stars|fans.
+    expect(windowOf('stars')).toBeNull();
+    expect(windowOf('fans')).toBeNull();
+    expect(safeAwardsFrom('/map')).toBe('/map');
+    expect(safeAwardsFrom('/cup?tab=bracket')).toBe('/cup?tab=bracket');
+    expect(safeAwardsFrom('/awards')).toBe('/home');
+    expect(safeAwardsFrom('/awards?tab=fans')).toBe('/home');
+    expect(safeAwardsFrom('/shop')).toBe('/home');
+    expect(safeAwardsFrom('/shop?from=%2Fmap')).toBe('/home');
+    expect(safeAwardsFrom('//evil.example')).toBe('/home');
+    expect(safeAwardsFrom('https://evil.example')).toBe('/home');
+    expect(safeAwardsFrom('')).toBe('/home');
+    expect(safeAwardsFrom(undefined)).toBe('/home');
+
+    expect(awardsTabOf('fans')).toBe('fans');
+    expect(awardsTabOf('stars')).toBe('stars');
+    expect(awardsTabOf('other')).toBe('stars');
+    expect(awardsQuery('stars', '/home')).toEqual({ tab: 'stars' });
+    expect(awardsQuery('fans', '/map')).toEqual({ tab: 'fans', from: '/map' });
+    expect(awardsQuery('stars', '/shop')).toEqual({ tab: 'stars' });
+
+    expect(legacyAwardsRedirect({ path: '/home', query: { win: 'stars' } })).toEqual({ path: '/awards', query: { tab: 'stars' }, replace: true });
+    expect(legacyAwardsRedirect({ path: '/cup', query: { tab: 'bracket', win: 'fans' } })).toEqual({
+      path: '/awards',
+      query: { tab: 'fans', from: '/cup?tab=bracket' },
+      replace: true,
+    });
+    expect(legacyAwardsRedirect({ path: '/shop', query: { win: 'stars' } })).toEqual({ path: '/awards', query: { tab: 'stars' }, replace: true });
+    expect(legacyAwardsRedirect({ path: '/home', query: { win: 'sheet' } })).toBeNull();
+  });
+
+  it('К13 выбор по умолчанию и инспектор любой карточки: ближайшая неоткрытая, при всех открытых — последняя; клик по любой даёт свой detail', () => {
+    // Ловит: неверный стартовый выбор при смене вкладки и залипший инспектор при выборе произвольной карточки 3×3.
+    const msMid = milestonesView({ stars: 24, fans: 8400, cupWon: false });
+    expect(defaultSelectedIndex(msMid, 'stars')).toBe(2);
+    expect(defaultSelectedIndex(msMid, 'fans')).toBe(7);
+
+    const msAll = milestonesView({ stars: 96, fans: 22_000, cupWon: true });
+    expect(defaultSelectedIndex(msAll, 'stars')).toBe(6);
+    expect(defaultSelectedIndex(msAll, 'fans')).toBe(8);
+
+    const v = vm(24, 8400);
+    expect(tile(v, 'chest').detail).toMatchObject({ pct: 100, lab: ru.rewards.lab.got });
+    expect(tile(v, 'form2').detail).toMatchObject({ pct: 30, lab: ru.rewards.lab.starsLocked, num: '★ 24 из 80 — ещё 56 ★' });
+  });
+
+  it('К13 превью 45 ★ / 60 ★, перекраска трибун и ракурс спины 80 ★ / 10 ★ (Моменты 4, 5 ч. 3, 6)', () => {
+    // Ловит: возврат 3D-звёзд-заглушек на 45 ★ / 60 ★, отсутствие перекраски трибун или передний ракурс на 80 ★.
+    const v = vm(24, 8400);
+    expect(tile(v, 'sector').thumb).toEqual({ kind: 'art', art: 'awardStarSector', sq: 'awardStarSectorSq' });
+    expect(tile(v, 'sparks').thumb).toEqual({ kind: 'art', art: 'awardEntrySparks', sq: 'awardEntrySparksSq' });
+    expect(tile(v, 'form2').thumb).toEqual({ kind: 'shirt', prize: 'p-star2', stars: 80, defaultView: 'back', flippable: true });
+    expect(tile(v, 'chest').thumb).toEqual({ kind: 'shirt', prize: null, stars: 10, defaultView: 'front', flippable: true });
+    expect(tile(v, 'kant').thumb).toEqual({ kind: 'shirt', prize: null, stars: 20 });
+
+    const fanStand = v.tiles.find((x) => x.scale === 'fans' && x.id === 'stand')!;
+    const fanSector = v.tiles.find((x) => x.scale === 'fans' && x.id === 'sector')!;
+    expect(fanStand.thumb).toEqual({ kind: 'art', art: 'shopSeatsClub', sq: 'shopSeatsClubSq', repaint: true });
+    expect(fanSector.thumb).toEqual({ kind: 'art', art: 'shopYardWhole', sq: 'shopYardWholeSq', repaint: true });
   });
 
   it('К-П18 сетка 3×3: семь вех звёзд, затем две вехи болельщиков; ближайшая цель выбранной шкалы — одна, в рамке', () => {

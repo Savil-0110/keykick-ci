@@ -2,11 +2,12 @@
  * Урок матча Кубка (068-Т2, К-Б; ТЗ-8.3, 8.4): всё пройденное к якорю, +21–24 % печати, строгость якоря, слабые клавиши, id (068-Р24), доп. время.
  */
 import { describe, expect, it } from 'vitest';
-import { courseLessons } from '../course/yard';
+import { courseLessons, dictionary, keymap } from '../course/yard';
 import { ID_RE } from '../../src/content/schema/ids';
 import { cupLesson, CUP_BOOST, extraTime } from '../../src/engine/cup/lesson';
 import { ROUNDS } from '../../src/engine/home/yard';
 import { emptyForm, type FormState } from '../../src/engine/form/rank';
+import { planLesson } from '../../src/engine/plan';
 import type { CourseLesson } from '../../src/engine/plan/lesson';
 
 const lesson = (n: number): CourseLesson => courseLessons.find((l) => l.n === n)!;
@@ -24,9 +25,17 @@ describe('068-К2: урок матча Кубка', () => {
       expect(ratio).toBeGreaterThanOrEqual(1.21);
       expect(ratio).toBeLessThanOrEqual(1.24);
       expect(cup.attacks.every((a, i) => a > base.attacks[i]!)).toBe(true);
-      expect(cup.rows * cup.rowWidth).toBeGreaterThanOrEqual(Math.max(...cup.attacks));
+      expect(cup.rows * cup.rowWidth + cup.rows - 1).toBeGreaterThanOrEqual(Math.max(...cup.attacks));
       expect({ g: cup.g, c: cup.c }).toEqual({ g: base.g, c: base.c });
       expect({ friendly: cup.friendly, newKeys: cup.newKeys }).toEqual({ friendly: false, newKeys: '' });
+      expect(cup.recipe).toBeDefined();
+      const plan = planLesson(cup, dictionary, keymap, 7);
+      for (const atk of plan) {
+        for (const row of atk.rows) {
+          expect(row.length).toBeLessThanOrEqual(cup.rowWidth);
+          expect([...row].every((ch) => ch === ' ' || cup.keys.includes(ch))).toBe(true);
+        }
+      }
     }
     expect(CUP_BOOST).toBeGreaterThan(1.21);
     expect(ROUNDS.every((n) => ID_RE.test(cupOf(n).id))).toBe(true);

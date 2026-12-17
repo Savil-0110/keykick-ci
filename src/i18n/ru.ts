@@ -32,6 +32,7 @@ import { school } from './ru/school';
 import { frame, shell } from './ru/shell';
 import { sound } from './ru/sound';
 import { shop } from './ru/shop';
+import { showcase } from './ru/showcase';
 import { start } from './ru/start';
 import { day } from './ru/day';
 import { story } from './ru/story';
@@ -63,6 +64,7 @@ export const ru = {
   story,
   day,
   shop,
+  showcase,
   album,
   school,
   sound,
