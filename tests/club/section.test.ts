@@ -63,7 +63,7 @@ describe('раздел club (К8)', () => {
     // Ловит: версия поднята без шага `up` (раздел старых игроков станет `no-up` и игрок — битым).
     expect(Object.keys(clubDef.up)).toEqual([]);
     const data = full();
-    expect(migrateSection(clubDef as never, 1, data)).toEqual({ ok: true, data });
+    expect(migrateSection(clubDef, 1, data)).toEqual({ ok: true, data });
   });
 
   it('К13 (Момент 6): shirtInk(body) и pieceRim(body, trim) — контрастные номера на белой/светлой форме, клубный кант и ТАБУ 071-Р91', () => {

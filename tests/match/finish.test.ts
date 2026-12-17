@@ -219,7 +219,7 @@ describe('К2: минута тренера (ТЗ-3.4)', () => {
 describe('К2: разделы сборки', () => {
   it('К2: check берёт пустое и отвергает порчу', () => {
     // Ловит: раздел принимает минус, дробь, чужую форму.
-    for (const d of [walletDef, dayDef, schoolDef, formDef]) expect(d.check(d.empty() as never)).toEqual([]);
+    for (const d of [walletDef, dayDef, schoolDef, formDef]) expect(d.check(d.empty())).toEqual([]);
     expect(walletDef.check({ coins: -1, rest: 20, paid: [1] })).toEqual(['coins', 'rest', 'paid']);
     expect(dayDef.check({ played: 1.5, days: 0, today: '2026-13-01', todayN: 0, last: -1 })).toEqual(['played', 'today', 'last']);
     // школа v2 (067 Т1): та же порча — минус у «Знатока», остальные поля целые

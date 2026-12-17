@@ -238,12 +238,12 @@ describe('реестр id: правила 1–6', () => {
     // в released (список сократили). Состояние «до выпуска» узнаём по голдену: tools/ids-release.mjs пишет его вместе
     // с released, поэтому первое «выпускай» не краснит check (мина ревизии Э0, docs/quality/review-e0.md).
     expect(checkIds(ruIds)).toEqual([]);
-    expect(checkRegistry(ruIds as Registry, YARD)).toEqual([]);
+    expect(checkRegistry(ruIds, YARD)).toEqual([]);
     const goldenPath = join(__dirname, '../golden/ids/ru.released.json');
     if (!existsSync(goldenPath)) {
       expect(ruIds.released, 'выпуск без голдена: запусти tools/ids-release.mjs').toEqual([]);
       expect(ruIds.retired, 'снят id, который ещё не выпускали').toEqual({});
-    } else expect(checkGolden(ruIds as Registry, JSON.parse(readFileSync(goldenPath, 'utf8')) as string[])).toEqual([]);
+    } else expect(checkGolden(ruIds, JSON.parse(readFileSync(goldenPath, 'utf8')) as string[])).toEqual([]);
   });
 
   it('форма ids.json: чужой курс, мусор и повтор — замечания', () => {
