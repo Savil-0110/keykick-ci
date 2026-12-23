@@ -57,7 +57,7 @@ async function pickPlayer(pid: string): Promise<void> {
   busy.value = true;
   try {
     await session.choose(pid);
-    await router.push('/home');
+    await router.push(route.query.next ? safeBackPath(route.query.next, true) : '/home');
   } finally {
     busy.value = false;
   }

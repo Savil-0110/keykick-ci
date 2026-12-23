@@ -1,14 +1,19 @@
 <script setup lang="ts">
 /**
- * Поле Мини-футбола сверху (кадры Э4.21–25, 42, 43): растр по ступени «Коробки» и вещи кольца, золото ворот, фишки с буквами, пунктир пасов, мяч, зона удара.
- * Фишки наших — цвет формы клуба, соперников — цвет команды урока (`rival`, 067-Р239). Состояние матча приходит снаружи; здесь только рисунок.
+ * Поле Мини-футбола сверху (Момент 19 Вариант А, кадры Э4.21–25, 42, 43):
+ * - В атаке: зелёные стрелки и клавиши только на открытые коридоры, тусклый коралловый пунктир с крестиком ✕ на перекрытом защитнике,
+ *   в зоне удара — яркая стрелка в правые ворота и «Пробел — УДАР!».
+ * - В обороне (`foe != null`): мяч у полосатого соперника с коралловым кольцом таймера и стрелкой угрозы к нашим левым воротам,
+ *   на нашем защитнике `foe.guard` — золотисто-зелёное кольцо прессинга, стрелка перехвата и плашка `⚡ буква`.
+ * Инвариант e2e (`frame-composition.spec.ts:300-303`): ровно `2 * team.length` узлов `svg > g.pc`, внутри наших — 1 строчная буква.
  */
 import { computed } from 'vue';
 import ClassicBallSvg from '../../components/kit/ClassicBallSvg.vue';
+import type { FoeAttack, MiniShot } from '../../engine/base/games/mini';
 import { pieceRim } from '../../engine/club/paint';
 import { RIVAL_TRIM } from '../../engine/club/rival';
 import { ru } from '../../i18n/ru';
-import { at, ballAt, PIECE_SCALE, SPOTS, VIEW, WING_SPOTS, ZONE } from './miniGeo';
+import { ballAt, blockerOnLane, buildArrow, layoutOf, LEFT_GOAL, PIECE_SCALE, RIGHT_GOAL, VIEW, ZONE } from './miniGeo';
 import MiniTurf from './MiniTurf.vue';
 
 const props = defineProps<{
@@ -17,16 +22,25 @@ const props = defineProps<{
   team: readonly string[];
   holder: number;
   zone: boolean;
-  /** Фланг: после паса крайнему показать выдвижение до удара или отбора (067-Р289). */
+  /** Открытые и перекрытые адресаты паса вперёд (из `openTargets` / `blockedTargets`). */
+  open?: readonly number[];
+  blocked?: readonly number[];
+  /** Перекрытый край в 4×4 (1 или 2) для зеркалирования защитников. */
+  blockedWing?: number | null;
+  /** Активная контратака соперника (`null`/`undefined` — мяч у нас). */
+  foe?: FoeAttack | null;
+  /** Свежий удар по воротам для короткой анимации полёта мяча. */
+  shotPulse?: MiniShot | null;
+  /** Фланг: атака прошла через край. */
   prepared?: boolean;
   ours: string;
-  /** Второй цвет формы клуба для канта фишки (Момент 6, 13.12). */
   trim?: string | undefined;
   ink: string;
   rival: string;
-  /** Доля оставшегося времени удержания мяча у текущего игрока (0…1; Момент 25, 13.12). */
+  /** Доля оставшегося времени (0…1): в атаке — удержание, в обороне — шаг соперника. */
   holdLeft?: number | undefined;
-  /** Поле целиком в блоке любого отношения сторон (превью на старте), иначе — с обрезкой краёв. */
+  /** Вспышка перехвата соперником. */
+  stealFlash?: boolean | undefined;
   meet?: boolean;
 }>();
 
@@ -34,16 +48,86 @@ const HOLD_R = 39;
 const HOLD_C = 2 * Math.PI * HOLD_R;
 const ourRim = computed(() => pieceRim(props.ours, props.trim));
 const holdDashOffset = computed(() => (props.holdLeft === undefined ? 0 : HOLD_C * (1 - Math.max(0, Math.min(1, props.holdLeft)))));
-const holdStroke = computed(() => (props.holdLeft !== undefined && props.holdLeft <= 0.35 ? '#ff6b6b' : '#6fd89c'));
+const holdStroke = computed(() => (props.foe != null || (props.holdLeft !== undefined && props.holdLeft <= 0.35) ? '#ff6b6b' : '#6fd89c'));
 const forwardIndex = computed(() => props.team.length - 1);
 
-const spots = computed(() => SPOTS[props.team.length] ?? SPOTS[2]!);
-const our = computed(() => (props.prepared ? (WING_SPOTS[props.team.length] ?? WING_SPOTS[2]!) : spots.value.our).map(at));
-const foes = computed(() => spots.value.rv.map(at));
+const layout = computed(() => layoutOf({
+  size: props.team.length,
+  holder: props.holder,
+  prepared: props.prepared,
+  blocked: props.blockedWing,
+  foe: props.foe,
+}));
+const our = computed(() => layout.value.our);
+const foes = computed(() => layout.value.foes);
 const carrier = computed(() => our.value[props.holder] ?? { x: 0, y: 0 });
-const ball = computed(() => ballAt(carrier.value));
+const foeCarrier = computed(() => (props.foe != null ? (foes.value[props.foe.holder] ?? foes.value[0] ?? null) : null));
+
+const openSet = computed(() => new Set(props.open ?? []));
+const blockedList = computed(() => (props.foe != null || props.zone ? [] : (props.blocked ?? [])));
+
 const pieceStyle = (p: { x: number; y: number }): { transform: string } => ({ transform: `translate(${p.x}px, ${p.y}px) scale(${PIECE_SCALE})` });
+
+/** Координаты мяча: во время вспышки удара — улетает в створ ворот, в обороне — у соперника, в атаке — у нашего игрока. */
+const ball = computed(() => {
+  if (props.shotPulse != null) {
+    const goal = props.shotPulse.side === 'us' ? RIGHT_GOAL : LEFT_GOAL;
+    return props.shotPulse.goal ? goal : { x: goal.x + (props.shotPulse.side === 'us' ? -42 : 42), y: goal.y };
+  }
+  if (foeCarrier.value != null) return ballAt(foeCarrier.value, true);
+  return ballAt(carrier.value, false);
+});
 const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${ball.value.y}px)` }));
+
+/** Зелёные стрелки открытых пасов вперёд (в обход любых фишек дугой Безье). */
+const passArrows = computed(() => {
+  if (props.foe != null || props.zone) return [];
+  const from = carrier.value;
+  return (props.open ?? []).flatMap((i) => {
+    const to = our.value[i];
+    if (!to || i === props.holder) return [];
+    const obstacles = [...foes.value, ...our.value.filter((_, k) => k !== props.holder && k !== i)];
+    const shape = buildArrow(from, to, obstacles);
+    return shape ? [{ i, ...shape }] : [];
+  });
+});
+
+/** Тусклые коралловые линии перекрытых пасов, упирающиеся в блокирующего защитника со значком ✕. */
+const blockedLanes = computed(() => {
+  if (props.meet || props.foe != null || props.zone) return [];
+  const from = carrier.value;
+  return blockedList.value.flatMap((i) => {
+    const to = our.value[i];
+    if (!to) return [];
+    const hit = blockerOnLane(from, to, foes.value);
+    const dx = hit.x - from.x;
+    const dy = hit.y - from.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 95) return [];
+    const ux = dx / len;
+    const uy = dy / len;
+    return [{
+      i,
+      x1: from.x + ux * 48,
+      y1: from.y + uy * 48,
+      x2: hit.x - ux * 42,
+      y2: hit.y - uy * 42,
+      bx: hit.x,
+      by: hit.y,
+    }];
+  });
+});
+
+/** Яркая стрелка удара в правые ворота, когда мяч уже у форварда в зоне удара. */
+const shotArrow = computed(() => (props.foe == null && props.zone ? buildArrow(carrier.value, RIGHT_GOAL, [], 44, 6) : null));
+
+/** В обороне: красная стрелка угрозы от соперника к нашим левым воротам + стрелка перехвата от нашего защитника `guard`. */
+const foeThreatArrow = computed(() => (foeCarrier.value != null ? buildArrow(foeCarrier.value, LEFT_GOAL, [], 46, 18) : null));
+const interceptArrow = computed(() => {
+  if (props.foe == null || foeCarrier.value == null) return null;
+  const g = our.value[props.foe.guard];
+  return g ? buildArrow(g, foeCarrier.value, [], 48, 50) : null;
+});
 </script>
 
 <template>
@@ -64,40 +148,172 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
       :height="ZONE.h"
       rx="12"
       fill="#6fd89c"
-      :fill-opacity="zone ? 0.34 : 0.1"
+      :fill-opacity="zone && !foe ? 0.38 : 0.09"
       stroke="#6fd89c"
-      :stroke-width="zone ? 6 : 4"
-      :stroke-dasharray="zone ? undefined : '14 10'"
-      :stroke-opacity="zone ? 0.95 : 0.65"
+      :stroke-width="zone && !foe ? 7 : 4"
+      :stroke-dasharray="zone && !foe ? undefined : '14 10'"
+      :stroke-opacity="zone && !foe ? 0.98 : 0.55"
     />
     <text
-      :x="ZONE.x + ZONE.w / 2"
-      :y="ZONE.y - 16"
+      x="505"
+      y="282"
       text-anchor="middle"
-      font-size="28"
+      font-size="22"
+      font-weight="700"
+      fill="#ffffff"
+      :opacity="foe ? 0.9 : 0.52"
+    >{{ ru.base.mini.ourGoal }}</text>
+    <text
+      v-if="!zone || foe"
+      :x="ZONE.x + ZONE.w / 2 - 28"
+      y="282"
+      text-anchor="middle"
+      font-size="23"
       font-weight="800"
       fill="#ffffff"
-      :opacity="zone ? 1 : 0.65"
-    >{{ ru.base.keepy.zone }}</text>
-    <template
-      v-for="(p, i) in our"
-      :key="`l${i}`"
+      opacity="0.72"
+    >{{ ru.base.mini.foeGoalZone }}</text>
+    <g
+      v-else
+      class="shoot-badge"
+      :transform="`translate(${ZONE.x + ZONE.w / 2} ${ZONE.y - 34})`"
+    >
+      <rect
+        x="-138"
+        y="-28"
+        width="276"
+        height="52"
+        rx="16"
+        fill="#166c3b"
+        stroke="#8ff5b6"
+        stroke-width="4"
+      />
+      <text
+        y="7"
+        text-anchor="middle"
+        font-size="27"
+        font-weight="900"
+        fill="#ffffff"
+      >{{ ru.base.mini.shootNow }}</text>
+    </g>
+    <g
+      v-for="b in blockedLanes"
+      :key="`bl${b.i}`"
+      class="blocked-lane"
+    >
+      <line
+        :x1="b.x1"
+        :y1="b.y1"
+        :x2="b.x2"
+        :y2="b.y2"
+        stroke="#ff8787"
+        stroke-width="4"
+        stroke-dasharray="10 10"
+        opacity="0.52"
+      />
+      <g :transform="`translate(${b.bx} ${b.by - 48})`">
+        <circle
+          r="15"
+          fill="#8c1d1d"
+          stroke="#ffd8d8"
+          stroke-width="2.5"
+        />
+        <path
+          d="M-6 -6L6 6M6 -6L-6 6"
+          stroke="#ffffff"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
+      </g>
+    </g>
+    <g
+      v-if="shotArrow"
+      class="shot-arrow"
     >
       <path
-        v-if="i !== holder"
-        :d="`M${carrier.x} ${carrier.y}L${p.x} ${p.y}`"
-        stroke="#ffffff"
-        stroke-width="5"
-        stroke-dasharray="13 11"
-        opacity=".85"
+        :d="shotArrow.line"
+        fill="none"
+        stroke="#8ff5b6"
+        stroke-width="8"
+        stroke-linecap="round"
       />
-    </template>
+      <polygon
+        :points="shotArrow.head"
+        fill="#8ff5b6"
+      />
+    </g>
+    <g
+      v-for="a in passArrows"
+      :key="`l${a.i}`"
+      class="pass-line"
+    >
+      <path
+        :d="a.line"
+        fill="none"
+        stroke="#6fd89c"
+        stroke-width="6"
+        stroke-dasharray="14 10"
+        stroke-linecap="round"
+        opacity="0.95"
+      />
+      <polygon
+        :points="a.head"
+        fill="#6fd89c"
+        opacity="0.98"
+      />
+    </g>
+    <g
+      v-if="foeThreatArrow"
+      class="foe-threat"
+    >
+      <path
+        :d="foeThreatArrow.line"
+        fill="none"
+        stroke="#ff6b6b"
+        stroke-width="6"
+        stroke-dasharray="14 10"
+        stroke-linecap="round"
+        opacity="0.92"
+      />
+      <polygon
+        :points="foeThreatArrow.head"
+        fill="#ff6b6b"
+      />
+    </g>
+    <g
+      v-if="interceptArrow"
+      class="intercept-arrow"
+    >
+      <path
+        :d="interceptArrow.line"
+        fill="none"
+        stroke="#ffd43b"
+        stroke-width="6"
+        stroke-dasharray="10 8"
+        stroke-linecap="round"
+      />
+      <polygon
+        :points="interceptArrow.head"
+        fill="#ffd43b"
+      />
+    </g>
     <g
       v-for="(p, i) in foes"
       :key="`r${i}`"
       class="pc"
       :style="pieceStyle(p)"
     >
+      <circle
+        v-if="foe != null && foe.holder === i && holdLeft !== undefined"
+        :r="HOLD_R"
+        fill="none"
+        stroke="#ff6b6b"
+        stroke-width="5.5"
+        stroke-linecap="round"
+        :stroke-dasharray="HOLD_C"
+        :stroke-dashoffset="holdDashOffset"
+        transform="rotate(-90)"
+      />
       <circle
         r="25"
         :fill="rival"
@@ -117,7 +333,7 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
       :style="pieceStyle(p)"
     >
       <circle
-        v-if="i === holder && holdLeft !== undefined"
+        v-if="foe == null && i === holder && holdLeft !== undefined"
         :r="HOLD_R"
         fill="none"
         :stroke="holdStroke"
@@ -128,11 +344,20 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
         transform="rotate(-90)"
       />
       <circle
-        r="34"
+        v-if="foe != null && foe.guard === i"
+        r="37"
         fill="none"
-        stroke="#ffffff"
-        :stroke-width="i === holder ? 4 : 3"
-        :stroke-dasharray="i === holder ? undefined : '6 5'"
+        stroke="#ffd43b"
+        stroke-width="5"
+        stroke-dasharray="9 6"
+      />
+      <circle
+        v-else-if="foe == null && !zone && openSet.has(i)"
+        r="35"
+        fill="none"
+        stroke="#6fd89c"
+        stroke-width="4"
+        stroke-dasharray="8 5"
       />
       <circle
         r="25"
@@ -172,6 +397,104 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
       </g>
     </g>
     <g
+      v-if="!meet && foe == null && !zone"
+      class="pass-caps"
+      aria-hidden="true"
+    >
+      <template
+        v-for="i in open ?? []"
+        :key="`cap${i}`"
+      >
+        <g
+          v-if="our[i]"
+          :transform="`translate(${our[i]!.x} ${our[i]!.y - 68})`"
+        >
+          <rect
+            x="-26"
+            y="-22"
+            width="52"
+            height="44"
+            rx="10"
+            fill="#151836"
+            opacity="0.45"
+            transform="translate(0 4)"
+          />
+          <rect
+            x="-26"
+            y="-22"
+            width="52"
+            height="42"
+            rx="10"
+            fill="#e4fff0"
+            stroke="#1f8a4c"
+            stroke-width="3"
+          />
+          <text
+            y="8"
+            text-anchor="middle"
+            font-size="27"
+            font-weight="900"
+            fill="#151836"
+          >{{ team[i] ?? '' }}</text>
+        </g>
+      </template>
+    </g>
+    <g
+      v-if="!meet && foe != null && our[foe.guard]"
+      class="guard-cap"
+      :transform="`translate(${our[foe.guard]!.x} ${our[foe.guard]!.y - 72})`"
+      aria-hidden="true"
+    >
+      <rect
+        x="-42"
+        y="-24"
+        width="84"
+        height="46"
+        rx="12"
+        fill="#fff3bf"
+        stroke="#e67700"
+        stroke-width="3.5"
+      />
+      <text
+        y="8"
+        text-anchor="middle"
+        font-size="26"
+        font-weight="900"
+        fill="#151836"
+      >⚡ {{ team[foe.guard] ?? '' }}</text>
+    </g>
+    <g
+      v-if="stealFlash && foeCarrier"
+      class="steal-flash"
+      :transform="`translate(${foeCarrier.x} ${foeCarrier.y})`"
+      aria-hidden="true"
+    >
+      <circle
+        r="52"
+        fill="#ff6b6b"
+        fill-opacity="0.22"
+        stroke="#ff6b6b"
+        stroke-width="6"
+      />
+      <rect
+        x="-88"
+        y="-92"
+        width="176"
+        height="38"
+        rx="12"
+        fill="#c92a2a"
+        stroke="#ffd8d8"
+        stroke-width="2.5"
+      />
+      <text
+        y="-66"
+        text-anchor="middle"
+        font-size="22"
+        font-weight="900"
+        fill="#ffffff"
+      >{{ ru.base.mini.stealBadge }}</text>
+    </g>
+    <g
       class="ball"
       :style="ballStyle"
     >
@@ -186,6 +509,6 @@ const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${b
 
 <style scoped>
 .fsvg { display: block; width: 100%; height: 100%; }
-.pc { transition: transform 0.2s; }
-.ball { transition: transform 0.18s ease-out; }
+.pc { transition: transform 0.26s ease-out; }
+.ball { transition: transform 0.2s ease-out; }
 </style>

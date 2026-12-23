@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import cfg from '../../src/content/base.json';
 import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, holdRatio, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf } from '../../src/app/base/mini';
-import { shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
+import { blockedTargets, guardKey, openTargets, shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
 import { baseDef, type Base } from '../../src/engine/base/section';
 import { schoolDef, type Tour } from '../../src/engine/school/section';
+import { at, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
 
 describe('Т21 · Мини-футбол на экране (app/base/mini)', () => {
   const state = (o: Partial<MiniState> = {}): MiniState => ({ ...startMini({ keys: ['а', 'о', 'л'], cur: 6 }, 3), ...o });
@@ -42,15 +43,14 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     expect(miniEvent(s, { ...s, shots: 1 })).toBe('saved');
     expect(miniEvent(s, { ...s, holder: 1, passes: 1 })).toBeNull();
   });
-  it('Р285/Р289 вспышка тактики: Фланг вспыхивает на переходе prepared, остальные — на своём событии; повтор и чужие события — без вспышки', () => {
-    const press = state({ tactic: 'press', steals: 2 });
-    expect(tacticFlash(press, { ...press, steals: 3 })).toBe('press');
-    expect(tacticFlash(press, { ...press, steals: 3, them: 1 })).toBeNull();
-    const short = state({ tactic: 'short', foeAt: 45000 });
-    expect(tacticFlash(short, { ...short, foeAt: 90000 })).toBe('short');
-    const counter = state({ tactic: 'counter', holder: 0, passes: 0 });
-    expect(tacticFlash(counter, { ...counter, holder: 1, passes: 1, steals: 1 })).toBe('counter');
-    expect(tacticFlash(counter, { ...counter, holder: 1, passes: 1 })).toBeNull();
+  it('Р285/Р289 вспышка тактики: Фланг, Прессинг, Короткий пас и Контратака вспыхивают на своих событиях Варианта А', () => {
+    const press = state({ tactic: 'press', foe: null });
+    expect(tacticFlash(press, { ...press, foe: { holder: 0, guard: 1, stepsLeft: 3, since: 100 } })).toBe('press');
+    expect(tacticFlash(press, { ...press, foe: { holder: 0, guard: 1, stepsLeft: 2, since: 100 } })).toBeNull();
+    const short = state({ tactic: 'short', passes: 0, since: 0 });
+    expect(tacticFlash(short, { ...short, passes: 1, since: cfg.mini.holdMs + 100 })).toBe('short');
+    const counter = state({ tactic: 'counter', foe: { holder: 0, guard: 1, stepsLeft: 2, since: 100 }, recovers: 0 });
+    expect(tacticFlash(counter, { ...counter, foe: null, recovers: 1, holder: 1, passes: 1 })).toBe('counter');
     const wing = state({ tactic: 'wing', prepared: false });
     expect(tacticFlash(wing, { ...wing, prepared: true })).toBe('wing');
     expect(tacticFlash(wing, { ...wing, us: 1 })).toBeNull();
@@ -155,21 +155,63 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     expect(teamSize(17)).toBe(4);
   });
 
-  it('К13 Момент 25: баланс base.json, ранний Пробел → earlySpace без отбора, holdRatio для кольца удержания', () => {
-    // Ловит: откат параметров Момента 25 в base.json, потеря подсказки earlySpace или неверный прогресс кольца holdRatio.
-    expect(cfg.mini.shotBase).toBe(0.55);
+  it('К13 Момент 19 Вариант А: баланс base.json, ранний Пробел → earlySpace, holdRatio работает в атаке и в обороне', () => {
+    expect(cfg.mini.shotBase).toBe(0.58);
     expect(cfg.mini.shotPerRank).toBe(0.06);
-    expect(cfg.mini.tactics.wing.shotBonus).toBe(0.08);
+    expect(cfg.mini.tactics.wing.shotBonus).toBe(0.12);
     expect(cfg.mini.holdMs).toBe(5500);
-    expect(cfg.mini.foeMs).toBe(36000);
+    expect(cfg.mini.foeStepMs).toBe(2400);
     const s = startMini({ keys: ['а', 'о', 'л'], cur: 7, tactic: 'wing' }, 3, 1000);
-    expect(shotChance(s)).toBeCloseTo(0.55);
-    expect(shotChance({ ...s, prepared: true })).toBeCloseTo(0.63);
+    expect(shotChance(s)).toBeCloseTo(0.58);
+    expect(shotChance({ ...s, prepared: true })).toBeCloseTo(0.7);
     const next = stepMini(s, { kind: 'key', key: ' ' }, 1500);
     expect(next.steals).toBe(0);
     expect(miniEvent(s, next, ' ')).toBe('earlySpace');
     expect(holdRatio(s, 1000)).toBe(1);
     expect(holdRatio(s, 1000 + 2750)).toBeCloseTo(0.5);
     expect(holdRatio(s, 1000 + 6000)).toBe(0);
+    const def = stepMini(s, { kind: 'key', key: 'я' }, 1600);
+    expect(holdRatio(def, 1600)).toBe(1);
+    expect(holdRatio(def, 1600 + 1200)).toBeCloseTo(0.5);
+  });
+
+  it('К19 Момент 19 Вариант А: своя клавиша → selfPass; нападающий в зоне удара; после удара ротация буквы форварда и работа всего пула клавиш', () => {
+    const s = startMini({ keys: ['а', 'о', 'в', 'л', 'ы', 'д'], cur: 7 }, 3, 1000);
+    const same = stepMini(s, { kind: 'key', key: s.team[s.holder]! }, 1200);
+    expect(same.steals).toBe(0);
+    expect(same.holder).toBe(s.holder);
+    expect(miniEvent(s, same, s.team[s.holder])).toBe('selfPass');
+    for (const n of [2, 3, 4] as const) {
+      for (const xy of [SPOTS[n]!.our.at(-1)!, WING_SPOTS[n]!.at(-1)!]) {
+        const pt = at(xy);
+        expect(pt.x).toBeGreaterThanOrEqual(ZONE.x + 35);
+        expect(pt.x).toBeLessThanOrEqual(ZONE.x + ZONE.w - 35);
+        expect(pt.y).toBeGreaterThanOrEqual(ZONE.y + 35);
+        expect(pt.y).toBeLessThanOrEqual(ZONE.y + ZONE.h - 35);
+      }
+    }
+    // Ротация букв после удара в 4×4: буква форварда меняется на каждом розыгрыше, и за 6 розыгрышей задействованы все 6 клавиш пула.
+    const pool = ['а', 'о', 'в', 'л', 'ы', 'д'];
+    const seen = new Set<string>();
+    let m = startMini({ keys: pool, cur: 11 }, 4, 1000);
+    let now = 1000;
+    for (let r = 0; r < 6; r++) {
+      for (const ch of m.team) seen.add(ch);
+      const prevFwd = m.team.at(-1)!;
+      const open1 = openTargets(m)[0]!;
+      expect(blockedTargets(m).length).toBeGreaterThan(0);
+      m = stepMini(m, { kind: 'key', key: m.team[open1]! }, (now += 400));
+      m = stepMini(m, { kind: 'key', key: m.team.at(-1)! }, (now += 400));
+      m = stepMini(m, { kind: 'key', key: ' ' }, (now += 400));
+      expect(m.holder).toBe(0);
+      expect(m.team.at(-1)).not.toBe(prevFwd);
+    }
+    expect(seen.size).toBe(pool.length);
+    // Оборона: нажатие буквы защитника перехватывает мяч и даёт событие recover.
+    const lost = stepMini(m, { kind: 'key', key: 'я' }, (now += 300));
+    expect(lost.foe).not.toBeNull();
+    const rec = stepMini(lost, { kind: 'key', key: guardKey(lost)! }, now + 300);
+    expect(miniEvent(lost, rec, guardKey(lost)!)).toBe('recover');
+    expect(rec.foe).toBeNull();
   });
 });

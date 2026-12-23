@@ -23,8 +23,8 @@ router.onError((e) => crash.report('vue', e));
  */
 const openSession = (fullPath: string): Promise<void> => useSession().init({ look: isParentRoute(`#${fullPath}`) });
 
-/** Замок здания по адресу (071 Т11): раздел игрока читаем из сеанса; игрока нет — адрес свободен. */
-const houseLocked = (path: string): Promise<boolean> => houseLockedOf(useSession().player.value, new Date().toLocaleDateString('sv-SE'))(path);
+/** Замок здания по адресу (071 Т11): раздел игрока читаем из сеанса; в стенде и `/next/` прямой вход `#/base/mini` свободен (Момент 19). */
+const houseLocked = (path: string): Promise<boolean> => (NEXT_TOOLS && path === '/base/mini' ? Promise.resolve(false) : houseLockedOf(useSession().player.value, new Date().toLocaleDateString('sv-SE'))(path));
 
 /** Охрана входа (К9): телефон — «Открой на компьютере» до всего; первый запуск, «Кто играет?», родитель — по состоянию сохранения. */
 router.beforeEach(async (to) => {

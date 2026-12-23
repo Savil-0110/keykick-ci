@@ -1,14 +1,16 @@
 /**
- * Поле Мини-футбола (кадры Э4.21–25, 42, 43; макет `tools/mock-games/e4-field.mjs`): слои картинки по ступени «Коробки» (067-Р174, 036-Р42–Р45) и места фишек.
- * Координаты — пиксели картинки 1920×1072; окно `VIEW` — весь стадион без пустых краёв. Ничего не считает по правилам игры.
+ * Поле Мини-футбола (Момент 19 Вариант А; кадры Э4.21–25, 42, 43): слои стадиона, динамическая расстановка в 3 фазах
+ * (начало атаки / продвижение вперёд / контратака соперника) и чистая геометрия стрелок паса, блока и перехвата.
+ * Координаты — пиксели картинки 1920×1072; все фишки держатся в коридоре y_p4 ∈ [125..380], чтобы никогда не наезжать на подписи ворот.
  */
 import type { ArtKey } from '../../art/assets';
+import type { FoeAttack } from '../../engine/base/games/mini';
 
 export const IW = 1920;
 export const IH = 1072;
 export const VIEW = '140 52 1640 976';
 
-/** Вещи кольца: ключ вырезки, положение в картинке (x, y, w, h — `ring.json` макета) и с какой ступени «Коробки» она стоит (номер ступени по порядку Двора). */
+/** Вещи кольца вокруг газона по ступеням «Коробки». */
 export const RING: readonly { art: ArtKey; at: readonly [number, number, number, number]; step: number }[] = [
   { art: 'baseRingBenches', at: [321, 905, 504, 147], step: 3 },
   { art: 'baseRingFence', at: [278, 16, 1360, 978], step: 4 },
@@ -19,31 +21,145 @@ export const RING: readonly { art: ArtKey; at: readonly [number, number, number,
   { art: 'baseRingStand', at: [1096, 901, 430, 171], step: 9 },
 ];
 
-/** Основа газона по ступеням (036-Р44): пустырь до разметки, вытоптан до сетки, подлатан до трибуны, дальше ровный. */
+/** Основа газона по ступеням (036-Р44). */
 export const turfOf = (built: number): ArtKey => (built < 2 ? 'baseFieldBare' : built < 4 ? 'baseFieldWorn' : built < 5 ? 'baseFieldPatch' : 'baseFieldGoals');
 
-/** Серые полосы под золотыми воротами: синеватый асфальт не должен касаться золота (ТАБУ, 036-Р57). */
+/** Серые полосы под золотыми воротами (ТАБУ, 036-Р57). */
 export const KERBS: readonly (readonly [number, number])[] = [[364, 402], [1518, 1556]];
 
-/** Координаты макета П4 (840×500, линии 40…800 × 40…460) → пиксели картинки поля. */
-export const at = ([x, y]: readonly [number, number]): { x: number; y: number } => ({ x: Math.round(433 + ((x - 40) / 760) * 1054), y: Math.round(232 + ((y - 40) / 420) * 630) });
-
+export interface Pt { x: number; y: number }
 type XY = readonly [number, number];
-/** Расстановка n×n: наши по порядку состава (последний — нападающий, у ворот справа), соперники правее центра. */
+
+/** Координаты макета П4 (840×500, линии 40…800 × 40…460) → пиксели картинки поля. */
+export const at = ([x, y]: XY): Pt => ({ x: Math.round(433 + ((x - 40) / 760) * 1054), y: Math.round(232 + ((y - 40) / 420) * 630) });
+
+/** Базовая расстановка n×n (старт розыгрыша): защитники соперника стоят на перекрытых коридорах, оставляя открытый пас чистым. */
 export const SPOTS: Record<number, { our: readonly XY[]; rv: readonly XY[] }> = {
-  2: { our: [[330, 250], [540, 160]], rv: [[450, 330], [640, 270]] },
-  3: { our: [[300, 250], [470, 150], [470, 350]], rv: [[420, 250], [600, 170], [600, 340]] },
-  4: { our: [[250, 250], [420, 140], [420, 360], [740, 250]], rv: [[360, 250], [520, 190], [520, 330], [680, 330]] },
+  2: { our: [[280, 255], [735, 250]], rv: [[475, 160], [570, 345]] },
+  3: { our: [[250, 260], [470, 145], [735, 260]], rv: [[495, 260], [605, 185], [610, 350]] },
+  4: { our: [[235, 255], [445, 138], [445, 372], [740, 255]], rv: [[345, 315], [495, 255], [595, 185], [615, 340]] },
 };
-/** Фланг подготовлен (067-Р289): крайние у бровок, нападающий выдвинут к воротам; соперники остаются на месте. */
+
+/** Продвинутая расстановка атаки (после паса в полузащиту / подготовки Фланга): все y строго внутри газона ниже подписей ворот. */
 export const WING_SPOTS: Record<number, readonly XY[]> = {
-  2: [[460, 90], [700, 160]],
-  3: [[420, 90], [600, 100], [700, 400]],
-  4: [[400, 90], [560, 85], [560, 405], [740, 160]],
+  2: [[360, 185], [740, 225]],
+  3: [[335, 240], [540, 155], [740, 245]],
+  4: [[315, 255], [525, 148], [525, 362], [745, 250]],
 };
+
+const ADVANCE_RV: Record<number, readonly XY[]> = {
+  2: [[520, 175], [600, 340]],
+  3: [[465, 320], [600, 320], [640, 210]],
+  4: [[420, 255], [565, 255], [645, 185], [645, 325]],
+};
+
 /** Фишка П4 (радиус 25) → радиус 35 в пикселях картинки. */
 export const PIECE_SCALE = 1.4;
 /** Зона удара: у ворот справа. */
 export const ZONE = { x: 1302, y: 362, w: 185, h: 348 };
-/** Мяч — рядом с фишкой, у которой он. */
-export const ballAt = (p: { x: number; y: number }): { x: number; y: number } => ({ x: p.x + 48, y: p.y + 28 });
+/** Мяч рядом с фишкой-владельцем. */
+export const ballAt = (p: Pt, left = false): Pt => ({ x: p.x + (left ? -48 : 48), y: p.y + 24 });
+
+/** Координаты створа правых и левых ворот для анимации удара. */
+export const RIGHT_GOAL: Pt = { x: 1512, y: 536 };
+export const LEFT_GOAL: Pt = { x: 404, y: 536 };
+
+/** Отразить координату по вертикали относительно оси поля y = 255 (для зеркального блока верхнего края в 4×4). */
+const mirrorY = ([x, y]: XY): XY => [x, 510 - y];
+
+/** Динамическая расстановка наших и соперников в текущей фазе матча. */
+export function layoutOf(opts: { size: number; holder: number; prepared?: boolean | undefined; blocked?: number | null | undefined; foe?: FoeAttack | null | undefined }): { our: Pt[]; foes: Pt[] } {
+  const n = Math.max(2, Math.min(4, opts.size));
+  const base = SPOTS[n] ?? SPOTS[2]!;
+
+  // Фаза контратаки соперника: полосатые смещаются к нашим левым воротам, наш `guard` поджимает владеющего мячом.
+  if (opts.foe != null) {
+    const f = opts.foe;
+    const close = f.stepsLeft <= 1;
+    const foeX = close ? 195 : 395;
+    const foeY = 255;
+    const foesXY: XY[] = base.rv.map(([x, y], i) => (i === f.holder ? [foeX, foeY] : [Math.max(175, x - (close ? 235 : 115)), y]));
+    const ourXY: XY[] = base.our.map(([x, y], i) => {
+      if (i === f.guard) return [Math.max(135, foeX - 45), foeY - 82];
+      return [Math.max(125, x - (close ? 170 : 95)), y];
+    });
+    return { our: ourXY.map(at), foes: foesXY.map(at) };
+  }
+
+  // Фаза продвинутой атаки (пас в полузащиту / подготовка Фланга): вся группа плавно выдвигается вперёд.
+  const advanced = opts.prepared === true || (n >= 3 && opts.holder > 0);
+  const ourXY = advanced ? (WING_SPOTS[n] ?? base.our) : base.our;
+  let rvXY = advanced ? (ADVANCE_RV[n] ?? base.rv) : base.rv;
+  if (!advanced && n === 4 && opts.blocked === 1) rvXY = base.rv.map(mirrorY);
+  return { our: ourXY.map(at), foes: rvXY.map(at) };
+}
+
+export interface ArrowShape { line: string; head: string }
+
+/** Стрелка между двумя точками; если на прямой мешает фишка ближе 80 px, мягко огибает её квадратичной дугой Безье. */
+export function buildArrow(from: Pt, to: Pt, obstacles: readonly Pt[], startPad = 50, endPad = 56): ArrowShape | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < startPad + endPad + 12) return null;
+  const ux = dx / len;
+  const uy = dy / len;
+  let hitPerp: number | null = null;
+  for (const o of obstacles) {
+    const ox = o.x - from.x;
+    const oy = o.y - from.y;
+    const proj = (ox * ux + oy * uy) / len;
+    if (proj <= 0.1 || proj >= 0.9) continue;
+    const perp = ox * -uy + oy * ux;
+    if (Math.abs(perp) < 80 && (hitPerp === null || Math.abs(perp) < Math.abs(hitPerp))) hitPerp = perp;
+  }
+  if (hitPerp === null) {
+    const sx = from.x + ux * startPad;
+    const sy = from.y + uy * startPad;
+    const tx = to.x - ux * endPad;
+    const ty = to.y - uy * endPad;
+    const bx = tx - ux * 20;
+    const by = ty - uy * 20;
+    return {
+      line: `M${sx.toFixed(1)} ${sy.toFixed(1)}L${(tx - ux * 8).toFixed(1)} ${(ty - uy * 8).toFixed(1)}`,
+      head: `${tx.toFixed(1)},${ty.toFixed(1)} ${(bx - uy * 11).toFixed(1)},${(by + ux * 11).toFixed(1)} ${(bx + uy * 11).toFixed(1)},${(by - ux * 11).toFixed(1)}`,
+    };
+  }
+  const side = hitPerp >= 0 ? -1 : 1;
+  const cx = (from.x + to.x) / 2 + -uy * side * 120;
+  const cy = Math.max(300, Math.min(790, (from.y + to.y) / 2 + ux * side * 120));
+  const sl = Math.hypot(cx - from.x, cy - from.y) || 1;
+  const sx = from.x + ((cx - from.x) / sl) * startPad;
+  const sy = from.y + ((cy - from.y) / sl) * startPad;
+  const el = Math.hypot(to.x - cx, to.y - cy) || 1;
+  const eux = (to.x - cx) / el;
+  const euy = (to.y - cy) / el;
+  const tx = to.x - eux * endPad;
+  const ty = to.y - euy * endPad;
+  const bx = tx - eux * 20;
+  const by = ty - euy * 20;
+  return {
+    line: `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${(tx - eux * 8).toFixed(1)} ${(ty - euy * 8).toFixed(1)}`,
+    head: `${tx.toFixed(1)},${ty.toFixed(1)} ${(bx - euy * 11).toFixed(1)},${(by + eux * 11).toFixed(1)} ${(bx + euy * 11).toFixed(1)},${(by - eux * 11).toFixed(1)}`,
+  };
+}
+
+/** Найти полосатого защитника, ближайшего к отрезку перекрытого паса `from → to`, чтобы упереть тусклую линию и крестик ✕ ровно в него. */
+export function blockerOnLane(from: Pt, to: Pt, foes: readonly Pt[]): Pt {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  let best = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  let bestScore = Infinity;
+  for (const f of foes) {
+    const t = Math.max(0.15, Math.min(0.85, ((f.x - from.x) * dx + (f.y - from.y) * dy) / (len * len)));
+    const px = from.x + dx * t;
+    const py = from.y + dy * t;
+    const d = Math.hypot(f.x - px, f.y - py);
+    if (d < bestScore) {
+      bestScore = d;
+      best = f;
+    }
+  }
+  return best;
+}

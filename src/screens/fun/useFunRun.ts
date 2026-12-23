@@ -38,6 +38,8 @@ export interface FunRunOptions {
   endUnit?: boolean;
   /** Особый текст рекорда и итога (Штрафной: голы и время) вместо общих. `why` — причина «итог не записан». */
   texts?: { best: (best: FunRecord | null) => string; end: (end: FunEnd, why: string) => string };
+  /** Свободный повтор партии на стенде и `/next/` (Момент 19): Enter на итоге всегда начинает новую игру. */
+  freeReplay?: boolean;
 }
 
 export function useFunRun(o: FunRunOptions) {
@@ -100,7 +102,7 @@ export function useFunRun(o: FunRunOptions) {
       if (ch === null) return;
       e.preventDefault();
       o.press(ch, clock());
-    } else if (e.key === 'Enter' && canBegin({ phase: phase.value, left: end.value?.left ?? 0, repeat: e.repeat, onButton: e.target instanceof HTMLButtonElement, openedAt: endAt, now: e.timeStamp, delay: ENTER_DELAY })) begin();
+    } else if (e.key === 'Enter' && canBegin({ phase: phase.value, left: o.freeReplay === true ? Math.max(1, end.value?.left ?? 0) : (end.value?.left ?? 0), repeat: e.repeat, onButton: e.target instanceof HTMLButtonElement, openedAt: endAt, now: e.timeStamp, delay: ENTER_DELAY })) begin();
   }
   onMounted(() => {
     globalThis.addEventListener('keydown', onKey);
