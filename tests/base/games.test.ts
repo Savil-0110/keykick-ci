@@ -287,7 +287,8 @@ describe('К5 · Мини-футбол', () => {
     const low = run(0);
     const high = run(4);
     expect(high.us).toBeGreaterThanOrEqual(low.us);
-    expect(high.them).toBeLessThanOrEqual(low.them);
+    expect(high.us - high.them).toBeGreaterThanOrEqual(low.us - low.them);
+    expect(high.steals).toBeLessThanOrEqual(low.steals);
     expect(holdLimit(high, 0)).toBeGreaterThan(holdLimit(low, 0));
     expect(shotChance(high)).toBeGreaterThan(shotChance(low));
   });
@@ -305,11 +306,17 @@ describe('К5 · Мини-футбол', () => {
   };
   const seeds = Array.from({ length: 30 }, (_, i) => i + 1);
 
-  it('К13 Момент 19 Вариант А: внимательный ребёнок уверенно выигрывает; спамер одной клавиши и колотящий проигрывают 0/30', () => {
-    const diffs = seeds.map((x) => { const s = play(x, 1400, 0.06, false, null, 7); return s.us - s.them; });
-    const mean = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-    expect(mean).toBeGreaterThanOrEqual(3);
-    expect(diffs.filter((d) => d > 0).length).toBeGreaterThanOrEqual(26);
+  it('К13 Момент 19 Вариант А: динамический прессинг по отрыву счёта, внимательный ребёнок выигрывает ≥ 22/30 (счёт ≤ 12, живая оборона), спамер и колотящий — 0/30', () => {
+    const even = startMini(ctx(7), 3);
+    const ahead: MiniState = { ...even, us: 4, them: 0 };
+    expect(holdLimit(ahead, 0)).toBeLessThan(holdLimit(even, 0));
+    expect(foeStepLimit(ahead)).toBeLessThan(foeStepLimit(even));
+
+    const games = seeds.map((x) => play(x, 1400, 0.06, false, null, 7));
+    const diffs = games.map((s) => s.us - s.them);
+    expect(diffs.filter((d) => d > 0).length).toBeGreaterThanOrEqual(22);
+    expect(Math.max(...games.map((s) => s.us))).toBeLessThanOrEqual(12);
+    expect(games.filter((s) => (s.recovers ?? 0) > 0).length).toBeGreaterThanOrEqual(20);
     const mash = seeds.map((x) => play(x, 300, 0, true, null, 7));
     expect(mash.filter((m) => m.us > m.them)).toHaveLength(0);
     const spamWins = seeds.filter((x) => {

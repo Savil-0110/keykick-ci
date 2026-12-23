@@ -159,11 +159,18 @@ export function blockedTargets(s: MiniState): number[] {
   return [];
 }
 
-/** Время удержания мяча нашим игроком до отбора, мс (ранг пальца + бонус «Короткого паса»). */
-export const holdLimit = (s: MiniState, who: number): number => K.holdMs + (ruleOf(s)?.holdBonusMs ?? 0) + K.holdPerRankMs * (s.power[who] ?? 0);
+/** Время удержания мяча нашим игроком до отбора, мс (ранг пальца, прессинг по отрыву счёта и бонус «Короткого паса»). */
+export function holdLimit(s: MiniState, who: number): number {
+  const lead = Math.max(0, s.us - s.them);
+  const raw = K.holdMs + K.holdPerRankMs * (s.power[who] ?? 0) - lead * K.holdDropPerLeadMs;
+  return Math.max(K.minHoldMs, raw) + (ruleOf(s)?.holdBonusMs ?? 0);
+}
 
-/** Длительность одного шага контратаки соперника до следующего паса/удара, мс. */
-export const foeStepLimit = (): number => K.foeStepMs;
+/** Длительность одного шага контратаки соперника до следующего паса/удара, мс (ускоряется при нашем отрыве в счёте). */
+export function foeStepLimit(s?: Pick<MiniState, 'us' | 'them'>): number {
+  const lead = s ? Math.max(0, s.us - s.them) : 0;
+  return Math.max(K.minFoeStepMs, K.foeStepMs - lead * K.foeDropPerLeadMs);
+}
 
 /** Сколько шагов нужно сопернику от перехвата до удара по нашим воротам (2 в базе, 3 при «Прессинге»). */
 export const foeStepsOf = (s: MiniState): number => ruleOf(s)?.foeSteps ?? K.foeSteps;
@@ -272,16 +279,20 @@ function recoverBall(s: MiniState, t: number): MiniState {
   });
 }
 
-/** Наш удар в правые ворота: гол или сейв вратаря, затем новый розыгрыш со свежими буквами от задней линии. */
+/** Наш удар в правые ворота: гол — новый розыгрыш от задней линии; сейв вратаря — мгновенный выброс в контратаку соперника. */
 function shoot(s: MiniState, t: number): MiniState {
   const roll = createRandom(seedAt(s.seed, 1000 + s.shots))();
   const goal = roll < shotChance(s);
   const shots = s.shots + 1;
+  if (goal) {
+    return nextRally(s, t, { shots, us: s.us + 1, holder: 0, lastShot: { side: 'us', goal: true, at: t } });
+  }
+  const n = s.team.length;
   return nextRally(s, t, {
     shots,
-    us: s.us + (goal ? 1 : 0),
     holder: 0,
-    lastShot: { side: 'us', goal, at: t },
+    lastShot: { side: 'us', goal: false, at: t },
+    foe: { holder: n - 1, guard: Math.min(1, n - 1), stepsLeft: foeStepsOf(s), since: t },
   });
 }
 
@@ -291,7 +302,7 @@ function clock(s: MiniState, t: number): MiniState {
   const endAt = cur.startedAt + K.matchMs;
   for (let i = 0; i < 100; i++) {
     if (cur.foe != null) {
-      const stepAt = cur.foe.since + foeStepLimit();
+      const stepAt = cur.foe.since + foeStepLimit(cur);
       if (stepAt >= endAt || stepAt >= t) return cur;
       cur = advanceFoe(cur, stepAt);
     } else {

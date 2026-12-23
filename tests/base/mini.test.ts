@@ -5,7 +5,7 @@ import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, holdRatio,
 import { blockedTargets, guardKey, openTargets, shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
 import { baseDef, type Base } from '../../src/engine/base/section';
 import { schoolDef, type Tour } from '../../src/engine/school/section';
-import { at, layoutOf, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
+import { at, layoutOf, LEFT_GK, RIGHT_GK, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
 
 describe('Т21 · Мини-футбол на экране (app/base/mini)', () => {
   const state = (o: Partial<MiniState> = {}): MiniState => ({ ...startMini({ keys: ['а', 'о', 'л'], cur: 6 }, 3), ...o });
@@ -62,14 +62,14 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     expect(pauseOf('steal')).toBe(0);
     expect(pauseOf(null)).toBe(0);
   });
-  it('К21 miniResult и серия: победа — серия + 1, ничья и поражение — 0; осталось 0:52 через 38 с', () => {
+  it('К21 miniResult и серия: победа — серия + 1, ничья и поражение — 0; осталось 0:22 через 38 с', () => {
     expect(miniResult(state({ us: 2, them: 1 }))).toBe('win');
     expect(miniResult(state({ us: 1, them: 1 }))).toBe('draw');
     expect(miniResult(state({ us: 0, them: 1 }))).toBe('lose');
     expect(scoreMini(state({ us: 2, them: 1, streak: 3 }))).toBe(4);
     expect(scoreMini(state({ us: 1, them: 1, streak: 3 }))).toBe(0);
-    expect(matchLeft(state({ startedAt: 0 }), 38000)).toBe('0:52');
-    expect(matchLength()).toBe('1:30');
+    expect(matchLeft(state({ startedAt: 0 }), 38000)).toBe('0:22');
+    expect(matchLength()).toBe('1:00');
   });
   it('К21-Р52 часы матча: на гол стоят GOAL_PAUSE_MS, показ вычтен из времени матча, без гола часы идут как есть', () => {
     const c0 = freshClock();
@@ -99,9 +99,9 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     expect(differs).toBeGreaterThan(10);
     expect(lineupOf(keys, 11, 1)).not.toEqual(lineupOf(keys, 11, 2));
   });
-  it('К21 matchLeft при ненулевом старте матча: осталось считается от startedAt (5 с и 43 с — те же 38 с — 0:52)', () => {
-    expect(matchLeft(state({ startedAt: 5000 }), 43000)).toBe('0:52');
-    expect(matchLeft(state({ startedAt: 5000 }), 5000)).toBe('1:30');
+  it('К21 matchLeft при ненулевом старте матча: осталось считается от startedAt (5 с и 43 с — те же 38 с — 0:22)', () => {
+    expect(matchLeft(state({ startedAt: 5000 }), 43000)).toBe('0:22');
+    expect(matchLeft(state({ startedAt: 5000 }), 5000)).toBe('1:00');
     expect(matchLeft(state({ startedAt: 5000 }), 200000)).toBe('0:00');
   });
   it('К21 finishMini: рекорд — серия побед; ноль рекордом не становится, монет нет', () => {
@@ -156,23 +156,38 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
   });
 
   it('К13 Момент 19 Вариант А: баланс base.json, ранний Пробел → earlySpace, holdRatio работает в атаке и в обороне', () => {
-    expect(cfg.mini.shotBase).toBe(0.58);
-    expect(cfg.mini.shotPerRank).toBe(0.06);
-    expect(cfg.mini.tactics.wing.shotBonus).toBe(0.12);
-    expect(cfg.mini.holdMs).toBe(5500);
+    expect(cfg.mini.shotBase).toBe(0.48);
+    expect(cfg.mini.shotPerRank).toBe(0.04);
+    expect(cfg.mini.tactics.wing.shotBonus).toBe(0.16);
+    expect(cfg.mini.holdMs).toBe(3200);
     expect(cfg.mini.foeStepMs).toBe(2400);
     const s = startMini({ keys: ['а', 'о', 'л'], cur: 7, tactic: 'wing' }, 3, 1000);
-    expect(shotChance(s)).toBeCloseTo(0.58);
-    expect(shotChance({ ...s, prepared: true })).toBeCloseTo(0.7);
+    expect(shotChance(s)).toBeCloseTo(0.48);
+    expect(shotChance({ ...s, prepared: true })).toBeCloseTo(0.64);
     const next = stepMini(s, { kind: 'key', key: ' ' }, 1500);
     expect(next.steals).toBe(0);
     expect(miniEvent(s, next, ' ')).toBe('earlySpace');
     expect(holdRatio(s, 1000)).toBe(1);
-    expect(holdRatio(s, 1000 + 2750)).toBeCloseTo(0.5);
-    expect(holdRatio(s, 1000 + 6000)).toBe(0);
+    expect(holdRatio(s, 1000 + 1600)).toBeCloseTo(0.5);
+    expect(holdRatio(s, 1000 + 4000)).toBe(0);
     const def = stepMini(s, { kind: 'key', key: 'я' }, 1600);
     expect(holdRatio(def, 1600)).toBe(1);
     expect(holdRatio(def, 1600 + 1200)).toBeCloseTo(0.5);
+  });
+
+  it('К19 Момент 19 сейв вратаря: при отбитом ударе мяч сразу уходит в контратаку соперника и даёт событие saved', () => {
+    let found = false;
+    for (let seed = 1; seed <= 30 && !found; seed++) {
+      const s0 = startMini({ keys: ['а', 'о', 'л'], cur: 7 }, seed, 1000);
+      const ready: MiniState = { ...s0, holder: 2, passes: 2 };
+      const after = stepMini(ready, { kind: 'key', key: ' ' }, 1400);
+      if (after.lastShot?.goal === false) {
+        found = true;
+        expect(after.foe).not.toBeNull();
+        expect(miniEvent(ready, after, ' ')).toBe('saved');
+      }
+    }
+    expect(found).toBe(true);
   });
 
   it('К19 Момент 19 Вариант А: своя клавиша → selfPass; нападающий в зоне удара; после удара ротация буквы форварда и работа всего пула клавиш', () => {
@@ -205,6 +220,7 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
       m = stepMini(m, { kind: 'key', key: ' ' }, (now += 400));
       expect(m.holder).toBe(0);
       expect(m.team.at(-1)).not.toBe(prevFwd);
+      if (m.foe != null) m = stepMini(m, { kind: 'key', key: guardKey(m)! }, (now += 300));
     }
     expect(seen.size).toBe(pool.length);
     // Оборона: нажатие буквы защитника перехватывает мяч и даёт событие recover.
@@ -215,9 +231,9 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     expect(rec.foe).toBeNull();
   });
 
-  it('К19 Момент 19 геометрия фишек: во всех фазах атаки и обороны для 2×2, 3×3 и 4×4 любая пара фишек разнесена минимум на 120 px', () => {
+  it('К19 Момент 19 геометрия фишек: во всех фазах атаки и обороны для 2×2, 3×3 и 4×4 любая пара фишек и вратарей разнесена минимум на 120 px', () => {
     const check = (label: string, res: ReturnType<typeof layoutOf>) => {
-      const all = [...res.our, ...res.foes];
+      const all = [...res.our, ...res.foes, LEFT_GK, RIGHT_GK];
       for (let i = 0; i < all.length; i++) {
         for (let j = i + 1; j < all.length; j++) {
           const a = all[i]!;

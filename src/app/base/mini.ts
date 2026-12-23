@@ -57,8 +57,8 @@ export function miniEvent(prev: MiniState, next: MiniState, key?: string): MiniE
   if (next.them > prev.them) return 'foeGoal';
   if ((next.recovers ?? 0) > (prev.recovers ?? 0)) return 'recover';
   if (prev.foe != null && next.foe == null && next.lastShot?.side === 'them' && !next.lastShot.goal) return 'foeSaved';
-  if (next.steals > prev.steals) return 'steal';
   if (next.shots > prev.shots) return 'saved';
+  if (next.steals > prev.steals) return 'steal';
   if (key === ' ' && prev.foe != null) return 'defenseSpace';
   if (key === ' ' && !atGoal(prev)) return 'earlySpace';
   if (key !== undefined && prev.foe == null && prev.team[prev.holder] === key && next.steals === prev.steals && next.holder === prev.holder) return 'selfPass';
@@ -68,7 +68,7 @@ export function miniEvent(prev: MiniState, next: MiniState, key?: string): MiniE
 /** Доля оставшегося времени (0…1): в обороне — до следующего шага соперника, в атаке — до отбора за удержание. */
 export function holdRatio(s: MiniState, t: number): number {
   if (s.foe != null) {
-    const limit = foeStepLimit();
+    const limit = foeStepLimit(s);
     return limit <= 0 ? 0 : Math.max(0, Math.min(1, 1 - (t - s.foe.since) / limit));
   }
   const limit = holdLimit(s, s.holder);

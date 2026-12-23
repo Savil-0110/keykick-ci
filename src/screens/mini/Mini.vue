@@ -6,6 +6,7 @@
  * итог — `finishMini` (рекорд — победы подряд, монет нет). Esc — на Базу: матч не засчитан, попытка дня цела (036-Р5). Enter — «Играть» и «Ещё раз».
  */
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
+import { useRoute } from 'vue-router';
 import { clubOf, isRecord, lessonLetters, wornOf } from '../../app/base/play';
 import { clockAt, finishMini, freezeClock, freshClock, holdRatio, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf, type MiniEvent, type MiniStand } from '../../app/base/mini';
 import { fill, rivalName } from '../../app/home/texts';
@@ -41,7 +42,8 @@ const now = ref(stand?.now ?? 0);
 const event = ref<MiniEvent | null>(null);
 const stealPulseAt = ref<number | null>(null);
 const tacticPulse = shallowRef<{ id: 'wing' | 'press' | 'short' | 'counter'; at: number } | null>(null);
-const freeReplay = stand === undefined && NEXT_TOOLS;
+const route = useRoute();
+const freeReplay = stand === undefined && NEXT_TOOLS && route.query.dev === '1';
 /** Часы матча с заморозкой на гол (067-Р52): арифметика — в `app/base/mini`. */
 let clock = freshClock();
 /** Выбор тактики перед матчем (067-Р22): открыт, пока ребёнок выбирает; выбор помним до выхода с экрана (в сохранение не пишем). Зерно и время открытия — для «На матч». */

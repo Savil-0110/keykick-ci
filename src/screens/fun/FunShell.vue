@@ -16,10 +16,11 @@ import Keepy from '../keepy/Keepy.vue';
 import Memo from '../memo/Memo.vue';
 import Mini from '../mini/Mini.vue';
 
+const route = useRoute();
 const router = useRouter();
 // игра — из адреса; на стенде кадров маршрут другой (`/dev/frame/…`), игру передаёт стенд свойством
 const props = defineProps<{ game?: string }>();
-const id = props.game ?? String(useRoute().params.game ?? '');
+const id = props.game ?? String(route.params.game ?? '');
 const { session, pack, input, today } = useHomeInput();
 // Штрафной до Кубка закрыт (067-Р18): стенд кадров может явно поставить «Кубок сыгран» (`fx.base.cup`, 067-Р185), в игре факт — из сохранения
 const stand = inject<() => { cup?: boolean }>('kk-base-stand', () => ({}));
@@ -29,7 +30,7 @@ const gate = computed(() => {
   const i = input.value;
   if (!p || !i) return null;
   const sections = session.player.value.kind === 'ok' ? session.player.value.env.sections : undefined;
-  const directMini = NEXT_TOOLS && id === 'mini';
+  const directMini = NEXT_TOOLS && id === 'mini' && route.query.dev === '1';
   const lesson = Math.min(directMini ? Math.max(4, i.cur) : i.cur, 32);
   const keys = lessonsOf(p, 'yard', 32).find((l) => l.n === lesson)?.keys ?? '';
   const learn = breakCtx(sections, { lesson: i.cur, keys, entries: [], now: 0, day: today() });

@@ -149,7 +149,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
   await page.reload()
   const fresh = page.locator('.side')
   await expect(fresh).toContainText(ru.base.mini.lead.replace('{club}', club.name))
-  await expect(fresh).not.toContainText(ru.base.mini.goal.replace('{time}', '1:30'))
+  await expect(fresh).not.toContainText(ru.base.mini.goal.replace('{time}', '1:00'))
   await expect(fresh).not.toContainText(ru.base.fun.howTo)
   const freshText = (await fresh.innerText()).replace(/\s+/gu, ' ')
   const foe = freshText.indexOf('Соперник: двор на Сосновой')
@@ -172,7 +172,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
 
   const starts = [
     { id: 'keepy', score: '35 ударов подряд', when: 'в четверг', goal: ru.base.keepy.goal },
-    { id: 'mini', score: '2 победы подряд', when: '12 дн. назад', goal: ru.base.mini.goal.replace('{time}', '1:30') },
+    { id: 'mini', score: '2 победы подряд', when: '12 дн. назад', goal: ru.base.mini.goal.replace('{time}', '1:00') },
     { id: 'free', score: '2 из 5 · 0:47', when: 'во вторник', goal: ru.base.free.goal },
     { id: 'memo', score: '22 хода', when: '7 дн. назад', goal: ru.base.memo.goal },
     { id: 'keeper', score: '7 сейвов', when: 'в пятницу', goal: ru.base.keeper.goal },

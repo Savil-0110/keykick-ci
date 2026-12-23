@@ -13,7 +13,7 @@ import type { FoeAttack, MiniShot } from '../../engine/base/games/mini';
 import { pieceRim } from '../../engine/club/paint';
 import { RIVAL_TRIM } from '../../engine/club/rival';
 import { ru } from '../../i18n/ru';
-import { ballAt, blockerOnLane, buildArrow, layoutOf, LEFT_GOAL, PIECE_SCALE, RIGHT_GOAL, VIEW, ZONE } from './miniGeo';
+import { ballAt, blockerOnLane, buildArrow, layoutOf, LEFT_GK, LEFT_GOAL, PIECE_SCALE, RIGHT_GK, RIGHT_GOAL, VIEW, ZONE } from './miniGeo';
 import MiniTurf from './MiniTurf.vue';
 
 const props = defineProps<{
@@ -68,16 +68,20 @@ const blockedList = computed(() => (props.foe != null || props.zone ? [] : (prop
 
 const pieceStyle = (p: { x: number; y: number }): { transform: string } => ({ transform: `translate(${p.x}px, ${p.y}px) scale(${PIECE_SCALE})` });
 
-/** Координаты мяча: во время вспышки удара — улетает в створ ворот, в обороне — у соперника, в атаке — у нашего игрока. */
+/** Координаты мяча: во время вспышки удара — в створ или к перчаткам вратаря при сейве, в обороне — у соперника, в атаке — у нашего игрока. */
 const ball = computed(() => {
   if (props.shotPulse != null) {
-    const goal = props.shotPulse.side === 'us' ? RIGHT_GOAL : LEFT_GOAL;
-    return props.shotPulse.goal ? goal : { x: goal.x + (props.shotPulse.side === 'us' ? -42 : 42), y: goal.y };
+    if (props.shotPulse.goal) return props.shotPulse.side === 'us' ? RIGHT_GOAL : LEFT_GOAL;
+    return props.shotPulse.side === 'us' ? { x: RIGHT_GK.x - 24, y: RIGHT_GK.y } : { x: LEFT_GK.x + 24, y: LEFT_GK.y };
   }
   if (foeCarrier.value != null) return ballAt(foeCarrier.value, true);
   return ballAt(carrier.value, false);
 });
 const ballStyle = computed(() => ({ transform: `translate(${ball.value.x}px, ${ball.value.y}px)` }));
+const keepers = computed(() => [
+  { id: 'l', x: LEFT_GK.x, y: LEFT_GK.y, stroke: ourRim.value, gx: 19 },
+  { id: 'r', x: RIGHT_GK.x, y: RIGHT_GK.y + (props.foe != null ? 0 : (props.holder % 2 === 0 ? -22 : 22)), stroke: props.rival, gx: -19 },
+]);
 
 /** Зелёные стрелки открытых пасов вперёд (в обход любых фишек дугой Безье). */
 const passArrows = computed(() => {
@@ -516,6 +520,32 @@ const interceptArrow = computed(() => {
       >{{ ru.base.mini.stealBadge }}</text>
     </g>
     <g
+      v-for="gk in keepers"
+      :key="gk.id"
+      class="gk"
+      :style="{ transform: `translate(${gk.x}px, ${gk.y}px)` }"
+      aria-hidden="true"
+    >
+      <circle
+        r="22"
+        fill="#1f2937"
+        :stroke="gk.stroke"
+        stroke-width="3.5"
+      />
+      <circle
+        :cx="gk.gx"
+        cy="-14"
+        r="7.5"
+        fill="#ffffff"
+      />
+      <circle
+        :cx="gk.gx"
+        cy="14"
+        r="7.5"
+        fill="#ffffff"
+      />
+    </g>
+    <g
       class="ball"
       :style="ballStyle"
     >
@@ -530,6 +560,6 @@ const interceptArrow = computed(() => {
 
 <style scoped>
 .fsvg { display: block; width: 100%; height: 100%; }
-.pc { transition: transform 0.26s ease-out; }
+.pc, .gk { transition: transform 0.26s ease-out; }
 .ball { transition: transform 0.2s ease-out; }
 </style>
