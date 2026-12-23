@@ -72,17 +72,25 @@ export function layoutOf(opts: { size: number; holder: number; prepared?: boolea
   const n = Math.max(2, Math.min(4, opts.size));
   const base = SPOTS[n] ?? SPOTS[2]!;
 
-  // Фаза контратаки соперника: полосатые смещаются к нашим левым воротам, наш `guard` поджимает владеющего мячом.
+  // Фаза контратаки соперника: выделенные непересекающиеся слоты у наших левых ворот без свалки фишек и перекрытия стрелки угрозы.
   if (opts.foe != null) {
     const f = opts.foe;
     const close = f.stepsLeft <= 1;
-    const foeX = close ? 195 : 395;
-    const foeY = 255;
-    const foesXY: XY[] = base.rv.map(([x, y], i) => (i === f.holder ? [foeX, foeY] : [Math.max(175, x - (close ? 235 : 115)), y]));
-    const ourXY: XY[] = base.our.map(([x, y], i) => {
-      if (i === f.guard) return [Math.max(135, foeX - 45), foeY - 82];
-      return [Math.max(125, x - (close ? 170 : 95)), y];
-    });
+    const foeHolderXY: XY = close ? [245, 260] : [410, 260];
+    const foeSup: readonly XY[] = close
+      ? [[395, 155], [395, 365], [525, 260]]
+      : [[545, 155], [545, 365], [630, 260]];
+    const ourGuardXY: XY = close ? [175, 175] : [335, 175];
+    const ourSup: readonly XY[] =
+      n === 2
+        ? [[685, 260]]
+        : n === 3
+          ? (close ? [[175, 345], [685, 260]] : [[225, 345], [715, 260]])
+          : (close ? [[175, 345], [295, 360], [705, 260]] : [[225, 345], [430, 365], [735, 260]]);
+    let k = 0;
+    const foesXY: XY[] = base.rv.map((_, i) => (i === f.holder ? foeHolderXY : foeSup[k++]!));
+    let m = 0;
+    const ourXY: XY[] = base.our.map((_, i) => (i === f.guard ? ourGuardXY : ourSup[m++]!));
     return { our: ourXY.map(at), foes: foesXY.map(at) };
   }
 

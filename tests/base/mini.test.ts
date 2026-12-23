@@ -5,7 +5,7 @@ import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, holdRatio,
 import { blockedTargets, guardKey, openTargets, shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
 import { baseDef, type Base } from '../../src/engine/base/section';
 import { schoolDef, type Tour } from '../../src/engine/school/section';
-import { at, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
+import { at, layoutOf, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
 
 describe('Т21 · Мини-футбол на экране (app/base/mini)', () => {
   const state = (o: Partial<MiniState> = {}): MiniState => ({ ...startMini({ keys: ['а', 'о', 'л'], cur: 6 }, 3), ...o });
@@ -213,5 +213,36 @@ describe('Т21 · Мини-футбол на экране (app/base/mini)', () =
     const rec = stepMini(lost, { kind: 'key', key: guardKey(lost)! }, now + 300);
     expect(miniEvent(lost, rec, guardKey(lost)!)).toBe('recover');
     expect(rec.foe).toBeNull();
+  });
+
+  it('К19 Момент 19 геометрия фишек: во всех фазах атаки и обороны для 2×2, 3×3 и 4×4 любая пара фишек разнесена минимум на 120 px', () => {
+    const check = (label: string, res: ReturnType<typeof layoutOf>) => {
+      const all = [...res.our, ...res.foes];
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+          const a = all[i]!;
+          const b = all[j]!;
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          expect(dist, `${label}: пара (${i}, ${j}) слишком близко (${dist.toFixed(1)} px)`).toBeGreaterThanOrEqual(120);
+        }
+      }
+    };
+
+    for (const size of [2, 3, 4]) {
+      for (let holder = 0; holder < size; holder++) {
+        for (const prepared of [false, true]) {
+          for (const blocked of [1, 2, null]) {
+            check(`атака ${size}×${size} holder=${holder} prepared=${String(prepared)} blocked=${String(blocked)}`, layoutOf({ size, holder, prepared, blocked }));
+          }
+        }
+      }
+      for (let foeHolder = 0; foeHolder < size; foeHolder++) {
+        for (let guard = 0; guard < size; guard++) {
+          for (const stepsLeft of [1, 2, 3]) {
+            check(`оборона ${size}×${size} holder=${foeHolder} guard=${guard} stepsLeft=${stepsLeft}`, layoutOf({ size, holder: 0, foe: { holder: foeHolder, guard, stepsLeft, since: 0 } }));
+          }
+        }
+      }
+    }
   });
 });
