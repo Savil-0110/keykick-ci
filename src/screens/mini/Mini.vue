@@ -7,7 +7,7 @@
  */
 import { computed, inject, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { clubOf, isRecord, lessonLetters, wornOf } from '../../app/base/play';
-import { clockAt, finishMini, freezeClock, freshClock, holdRatio, lineupOf, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf, type MiniEvent, type MiniStand } from '../../app/base/mini';
+import { clockAt, finishMini, freezeClock, freshClock, holdRatio, matchLeft, matchLength, miniChar, miniEvent, miniRanks, miniResult, pauseOf, scoreMini, startMatch, tacticFlash, tacticKey, tacticsOf, type MiniEvent, type MiniStand } from '../../app/base/mini';
 import { fill, rivalName } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { NEXT_TOOLS } from '../../app/release/tools';
@@ -136,8 +136,12 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onPickKey));
 const club = computed(() => clubOf(sections.value));
 const worn = computed(() => wornOf(sections.value));
 const size = computed(() => teamSize(props.lesson));
-/** Превью старта: состав «как будет» — тот же, что получит матч по зерну `nextSeed` (буквы перемешаны, не первые по списку), мяч у первого. */
-const team = computed(() => game.value?.team ?? lineupOf(letters.value, props.lesson, run.nextSeed.value));
+/** Превью старта: полное начальное состояние по зерну `nextSeed` (честный состав и открытый край для 4×4). */
+const previewState = computed(() => startMini({ keys: [...letters.value], cur: props.lesson }, run.nextSeed.value));
+const previewOpen = computed(() => openTargets(previewState.value));
+const previewBlocked = computed(() => blockedTargets(previewState.value));
+const previewPassKey = computed(() => previewState.value.team[previewOpen.value[0] ?? 1] ?? '');
+const team = computed(() => game.value?.team ?? previewState.value.team);
 const holder = computed(() => game.value?.holder ?? 0);
 const atGoal = computed(() => phase.value === 'play' && game.value !== null && shooter(game.value) !== null);
 const stadium = computed(() => (input.value ? stadiumView(input.value) : null));
@@ -229,10 +233,12 @@ const streakNow = computed(() => end.value?.score ?? 0);
           meet
           :built="built"
           :gold="gold"
-          :team="team"
-          :holder="0"
+          :team="previewState.team"
+          :holder="previewState.holder"
           :zone="false"
-          :open="[1]"
+          :open="previewOpen"
+          :blocked="previewBlocked"
+          :blocked-wing="previewState.blocked ?? null"
           :ours="worn.kit.body"
           :trim="worn.kit.trim"
           :ink="ink"
@@ -256,7 +262,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
           <ul class="list">
             <li>
               <KeyCap class="big">
-                {{ team[1] ?? '' }}
+                {{ previewPassKey }}
               </KeyCap> — {{ t.pass }}
             </li>
             <li>
@@ -314,21 +320,22 @@ const streakNow = computed(() => end.value?.score ?? 0);
           {{ defenseBanner }}
         </p>
         <p
-          v-else-if="flashText"
+          v-if="flashText"
           class="tactic-flash"
+          :class="{ below: defenseBanner !== null }"
           role="status"
         >
           {{ flashText }}
         </p>
         <p
-          v-else-if="stealHint"
+          v-if="!defenseBanner && !flashText && stealHint"
           class="steal-hint"
           role="status"
         >
           {{ stealHint }}
         </p>
         <p
-          v-else-if="earlyHint"
+          v-else-if="!defenseBanner && !flashText && earlyHint"
           class="early-hint"
           role="status"
         >
@@ -446,6 +453,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
 .row.start { grid-template-columns: 524px 1fr; height: 476px; }
 .field { position: relative; aspect-ratio: 800 / 476; overflow: hidden; border-radius: 18px; background: #1f2242; box-shadow: inset 0 0 0 1.5px var(--border), 0 10px 22px rgb(0 0 0 / 0.35); }
 .tactic-flash { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; border-radius: 18px; background: #1d7a43; color: #fff; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
+.tactic-flash.below { top: 60px; }
 .steal-hint { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; border-radius: 18px; background: #b42323; box-shadow: inset 0 0 0 1.5px rgb(255 210 210 / 0.7); color: #fff; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
 .defense-banner { position: absolute; z-index: 2; left: 50%; top: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 18px; border-radius: 18px; background: #9c2b1c; box-shadow: inset 0 0 0 2px #ffd43b, 0 6px 14px rgb(0 0 0 / 0.35); color: #fff; font-size: 16px; font-weight: 800; text-align: center; white-space: nowrap; }
 .early-hint { position: absolute; z-index: 2; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: calc(100% - 28px); box-sizing: border-box; padding: 8px 16px; border-radius: 16px; background: rgb(21 24 48 / 0.9); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.45); color: #fff; font-size: 15px; font-weight: 700; text-align: center; white-space: nowrap; }

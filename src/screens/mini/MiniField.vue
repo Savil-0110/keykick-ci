@@ -4,7 +4,7 @@
  * - В атаке: зелёные стрелки и клавиши только на открытые коридоры, тусклый коралловый пунктир с крестиком ✕ на перекрытом защитнике,
  *   в зоне удара — яркая стрелка в правые ворота и «Пробел — УДАР!».
  * - В обороне (`foe != null`): мяч у полосатого соперника с коралловым кольцом таймера и стрелкой угрозы к нашим левым воротам,
- *   на нашем защитнике `foe.guard` — золотисто-зелёное кольцо прессинга, стрелка перехвата и плашка `⚡ буква`.
+ *   на нашем защитнике `foe.guard` — ярко-зелёное кольцо прессинга, стрелка перехвата и плашка `⚡ буква`.
  * Инвариант e2e (`frame-composition.spec.ts:300-303`): ровно `2 * team.length` узлов `svg > g.pc`, внутри наших — 1 строчная буква.
  */
 import { computed } from 'vue';
@@ -308,14 +308,14 @@ const interceptArrow = computed(() => {
       <path
         :d="interceptArrow.line"
         fill="none"
-        stroke="#ffd43b"
+        stroke="#8ff5b6"
         stroke-width="6"
         stroke-dasharray="10 8"
         stroke-linecap="round"
       />
       <polygon
         :points="interceptArrow.head"
-        fill="#ffd43b"
+        fill="#8ff5b6"
       />
     </g>
     <g
@@ -368,7 +368,7 @@ const interceptArrow = computed(() => {
         v-if="foe != null && foe.guard === i"
         r="37"
         fill="none"
-        stroke="#ffd43b"
+        stroke="#8ff5b6"
         stroke-width="5"
         stroke-dasharray="9 6"
       />
@@ -472,8 +472,8 @@ const interceptArrow = computed(() => {
         width="84"
         height="46"
         rx="12"
-        fill="#fff3bf"
-        stroke="#e67700"
+        fill="#166c3b"
+        stroke="#8ff5b6"
         stroke-width="3.5"
       />
       <text
@@ -481,7 +481,7 @@ const interceptArrow = computed(() => {
         text-anchor="middle"
         font-size="26"
         font-weight="900"
-        fill="#151836"
+        fill="#ffffff"
       >⚡ {{ team[foe.guard] ?? '' }}</text>
     </g>
     <g
