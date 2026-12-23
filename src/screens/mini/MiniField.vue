@@ -106,6 +106,15 @@ const blockedLanes = computed(() => {
     if (len < 95) return [];
     const ux = dx / len;
     const uy = dy / len;
+    const tdx = to.x - hit.x;
+    const tdy = to.y - hit.y;
+    const tlen = Math.hypot(tdx, tdy);
+    const tail = tlen >= 90 ? {
+      x1: hit.x + (tdx / tlen) * 42,
+      y1: hit.y + (tdy / tlen) * 42,
+      x2: to.x - (tdx / tlen) * 48,
+      y2: to.y - (tdy / tlen) * 48,
+    } : null;
     return [{
       i,
       x1: from.x + ux * 48,
@@ -114,6 +123,7 @@ const blockedLanes = computed(() => {
       y2: hit.y - uy * 42,
       bx: hit.x,
       by: hit.y,
+      tail,
     }];
   });
 });
@@ -155,7 +165,7 @@ const interceptArrow = computed(() => {
       :stroke-opacity="zone && !foe ? 0.98 : 0.55"
     />
     <text
-      x="505"
+      x="545"
       y="282"
       text-anchor="middle"
       font-size="22"
@@ -206,22 +216,33 @@ const interceptArrow = computed(() => {
         :y1="b.y1"
         :x2="b.x2"
         :y2="b.y2"
-        stroke="#ff8787"
+        stroke="#ff6b6b"
+        stroke-width="6"
+        stroke-dasharray="12 8"
+        opacity="0.82"
+      />
+      <line
+        v-if="b.tail"
+        :x1="b.tail.x1"
+        :y1="b.tail.y1"
+        :x2="b.tail.x2"
+        :y2="b.tail.y2"
+        stroke="#ff6b6b"
         stroke-width="4"
         stroke-dasharray="10 10"
-        opacity="0.52"
+        opacity="0.32"
       />
-      <g :transform="`translate(${b.bx} ${b.by - 48})`">
+      <g :transform="`translate(${b.bx} ${b.by - 44})`">
         <circle
-          r="15"
+          r="22"
           fill="#8c1d1d"
           stroke="#ffd8d8"
-          stroke-width="2.5"
+          stroke-width="3"
         />
         <path
-          d="M-6 -6L6 6M6 -6L-6 6"
+          d="M-8 -8L8 8M8 -8L-8 8"
           stroke="#ffffff"
-          stroke-width="3"
+          stroke-width="4"
           stroke-linecap="round"
         />
       </g>
@@ -270,10 +291,10 @@ const interceptArrow = computed(() => {
         :d="foeThreatArrow.line"
         fill="none"
         stroke="#ff6b6b"
-        stroke-width="6"
+        stroke-width="8"
         stroke-dasharray="14 10"
         stroke-linecap="round"
-        opacity="0.92"
+        opacity="0.98"
       />
       <polygon
         :points="foeThreatArrow.head"

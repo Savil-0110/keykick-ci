@@ -376,7 +376,7 @@ const streakNow = computed(() => end.value?.score ?? 0);
                 {{ c }}
               </KeyCap> — {{ t.openPass }}
             </li>
-            <li>
+            <li class="k-dim">
               <KeyCap class="big">
                 {{ t.space }}
               </KeyCap> — {{ t.shoot }}
@@ -457,6 +457,7 @@ p { margin: 0; }
 .start .side :deep(h2) { font-size: 26px; }
 .start .list { gap: 3px; font-size: 16px; }
 .list li { display: flex; align-items: center; gap: 6px; }
+.k-dim { opacity: 0.45; }
 .keys { display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .keys { margin-top: 4px; }
 .keys :deep(kbd) { font-size: 24px; }

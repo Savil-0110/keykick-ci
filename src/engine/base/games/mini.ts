@@ -171,9 +171,8 @@ export const foeStepsOf = (s: MiniState): number => ruleOf(s)?.foeSteps ?? K.foe
 /** Надёжность удара нападающего, 0…1. */
 export const shotChance = (s: MiniState): number => Math.min(1, K.shotBase + K.shotPerRank * (s.power[forward(s)] ?? 0) + (s.prepared === true ? (ruleOf(s)?.shotBonus ?? 0) : 0));
 
-/** Совместимость со старыми экспортами: интервал и порог в базовом конфиге. */
+/** Совместимость со старыми экспортами: интервал в базовом конфиге. */
 export const foeEvery = (s: MiniState): number => K.foeMs + (ruleOf(s)?.foeBonusMs ?? 0);
-export const stealsToGoal = (s: MiniState): number => ruleOf(s)?.stealsPerGoal ?? K.stealsPerGoal;
 
 /** Раздача букв на футболки для розыгрыша `rally`: на `rally = 0` — каноничный `shuffle(seed)`, дальше — ротация всех выученных букв с обязательной сменой буквы форварда. */
 function dealTeam(pool: readonly string[], ranks: Readonly<Record<string, number>> | undefined, size: number, seed: number, rally: number, prevForward?: string): string[] {
