@@ -2,7 +2,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router';
 import { isFrameRoute, isParentRoute } from '../../engine/players/entry';
 import { crash } from '../crash/boot';
-import { onRoute } from '../preload/browser';
+import { onRoute, registerMatchLoader } from '../preload/browser';
 import { phoneNow, watchPhone } from '../phone/device';
 import { NEXT_TOOLS } from '../release/tools';
 import { useSession } from '../save/session';
@@ -10,7 +10,9 @@ import { guardBreak } from '../break/guard';
 import { legacyAwardsRedirect } from '../head/rewards';
 import { guardRoute } from './guard';
 import { houseLockedOf } from './houseLock';
-import { routes } from './routes';
+import { loadMatchScreen, routes } from './routes';
+
+registerMatchLoader(loadMatchScreen);
 
 export const router = createRouter({ history: createWebHashHistory(), routes });
 

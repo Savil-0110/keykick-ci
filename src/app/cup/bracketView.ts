@@ -244,6 +244,13 @@ export function bracketScreen(view: CupView, cup: Cup, ctx: { cur: number; dayN:
   return { pairs, lines, pills, heads, cup: { x: cupX, top: cupTop, h: cupH, w: Math.round((cupH * 499) / 640), lit: title }, sparkles, step, ourKey: ci >= 0 ? `r16${ci}` : null };
 }
 
+/** Вкладка экрана Кубка по умолчанию: если в query явно не задана и группа завершена (`played >= 3`), открывается `bracket` (074-Р3 Момент 31 ч. 1). */
+export function defaultCupTab(queryTab: unknown, played: number): 'group' | 'bracket' {
+  if (queryTab === 'group') return 'group';
+  if (queryTab === 'bracket') return 'bracket';
+  return played >= 3 ? 'bracket' : 'group';
+}
+
 /** Сколько раундов плей-офф выиграно (для М3: раунд, взятый между двумя показами экрана). */
 export const wonKoCount = (cup: Cup): number => KO_ROUNDS.filter((r) => cup.ko[r].won).length;
 

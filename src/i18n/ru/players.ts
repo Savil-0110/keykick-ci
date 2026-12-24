@@ -5,6 +5,7 @@ export const players = {
   sub: 'Выбери свой клуб или создай новый',
   subFull: 'Выбери свой клуб, чтобы продолжить сезон',
   playingNow: 'играет сейчас',
+  noClub: 'Клуб ещё не создан',
   newPlayer: '+ Новый игрок',
   addLead: 'Создать новый клуб · свободно',
   places: ['место', 'места', 'мест'] as readonly [string, string, string],

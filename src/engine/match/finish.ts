@@ -64,10 +64,21 @@ export interface FinishCtx {
   stage?: number;
   /** Id забитой задачи пенальти (если пенальти забит — добавляется в `school.solved`, Момент 7). */
   penaltyTaskId?: string;
+  /** Снимок потолка ошибок на ★★★ (Методика v2.5, 074-Р1). */
+  maxErrors?: number | null;
+  /** Снимок порога точности для ★★ в тысячных (970 в classic/strict/custom, 0 в soft). */
+  twoStarPermille?: number;
+  /** Снимок порога точности для ★★★ в тысячных (975 в soft). */
+  threeStarPermille?: number;
 }
 
-/** Чего не хватило до следующей награды (ТЗ-2.12): голов до победы, чистой игры до ★★ или точности до ★★★. */
-export type Missing = { kind: 'goals'; n: number } | { kind: 'clean' } | { kind: 'accuracy'; permille: number } | null;
+/** Чего не хватило до следующей награды (ТЗ-2.12, 074-Р1): голов до победы, чистой игры до ★★, точности (до ★★ или ★★★) или потолка ошибок до ★★★. */
+export type Missing =
+  | { kind: 'goals'; n: number }
+  | { kind: 'clean' }
+  | { kind: 'accuracy'; permille: number; to?: 2 | 3 }
+  | { kind: 'errors'; max: number }
+  | null;
 
 /** Всё, что показывает итог: экран ничего не считает (страж С1). */
 export interface ResultView {
@@ -103,12 +114,19 @@ export interface ResultView {
   knower: boolean;
 }
 
-function missingOf(result: MatchResult, passed: boolean): Missing {
+function missingOf(
+  result: MatchResult,
+  passed: boolean,
+  opts: Pick<FinishCtx, 'maxErrors' | 'twoStarPermille' | 'threeStarPermille'> = {},
+): Missing {
   if (!passed || result.total.me <= result.total.opp) return { kind: 'goals', n: result.total.opp - result.total.me + 1 };
   if (result.score.me <= result.score.opp) return null;
   if (result.score.opp > 0) return { kind: 'clean' };
-  const need = Math.round(cfg.threeStar * 1000);
-  return permille(result.play) < need ? { kind: 'accuracy', permille: need } : null;
+  const acc = permille(result.play);
+  if (opts.twoStarPermille !== undefined && acc < opts.twoStarPermille) return { kind: 'accuracy', permille: opts.twoStarPermille, to: 2 };
+  if (typeof opts.maxErrors === 'number') return result.play.errors > opts.maxErrors ? { kind: 'errors', max: opts.maxErrors } : null;
+  const need = opts.threeStarPermille ?? Math.round(cfg.threeStar * 1000);
+  return acc < need ? { kind: 'accuracy', permille: need, to: 3 } : null;
 }
 
 /** Откуда ритм дня берёт матч (068 Т8, ТЗ-10.4, 10.5): урок и его ступень — для окна точностей и серии «пальцы устали». Нет — день без ритма. */
@@ -163,7 +181,14 @@ export function finishMatch(save: MatchSave, result: MatchResult, ctx: FinishCtx
   const fails0 = mark?.fails ?? 0;
   const assist = ctx.assist ?? assistOf(helpOf(fails0));
   const passed = result.counted;
-  const stars = starsOf(result, { assist, softened: ctx.softened ?? false, championship: ctx.championship ?? false });
+  const stars = starsOf(result, {
+    assist,
+    softened: ctx.softened ?? false,
+    championship: ctx.championship ?? false,
+    ...(ctx.maxErrors === undefined ? {} : { maxErrors: ctx.maxErrors }),
+    ...(ctx.twoStarPermille === undefined ? {} : { twoStarPermille: ctx.twoStarPermille }),
+    ...(ctx.threeStarPermille === undefined ? {} : { threeStar: ctx.threeStarPermille / 1000 }),
+  });
   const gained = newStars(stars, mark?.stars ?? 0);
   const acc = permille(result.play);
   const cpm = charsPerMinute(result.play);
@@ -211,7 +236,7 @@ export function finishMatch(save: MatchSave, result: MatchResult, ctx: FinishCtx
     coins: paid.coins,
     fans: paid.fans,
     grew: paid.grew,
-    missing: missingOf(result, passed),
+    missing: missingOf(result, passed, ctx),
     replay: result.replay,
     passed,
     help: helpOf(fails),

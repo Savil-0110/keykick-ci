@@ -208,3 +208,71 @@ describe('знак вехи 10 ★ на форме (Момент 19)', () => {
     }
   });
 });
+
+describe('двойной наградной кант 20 ★ (074 Т3, Момент 12, 20.12)', () => {
+  /** Слой `n`×`n`: полоса канта (зона B) в строках 20…39, остальное — без зон; непрозрачно, без тени и блика. */
+  function bandLayer(n: number): KitLayers {
+    const zones = new Uint8ClampedArray(n * n * 4);
+    const shade = new Uint8ClampedArray(n * n * 4);
+    for (let i = 0; i < n * n; i++) {
+      const y = Math.floor(i / n);
+      zones.set(y >= 20 && y < 40 ? [0, 0, 255, 255] : [0, 0, 0, 0], i * 4);
+      shade.set([255, 0, 255, 255], i * 4);
+    }
+    return { width: n, height: n, zones, shade };
+  }
+
+  it('К13 прожилка идёт посередине полосы канта: середина — цвет прожилки, край — цвет канта, без канта прожилки нет', () => {
+    // Ловит: кант 20 ★ снова однотонный (прожилки нет) или прожилка сползла к краю полосы / появилась без `kant`.
+    const n = 100;
+    const on = paintKit(bandLayer(n), GREEN, boxOf(n, false), { kant: true });
+    expect(pixel(on, n, 50, 29)).toEqual(rgbOf(EMBROIDER_BRONZE));
+    expect(pixel(on, n, 50, 30)).toEqual(rgbOf(EMBROIDER_BRONZE));
+    expect(pixel(on, n, 50, 22)).toEqual(rgbOf(KANT_GOLD));
+    expect(pixel(on, n, 50, 37)).toEqual(rgbOf(KANT_GOLD));
+    const off = paintKit(bandLayer(n), GREEN, boxOf(n, false), {});
+    expect(pixel(off, n, 50, 29)).toEqual(rgbOf(GREEN.trim));
+  });
+
+  it('К13 на синем семействе кант светлый платиново-белый, прожилка глубокая тёмно-синяя, золота нет (ТАБУ)', () => {
+    // Ловит: белый или золотой кант на синей форме; прожилка слилась с полосой.
+    const n = 100;
+    const blue = PALETTES.find((p) => p.body === '#2f6fe0')!;
+    const out = paintKit(bandLayer(n), blue, boxOf(n, false), { kant: true });
+    expect(pixel(out, n, 50, 29)).toEqual(rgbOf(EMBROIDER_DARK));
+    expect(pixel(out, n, 50, 22)).toEqual(rgbOf('#ffffff'));
+    expect(isBluish(blue)).toBe(true);
+  });
+
+  it('К13 звёздная окантовка подола: звёзды цвета канта при `kant`, на красной форме и без `kant` их нет', () => {
+    // Ловит: окантовка рисуется без канта; звёзды на красной/бордовой форме (ТАБУ); цвет звёзд не из `kantTrim`.
+    const n = 600;
+    const cx = Math.round(0.15 * n);
+    const cy = Math.round(0.98 * n);
+    const on = paintKit(layer(n, [255, 0, 0]), GREEN, boxOf(n, false), { kant: true });
+    expect(pixel(on, n, cx, cy)).toEqual(rgbOf(KANT_GOLD));
+    const off = paintKit(layer(n, [255, 0, 0]), GREEN, boxOf(n, false), {});
+    expect(pixel(off, n, cx, cy)).not.toEqual(rgbOf(KANT_GOLD));
+    const red = paintKit(layer(n, [255, 0, 0]), RED, boxOf(n, false), { kant: true });
+    expect(red).toEqual(paintKit(layer(n, [255, 0, 0]), RED, boxOf(n, false), {}));
+    const rows = paintKit(layer(n, [255, 0, 0]), GREEN, boxOf(n, false), { kant: true });
+    expect(pixel(rows, n, Math.round(0.5 * n), Math.round(0.92 * n))).not.toEqual(rgbOf(KANT_GOLD));
+  });
+
+  it('К3 (074 Т3): подол палитры № 5 «Гром» — на синей ленте sash звезда платиновая, на белой ткани — золотая (ТАБУ)', () => {
+    // Ловит: hemStars красит все звёзды подола общим kantTrim, сажая золотую звезду прямо на синюю диагональную ленту sash.
+    const n = 600;
+    const grom = PALETTES.find((p) => p.body === '#f4f4f4')!;
+    const cy = Math.round(0.98 * n);
+    const front = paintKit(layer(n, [255, 0, 0]), grom, boxOf(n, false), { kant: true });
+    // спереди: u = 0.85 попадает на синюю ленту sash (#2f6fe0) — платина; u = 0.15 на белой ткани — золото
+    expect(pixel(front, n, Math.round(0.85 * n), cy)).toEqual(rgbOf(STAR_PLATINUM));
+    expect(pixel(front, n, Math.round(0.85 * n), cy)).not.toEqual(rgbOf(KANT_GOLD));
+    expect(pixel(front, n, Math.round(0.15 * n), cy)).toEqual(rgbOf(KANT_GOLD));
+    const back = paintKit(layer(n, [255, 0, 0]), grom, boxOf(n, true), { kant: true });
+    // со спины: лента зеркалится — u = 0.15 на синей ленте (платина), u = 0.85 на белой ткани (золото)
+    expect(pixel(back, n, Math.round(0.15 * n), cy)).toEqual(rgbOf(STAR_PLATINUM));
+    expect(pixel(back, n, Math.round(0.15 * n), cy)).not.toEqual(rgbOf(KANT_GOLD));
+    expect(pixel(back, n, Math.round(0.85 * n), cy)).toEqual(rgbOf(KANT_GOLD));
+  });
+});

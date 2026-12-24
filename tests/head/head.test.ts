@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { headOf, NO_CLUB } from '../../src/app/head/useHead';
 import { seasonOf, windowOf, withWindow } from '../../src/app/head/windows';
-import { awardsQuery, awardsTabOf, defaultSelectedIndex, legacyAwardsRedirect, rewardsOf, safeAwardsFrom } from '../../src/app/head/rewards';
+import { awardsQuery, awardsTabOf, defaultSelectedIndex, goldThumb, goldTile, legacyAwardsRedirect, rewardsOf, safeAwardsFrom } from '../../src/app/head/rewards';
 import { dreamText } from '../../src/app/home/texts';
 import { previewInputOf } from '../../src/app/home/preview';
 import { homeView } from '../../src/engine/home';
@@ -144,17 +144,18 @@ describe('полноэкранный зал «Награды Двора» #/awar
   });
 
   it('К13 выбор по умолчанию и инспектор любой карточки: ближайшая неоткрытая, при всех открытых — последняя; клик по любой даёт свой detail', () => {
-    // Ловит: неверный стартовый выбор при смене вкладки и залипший инспектор при выборе произвольной карточки 3×3.
+    // Ловит: неверный стартовый выбор при смене вкладки и залипший инспектор при выборе произвольной карточки 4×3 (с 15 ★ · Золотой стадион).
     const msMid = milestonesView({ stars: 24, fans: 8400, cupWon: false });
-    expect(defaultSelectedIndex(msMid, 'stars')).toBe(2);
-    expect(defaultSelectedIndex(msMid, 'fans')).toBe(7);
+    expect(defaultSelectedIndex(msMid, 'stars')).toBe(3);
+    expect(defaultSelectedIndex(msMid, 'fans')).toBe(8);
 
     const msAll = milestonesView({ stars: 96, fans: 22_000, cupWon: true });
-    expect(defaultSelectedIndex(msAll, 'stars')).toBe(6);
-    expect(defaultSelectedIndex(msAll, 'fans')).toBe(8);
+    expect(defaultSelectedIndex(msAll, 'stars')).toBe(7);
+    expect(defaultSelectedIndex(msAll, 'fans')).toBe(9);
 
     const v = vm(24, 8400);
     expect(tile(v, 'chest').detail).toMatchObject({ pct: 100, lab: ru.rewards.lab.got });
+    expect(tile(v, 'gold').detail.list).toHaveLength(10);
     expect(tile(v, 'form2').detail).toMatchObject({ pct: 30, lab: ru.rewards.lab.starsLocked, num: '★ 24 из 80 — ещё 56 ★' });
   });
 
@@ -174,11 +175,11 @@ describe('полноэкранный зал «Награды Двора» #/awar
   });
 
   it('К-П18 сетка 3×3: семь вех звёзд, затем две вехи болельщиков; ближайшая цель выбранной шкалы — одна, в рамке', () => {
-    // Ловит: две подсвеченные плитки сразу или потерянная веха (макет Э9.09: 24 ★ — «Звёздная I» следующая).
+    // Ловит: две подсвеченные плитки сразу или потерянная веха (074 Т3, Момент 13: 10 карточек на сетке 4×3).
     const v = vm(24, 8400);
-    expect(v.tiles.map((x) => x.id)).toEqual(['chest', 'kant', 'form1', 'sector', 'sparks', 'form2', 'plaque', 'stand', 'sector']);
+    expect(v.tiles.map((x) => x.id)).toEqual(['chest', 'gold', 'kant', 'form1', 'sector', 'sparks', 'form2', 'plaque', 'stand', 'sector']);
     expect(v.tiles.filter((x) => x.mode === 'focus').map((x) => `${x.scale}:${x.id}`)).toEqual(['stars:form1']);
-    expect(v.tiles.slice(0, 2).every((x) => x.mode === 'done')).toBe(true);
+    expect(v.tiles.slice(0, 3).every((x) => x.mode === 'done')).toBe(true);
     expect(vm(24, 8400, 'fans').tiles.filter((x) => x.mode === 'focus').map((x) => `${x.scale}:${x.id}`)).toEqual(['fans:stand']);
   });
 
@@ -215,6 +216,22 @@ describe('полноэкранный зал «Награды Двора» #/awar
     const v = vm(0, 0);
     expect(v.showcase).toMatchObject({ pct: 0, num: '★ 0 из 10 — ещё 10 ★' });
     expect(tile(v, 'chest').mode).toBe('focus');
+  });
+
+  it('К3 (074 Т3): goldTile и goldThumb — до 15 ★ закрыто с mapGold1; с 15 ★ открыто и показывает старшую золотую ступень', () => {
+    // Ловит: превью 15 ★ не меняется по старшей золотой ступени или карточка открыта до порога 15 ★.
+    const lockedMs = milestonesView({ stars: 10, fans: 0, cupWon: false, golds: [1, 4] });
+    expect(goldThumb(lockedMs)).toEqual({ kind: 'art', art: 'mapGold1' });
+    const locked = goldTile(lockedMs, (id) => id);
+    expect(locked).toMatchObject({ id: 'gold', badge: '15', mode: 'locked', foot: 'ещё 5 ★' });
+    expect(locked.detail.list?.every((r) => !r.done)).toBe(true);
+
+    const openMs = milestonesView({ stars: 24, fans: 0, cupWon: false, golds: [1, 5] });
+    expect(goldThumb(openMs)).toEqual({ kind: 'art', art: 'mapGold5' });
+    const open = goldTile(openMs, (id) => id);
+    expect(open).toMatchObject({ id: 'gold', mode: 'done', foot: 'золотых: 2 из 10' });
+    expect(open.detail.pct).toBe(20);
+    expect(open.detail.list?.filter((r) => r.done)).toHaveLength(2);
   });
 });
 

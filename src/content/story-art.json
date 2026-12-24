@@ -42,6 +42,8 @@
   "cupKeeperDiveKit": "art/cup/keeper-dive-kit.webp",
   "cupKeeperJoy": "art/cup/keeper-joy.webp",
   "cupKeeperJoyKit": "art/cup/keeper-joy-kit.webp",
+  "cupKeeperJump": "art/cup/keeper-jump.webp",
+  "cupKeeperJumpKit": "art/cup/keeper-jump-kit.webp",
   "cupKeeperReady": "art/cup/keeper-ready.webp",
   "cupKeeperReadyKit": "art/cup/keeper-ready-kit.webp",
   "cupKeeperSad": "art/cup/keeper-sad.webp",
@@ -121,6 +123,10 @@
   "storyWarmFar": "art/story/warm-far.webp"
  },
  "video": {
+  "yard1": "video/yard-1.mp4",
+  "yard2": "video/yard-2.mp4",
+  "yard3": "video/yard-3.mp4",
+  "yard4": "video/yard-4.mp4",
   "yardTitle": "video/yard-title.mp4"
  }
 }

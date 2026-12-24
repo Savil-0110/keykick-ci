@@ -3,7 +3,7 @@
  * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6):
  * поверх `HomeBackdrop` со штатной шапкой `ScreenHead` и общим замороженным каркасом `ShowcaseLayout`.
  * Слева — инспектор `1:1` выбранной награды (с переключением «Спереди / Сзади» для форм `10 ★` и `80 ★`),
- * справа — интерактивная сетка `3×3` (7 вех звёзд + 2 вехи болельщиков) с выбором кликом и стрелками `← → ↑ ↓`.
+ * справа — интерактивная сетка `4×3` (074 Т3: 7 вех звёзд, `15 ★ · Золотой стадион` и 2 вехи болельщиков) с выбором кликом и стрелками `← → ↑ ↓`.
  */
 import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -46,8 +46,8 @@ const goBack = (): void => void router.push(backTo.value);
 
 const vm = computed(() => {
   if (!input.value || !head.value) return null;
-  const ms = milestonesView({ stars: head.value.view.stars.n, fans: head.value.fans, cupWon: input.value.end });
-  return rewardsOf(ms, tab.value, head.value.club);
+  const ms = milestonesView({ stars: head.value.view.stars.n, fans: head.value.fans, cupWon: input.value.end, golds: head.value.view.stadium.golds });
+  return rewardsOf(ms, tab.value, head.value.club, (id) => ru.home.steps[id] ?? id);
 });
 
 const selectedIndex = ref(0);
@@ -114,7 +114,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
     />
     <ShowcaseLayout
       v-if="vm && selected"
-      :cols="3"
+      :cols="4"
       :count="vm.tiles.length"
       :selected-index="selectedIndex"
       :narrow="narrow"
@@ -201,7 +201,22 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             :size="12"
           />
         </div>
-        <p class="note">
+        <ul
+          v-if="selected.detail.list"
+          class="glist"
+        >
+          <li
+            v-for="(row, i) in selected.detail.list"
+            :key="i"
+            :class="{ on: row.done }"
+          >
+            <i aria-hidden="true">{{ row.done ? '✓' : '·' }}</i>{{ row.name }}
+          </li>
+        </ul>
+        <p
+          v-else
+          class="note"
+        >
           {{ selected.detail.note }}
         </p>
       </template>
@@ -292,11 +307,31 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   line-height: 1.32;
 }
 .nav-hint { font-size: 11px; font-weight: 700; color: var(--text-muted); text-align: center; }
+/* живой список 10 ступеней «Золотого стадиона»: две колонки по 5 строк, позолоченные — золотым текстом на тёмной панели интерфейса */
+.glist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-template-rows: repeat(5, auto);
+  gap: 1px 8px;
+  margin: 4px 0 0;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgb(18 20 54 / 0.88);
+  border: 1px solid rgb(164 174 238 / 0.24);
+  list-style: none;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #9aa2cf;
+}
+.glist li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.glist li.on { color: var(--accent); font-weight: 800; }
+.glist i { display: inline-block; width: 1.1em; font-style: normal; }
 .grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }

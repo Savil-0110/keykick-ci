@@ -33,6 +33,8 @@ const props = defineProps<{
   /** Город и название клуба игрока для живой надписи на растяжке (Момент 20). */
   clubCity?: string | undefined;
   clubName?: string | undefined;
+  /** М13 «Стадион засиял!» (074 Т3): новые золотые ступени — волна-блик по золотым накладкам один раз за вход. */
+  shine?: boolean;
 }>();
 const emit = defineEmits<{ 'update:peek': [v: boolean]; grown: [] }>();
 const t = ru.home;
@@ -85,6 +87,9 @@ const withSrc = (list: Piece[]): { p: Piece; src: string }[] => list.flatMap((p)
 });
 const under = computed(() => withSrc(props.scene.under));
 const crowd = computed(() => withSrc([...props.scene.people, ...props.scene.over, ...props.scene.team]));
+/** Золотые накладки ступеней (`gold*`) под волну М13: блик идёт по маске самой накладки — не по всему двору. */
+const goldShine = computed(() => (props.shine ? [...under.value, ...crowd.value].filter(({ p }) => p.key.startsWith('gold')) : []));
+const maskOf = (src: string): Record<string, string> => ({ maskImage: `url("${src}")`, WebkitMaskImage: `url("${src}")` });
 
 const sceneLeft = computed(() => sceneLeftOf(props.width));
 /** Боковой отступ единой рабочей колонны 16:9: на широком окне сцена 1920×1072 обрезается до STAGE_WIDE_MAX, не сдвигая внутренние координаты. */
@@ -177,6 +182,13 @@ function onCamEnd(e: AnimationEvent): void {
             :style="pieceStyle(p)"
             alt=""
           >
+          <span
+            v-for="{ p, src } in goldShine"
+            :key="`shine-${p.key}`"
+            class="piece shine"
+            aria-hidden="true"
+            :style="{ ...pieceStyle(p), ...maskOf(src) }"
+          />
           <template v-if="scene.ghost && hits.length">
             <div
               v-for="(hit, idx) in hits"
@@ -338,6 +350,9 @@ function onCamEnd(e: AnimationEvent): void {
   background: #f4f7ff;
   filter: drop-shadow(0 0 6px rgb(219 232 255 / 0.95));
 }
+/* М13 «Стадион засиял!» (074 Т3): диагональная солнечная волна по золотым накладкам (маска — сама накладка), ~1,8 с; --motion-k: 0 — не видна */
+.shine { background: linear-gradient(115deg, transparent 40%, rgb(255 246 210 / 0.9) 50%, transparent 60%) 0 0 / 300% 100% no-repeat; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; mix-blend-mode: screen; opacity: var(--motion-k, 1); pointer-events: none; animation: gold-wave 1800ms var(--motion-ease-in-out, ease-in-out) both; }
+@keyframes gold-wave { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes reveal {
   from {
     clip-path: inset(100% 0 0 0);
@@ -381,6 +396,7 @@ function onCamEnd(e: AnimationEvent): void {
   .spark {
     display: none;
   }
+  .shine { display: none; }
   @keyframes fade {
     from {
       opacity: 0;

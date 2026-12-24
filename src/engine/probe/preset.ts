@@ -13,7 +13,7 @@ import { emptyStadium } from '../home/section';
 import type { AlbumPurse } from '../rewards/cash';
 import { setGrade } from '../school/level';
 import { emptySchool } from '../school/section';
-import { emptyStory, markComicShown, markPaperShown, releasePapers, releasedPapers, type Story } from '../story';
+import { emptyStory, markComicShown, markPaperShown, markVideosShown, openVideos, releasePapers, releasedPapers, type Story } from '../story';
 
 /** Состояние Кубка по последнему выигранному: `sf` — полуфинал выигран, впереди финал. */
 export const CUP_STATES = ['none', 'tour1', 'group', 'r16', 'qf', 'sf', 'final-lost', 'title'] as const;
@@ -87,6 +87,7 @@ export function storyAt(mode: StoryMode, lesson: number, cup: Cup, day: number):
   if (milestones.group) story = markComicShown(story, 'group', day);
   if (milestones.final === 'gold') story = markComicShown(story, 'final', day);
   if (milestones.final === 'silver') story = markComicShown(story, 'silver', day);
+  story = markVideosShown(story, openVideos(lesson, milestones.final === 'gold'), day);
   return story;
 }
 

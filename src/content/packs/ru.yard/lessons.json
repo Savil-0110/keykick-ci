@@ -80,31 +80,26 @@
     "letters": [
       "letters",
       "letters",
-      "letters",
       "letters"
     ],
     "pairs": [
       "letters",
-      "pairs",
       "pairs",
       "pairs"
     ],
     "combos": [
       "pairs",
       "combos",
-      "combos",
       "combos"
     ],
     "words": [
       "pairs",
       "combos",
-      "words",
       "words"
     ],
     "phrases": [
       "combos",
       "words",
-      "phrases",
       "phrases"
     ]
   },
@@ -141,10 +136,9 @@
       "material": "letters",
       "trap": true,
       "attacks": [
-        19,
-        19,
-        21,
-        22
+        29,
+        27,
+        28
       ],
       "rows": 1,
       "g": 0,
@@ -155,176 +149,215 @@
       "stage": 1,
       "material": "pairs",
       "attacks": [
-        23,
-        23,
-        23,
-        24
+        29,
+        29,
+        27
       ],
       "rows": 1,
       "g": 0,
       "c": 3,
-      "warmup": 34
+      "warmup": 40,
+      "ladder": [
+        "pairs",
+        "pairs",
+        "pairs"
+      ]
     },
     "ru.yard.vl": {
       "stage": 2,
       "friendly": true,
       "material": "pairs",
       "attacks": [
-        21,
-        22,
-        22,
-        23
+        28,
+        28,
+        28
       ],
       "rows": 1,
       "g": 0,
       "c": 3,
-      "warmup": 45
+      "warmup": 45,
+      "ladder": [
+        "pairs",
+        "pairs",
+        "pairs"
+      ]
     },
     "ru.yard.vl-combos": {
       "stage": 2,
       "material": "combos",
       "attacks": [
-        39,
-        39,
-        39,
-        45
+        51,
+        54,
+        55
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 41
+      "c": 5,
+      "warmup": 41,
+      "ladder": [
+        "combos",
+        "combos",
+        "combos"
+      ]
     },
     "ru.yard.first-words": {
       "stage": 2,
       "material": "words",
       "attacks": [
-        57,
-        55,
-        55,
-        53
+        77,
+        77,
+        78
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 43
+      "c": 5,
+      "warmup": 43,
+      "ladder": [
+        "words",
+        "words",
+        "words"
+      ]
     },
     "ru.yard.yd": {
       "stage": 3,
       "friendly": true,
       "material": "pairs",
       "attacks": [
-        22,
-        22,
-        23,
-        23
+        27,
+        27,
+        29
       ],
       "rows": 1,
       "g": 0,
       "c": 3,
-      "warmup": 46
+      "warmup": 46,
+      "ladder": [
+        "pairs",
+        "pairs",
+        "pairs"
+      ]
     },
     "ru.yard.yd-combos": {
       "stage": 3,
       "material": "combos",
       "attacks": [
-        41,
-        41,
-        41,
-        45
+        56,
+        56,
+        58
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 41
+      "c": 5,
+      "warmup": 41,
+      "ladder": [
+        "combos",
+        "combos",
+        "combos"
+      ]
     },
     "ru.yard.six-keys-words": {
       "stage": 3,
       "material": "words",
       "attacks": [
-        49,
-        51,
-        51,
-        53
+        64,
+        75,
+        70
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 48
+      "c": 5,
+      "warmup": 48,
+      "ladder": [
+        "words",
+        "words",
+        "words"
+      ]
     },
     "ru.yard.six-keys-review": {
       "stage": 3,
       "material": "words",
       "focus": "авлд",
       "attacks": [
-        74,
-        70,
-        73,
-        76
+        99,
+        99,
+        99
       ],
-      "rows": 3,
+      "rows": 4,
       "g": 2,
       "c": 5,
-      "warmup": 48
+      "warmup": 43,
+      "ladder": [
+        "words",
+        "words",
+        "words"
+      ]
     },
     "ru.yard.fzh": {
       "stage": 4,
       "friendly": true,
       "material": "pairs",
       "attacks": [
-        22,
-        22,
-        23,
-        25
+        28,
+        28,
+        28
       ],
       "rows": 1,
       "g": 0,
       "c": 3,
-      "warmup": 47
+      "warmup": 47,
+      "ladder": [
+        "pairs",
+        "pairs",
+        "pairs"
+      ]
     },
     "ru.yard.fzh-words": {
       "stage": 4,
       "material": "words",
       "attacks": [
-        45,
-        45,
-        49,
-        53
+        66,
+        64,
+        63
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 46
+      "c": 5,
+      "warmup": 46,
+      "ladder": [
+        "words",
+        "words",
+        "words"
+      ]
     },
     "ru.yard.fzh-again": {
       "stage": 4,
       "material": "combos",
       "focus": "фж",
       "attacks": [
-        49,
-        49,
-        49,
-        54
+        64,
+        64,
+        79
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 48
+      "c": 5,
+      "warmup": 48,
+      "ladder": [
+        "combos",
+        "combos",
+        "combos"
+      ]
     },
     "ru.yard.eight-keys-words": {
       "stage": 4,
       "material": "words",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         80,
         80,
         81
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
       "warmup": 52
     },
@@ -333,19 +366,14 @@
       "control": true,
       "material": "words",
       "focus": "фываолдж",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         105,
         105,
         104
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 51
     },
     "ru.yard.pr": {
@@ -360,61 +388,50 @@
       "rows": 2,
       "g": 1,
       "c": 4,
-      "warmup": 51,
-      "ladder": [
-        "letters",
-        "pairs",
-        "pairs"
-      ]
+      "warmup": 51
     },
     "ru.yard.pr-words": {
       "stage": 5,
       "material": "words",
       "attacks": [
-        55,
-        51,
-        55,
-        52
+        73,
+        70,
+        72
       ],
-      "rows": 2,
+      "rows": 3,
       "g": 1,
-      "c": 4,
-      "warmup": 54
+      "c": 5,
+      "warmup": 54,
+      "ladder": [
+        "words",
+        "words",
+        "words"
+      ]
     },
     "ru.yard.longer-words": {
       "stage": 5,
       "material": "words",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         89,
         89,
         84
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
       "warmup": 46
     },
     "ru.yard.row-no-eh": {
       "stage": 5,
       "material": "words",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         111,
         109,
         108
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 56
     },
     "ru.yard.eh": {
@@ -430,12 +447,7 @@
       "rows": 2,
       "g": 1,
       "c": 4,
-      "warmup": 54,
-      "ladder": [
-        "pairs",
-        "combos",
-        "combos"
-      ]
+      "warmup": 54
     },
     "ru.yard.eh-combos": {
       "stage": 6,
@@ -447,33 +459,23 @@
         85
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 49,
-      "ladder": [
-        "pairs",
-        "combos",
-        "combos"
-      ]
+      "warmup": 49
     },
     "ru.yard.test-row": {
       "stage": 6,
       "control": true,
       "material": "words",
       "focus": "э",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         109,
         115,
         105
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 57
     },
     "ru.yard.short-words": {
@@ -489,14 +491,9 @@
         76
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 48,
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ]
+      "warmup": 48
     },
     "ru.yard.long-words": {
       "stage": 7,
@@ -511,31 +508,21 @@
         85
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 49,
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ]
+      "warmup": 49
     },
     "ru.yard.mixed-words": {
       "stage": 7,
       "material": "words",
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         113,
         109,
         116
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 51
     },
     "ru.yard.return-match": {
@@ -548,24 +535,14 @@
         89
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 54,
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ]
+      "warmup": 54
     },
     "ru.yard.rematch": {
       "stage": 8,
       "material": "words",
       "focusWeak": 3,
-      "ladder": [
-        "pairs",
-        "combos",
-        "words"
-      ],
       "attacks": [
         59,
         55,
@@ -586,14 +563,9 @@
         50
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 44,
-      "ladder": [
-        "combos",
-        "words",
-        "phrases"
-      ]
+      "warmup": 44
     },
     "ru.yard.phrases": {
       "stage": 9,
@@ -604,31 +576,21 @@
         86
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
-      "warmup": 48,
-      "ladder": [
-        "combos",
-        "words",
-        "phrases"
-      ]
+      "warmup": 48
     },
     "ru.yard.longer-phrases": {
       "stage": 9,
       "material": "phrases",
-      "ladder": [
-        "combos",
-        "words",
-        "phrases"
-      ],
       "attacks": [
         117,
         115,
         114
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 58
     },
     "ru.yard.fingers-not-words": {
@@ -637,11 +599,6 @@
       "focus": "фжэпр",
       "focusWeak": 3,
       "noWords": true,
-      "ladder": [
-        "pairs",
-        "combos",
-        "combos"
-      ],
       "attacks": [
         51,
         51,
@@ -656,18 +613,13 @@
       "stage": 10,
       "material": "phrases",
       "chants": true,
-      "ladder": [
-        "combos",
-        "words",
-        "phrases"
-      ],
       "attacks": [
         84,
         86,
         81
       ],
       "rows": 3,
-      "g": 2,
+      "g": 1,
       "c": 5,
       "warmup": 53
     },
@@ -675,19 +627,14 @@
       "stage": 10,
       "material": "phrases",
       "chants": true,
-      "ladder": [
-        "combos",
-        "words",
-        "phrases"
-      ],
       "attacks": [
         119,
         117,
         117
       ],
       "rows": 4,
-      "g": 3,
-      "c": 6,
+      "g": 2,
+      "c": 5,
       "warmup": 56
     }
   }

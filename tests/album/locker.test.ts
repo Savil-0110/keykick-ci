@@ -147,14 +147,33 @@ describe('Моменты 1, 2, 13: крупный просмотр, 4 слота
     expect(rich.allViewable).toEqual([CLUB_KIT_ID, KIT_IDS[0], KIT_IDS[1], 'p-turq', 'p-star1']);
   });
 
-  it('К1.2: LockerCard держит кнопки действий поверх низа карточки (0 px скачка сетки), а в шкафчике есть чип «Рассмотреть ›» и клик по вешалке', () => {
-    // Ловит: вертикальный скачок сетки .grid.g7 при фокусе и отсутствие явного входа в KitView со шкафчика.
+  it('К3 (074 Т3, Момент 3): LockerCard держит «Надеть ↵» и «Крупно ›» в потоке .foot без .acts, а лупу — в углу; в шкафчике есть «Рассмотреть ›» и клик по вешалке', () => {
+    // Ловит: возврат абсолютного оверлея .acts, потерю впотоковой кнопки «Надеть ↵», чипа «Крупно ›» или круглой лупы 22×22 px.
     const card = readFileSync(new URL('../../src/screens/album/LockerCard.vue', import.meta.url), 'utf8');
     const locker = readFileSync(new URL('../../src/screens/album/LockerScreen.vue', import.meta.url), 'utf8');
     const hanger = readFileSync(new URL('../../src/screens/album/LockerHanger.vue', import.meta.url), 'utf8');
-    expect(card).toMatch(/\.acts\s*\{[^}]*position:\s*absolute;/);
+    expect(card).not.toContain('class="acts"');
+    expect(card).toContain('class="wear-btn"');
+    expect(card).toContain('t.wearAria');
+    expect(card).toContain('t.viewShort');
+    expect(card).toContain('class="zoom"');
+    expect(card).toMatch(/\.kc\.prize\s+\.pic,\s*\.kc\.prize\s+\.pic\s+:deep\(\.shirt\)\s*\{\s*height:\s*46px;/);
     expect(locker).toContain('t.viewChip');
     expect(hanger).toContain("emit('view')");
+  });
+
+  it('К3 (074 Т3, Моушн М15): победный росчерк + блик комплекта 3/3 в PackScreen и качок + блик вешалки в LockerHanger с учётом --motion-k и staticMotion', () => {
+    // Ловит: потерю анимации М15 (~700ms), отсутствие отключения при prefers-reduced-motion или запуск на стенде кадров.
+    const pack = readFileSync(new URL('../../src/screens/album/PackScreen.vue', import.meta.url), 'utf8');
+    const hanger = readFileSync(new URL('../../src/screens/album/LockerHanger.vue', import.meta.url), 'utf8');
+    expect(pack).toContain("'m15-full': view.kind === 'full' && stand === null");
+    expect(pack).toContain('m15-frame 700ms');
+    expect(pack).toContain('m15-sheen 700ms');
+    expect(pack).toContain('var(--motion-k, 1)');
+    expect(pack).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(hanger).toContain('kit-swing-a 700ms');
+    expect(hanger).toContain('kit-sheen-a 700ms');
+    expect(hanger).toContain('v-if="!staticMotion"');
   });
 
   it('К2.1: allBootSlots всегда возвращает все 4 пары Двора — свои в цвете, неполученные с источником shop/cup', () => {

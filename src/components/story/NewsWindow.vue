@@ -5,8 +5,9 @@
  * закрытие: на подписи «Дом · Esc» или «Музей · Esc»; `archive` — выпуск из архива Музея: внизу листа строка про архив вместо «Дальше».
  * Показывает хозяин (Дом — по очереди входа, Музей — по полке, стенд кадров — из фикстуры); сам ничего не читает и не пишет.
  */
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import { storyArtUrl } from '../../app/art/storyArt';
+import { playSynth } from '../../app/sound/play';
 import type { PaperView } from '../../app/story/paperView';
 import { ru } from '../../i18n/ru';
 import { useStageWidth } from '../home/useStageWidth';
@@ -16,8 +17,13 @@ import NewsSheet from './NewsSheet.vue';
 import { useLayerKeys } from '../panel/useLayerKeys';
 import { newsFoot, newsKey } from './news';
 
-const props = defineProps<{ view: PaperView; back: 'home' | 'museum'; color: string; archive?: boolean; foot?: 'close' | 'home'; moreLabel?: string }>();
+const props = defineProps<{ view: PaperView; back: 'home' | 'museum'; color: string; archive?: boolean; foot?: 'close' | 'home'; moreLabel?: string; /** Стенд кадров: без разворота М16 и звука. */ staticMotion?: boolean }>();
 const emit = defineEmits<{ close: []; more: [] }>();
+/** Свежий выпуск (не архив и не стенд кадров): разворот газеты из сгиба М16 (~0,4 с) + шелест `sfx-paper`. */
+const unfold = computed(() => props.archive !== true && props.staticMotion !== true);
+onMounted(() => {
+  if (unfold.value) playSynth('window');
+});
 
 const width = useStageWidth();
 const wide = computed(() => !isNarrowStage(width.value));
@@ -53,6 +59,7 @@ useLayerKeys(onKey);
       :style="{ '--u-stand': `url(${storyArtUrl('storyPaperStandV21920')})` }"
     >
       <NewsSheet
+        :class="{ 'nw-unfold': unfold }"
         :view="sheet"
         :wide="wide"
         :color="color"

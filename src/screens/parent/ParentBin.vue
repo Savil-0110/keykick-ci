@@ -20,7 +20,10 @@ import { useParentStand } from './stand';
  * `stuck` — игроки, которых не открыть (063-Р65): строки с «Загрузить файл» и «Начать заново» (`ParentStuck`); `load` — выбрать файл (его принимает блок «Файл сохранения»).
  * Игрока вкладки может не быть (все битые): тогда `pid` пуст, а «Удалить» страница не разрешает.
  */
-const props = defineProps<{ pid: string; name: string; deletable: boolean; stuck: readonly TroubleRow[]; rev?: number }>();
+const props = withDefaults(
+  defineProps<{ pid: string; name: string; deletable: boolean; stuck: readonly TroubleRow[]; rev?: number; mode?: 'all' | 'saves' | 'danger' }>(),
+  { rev: 0, mode: 'all' },
+);
 /** `act` — в блоке сделали действие: заметка устройства со страницы («Новый клуб создан…») устарела и сбрасывается. */
 const emit = defineEmits<{ changed: []; load: []; act: [] }>();
 
@@ -78,8 +81,14 @@ onMounted(() => {
   if (want === 'back' && entries.value[0]) restore(entries.value[0]);
 });
 
+const showDanger = computed(() => props.mode === 'all' || props.mode === 'danger');
+const showRestore = computed(() => props.mode === 'all' || props.mode === 'saves');
 /** Блок пуст — единственный игрок и корзина пуста (удалять нечего, возвращать нечего): заголовок без текста не показываем (Э6.47 блока без содержимого не знает). */
-const shown = computed(() => props.pid !== '' || props.deletable || props.stuck.length > 0 || entries.value.length > 0 || step.value !== 'idle' || note.value !== '');
+const shown = computed(() =>
+  props.mode === 'saves'
+    ? entries.value.length > 0 || note.value !== ''
+    : props.pid !== '' || props.deletable || props.stuck.length > 0 || entries.value.length > 0 || step.value !== 'idle' || note.value !== '',
+);
 const phrase = computed(() => clearPhrase(entries.value));
 const ready = computed(() => clearConfirmed(entries.value, typed.value));
 const dateOf = (e: BinEntry): string => (e.day === null ? '' : `— ${e.day.slice(8)}.${e.day.slice(5, 7)}`);
@@ -130,24 +139,28 @@ const close = (): void => {
     v-show="shown"
     id="pa-players"
     ref="root"
-    class="pa-blk"
+    :class="mode === 'danger' ? 'pa-danger-sub' : 'pa-blk'"
     @keydown.esc="close"
   >
-    <h2>{{ p.players.title }}</h2>
-    <slot />
+    <h2 v-if="mode !== 'danger'">
+      {{ mode === 'saves' ? p.players.bin.replace(':', '') : p.players.title }}
+    </h2>
+    <slot v-if="showDanger" />
     <ParentStuck
+      v-if="showDanger"
       :rows="stuck"
       @load="emit('load')"
       @changed="reload"
       @say="(text) => { emit('act'); note = text; }"
     />
     <div
-      v-if="props.deletable"
+      v-if="showDanger && props.deletable"
       class="pa-row"
     >
       <KeyButton
         md
         quiet
+        class="pa-redline"
         data-opens="ask"
         @click="step = 'ask'"
       >
@@ -155,7 +168,7 @@ const close = (): void => {
       </KeyButton>
     </div>
     <div
-      v-if="step === 'ask'"
+      v-if="showDanger && step === 'ask'"
       class="pa-flow"
       role="alertdialog"
     >
@@ -191,21 +204,26 @@ const close = (): void => {
     </div>
 
     <template v-if="entries.length > 0">
-      <p
-        v-for="e in entries"
-        :key="e.pid"
-        class="pa-note pa-bin"
-      >
-        <b>{{ p.players.bin }}</b> {{ e.name ?? e.pid }} {{ dateOf(e) }}
-        <KeyButton
-          md
-          quiet
-          @click="restore(e)"
+      <template v-if="showRestore">
+        <p
+          v-for="e in entries"
+          :key="e.pid"
+          class="pa-note pa-bin"
         >
-          {{ p.players.restore }}
-        </KeyButton>
-      </p>
-      <div class="pa-row">
+          <b>{{ p.players.bin }}</b> {{ e.name ?? e.pid }} {{ dateOf(e) }}
+          <KeyButton
+            md
+            quiet
+            @click="restore(e)"
+          >
+            {{ p.players.restore }}
+          </KeyButton>
+        </p>
+      </template>
+      <div
+        v-if="showDanger"
+        class="pa-row"
+      >
         <KeyButton
           md
           quiet
@@ -218,7 +236,7 @@ const close = (): void => {
       </div>
     </template>
     <div
-      v-if="step === 'clear' && entries.length > 0"
+      v-if="showDanger && step === 'clear' && entries.length > 0"
       class="pa-flow"
       role="alertdialog"
     >

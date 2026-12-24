@@ -13,7 +13,7 @@ const texts = t.games as unknown as Record<string, { unit?: string; does: readon
 const does = computed(() => texts[props.game]?.does ?? []);
 const KEYS: Record<string, string[][]> = {
   arrows: [['←', '↑', '→', '↓']],
-  tab: [['Shift+Tab'], ['Tab'], [t.side.enterOrSpace]],
+  tab: [['Tab'], ['Shift+Tab'], [t.side.enterOrSpace]],
   squad: [[t.side.mouseOrNum], [t.side.tabSpace], ['Enter']],
   board: [['Tab'], ['Backspace']],
   roster: [['Tab'], ['↑', '↓']],

@@ -4,8 +4,8 @@
  */
 import type { CourseProgress } from '../course/reconcile';
 import type { ActivityMs } from '../day/section';
-import { customSettings, methodSettings } from '../match/rules';
-import type { MatchSettings } from '../match/section';
+import { customSettings, methodSettings, presetRules } from '../match/rules';
+import { presetOf, type MatchSettings, type StrictPreset } from '../match/section';
 import { isObj } from '../save/snapshot';
 import type { ParentTimeDay } from './time';
 
@@ -60,4 +60,26 @@ export function methodStep(current: MatchSettings, lesson: { g: number; c: numbe
   if (lesson === undefined) return null;
   const next = methodSettings(lesson);
   return next.goalMax === current.goalMax && next.concedeMin === current.concedeMin && !current.custom ? null : next;
+}
+
+/**
+ * Переключение пресета строгости (074-Р1, 074-Р7, Момент 24 ч. 3):
+ * `classic`/`soft`/`strict` ставят `preset` и `custom: false` по порогам текущего урока (или `0/3`, `rows: 1` без урока);
+ * `custom` переводит текущие пороги в `custom: true, preset: 'custom'`. Холостое нажатие на уже активный пресет → `null`.
+ */
+export function presetStep(
+  current: MatchSettings,
+  preset: StrictPreset,
+  lesson: { g: number; c: number; rows: number } | undefined,
+): MatchSettings | null {
+  const curPreset = presetOf(current);
+  const base = lesson ?? { g: 0, c: 3, rows: 1 };
+  const next =
+    preset === 'custom'
+      ? customSettings(presetRules(base, current), {})
+      : presetRules(base, { ...current, preset, custom: false });
+  if (curPreset === preset && next.goalMax === current.goalMax && next.concedeMin === current.concedeMin && next.custom === current.custom) {
+    return null;
+  }
+  return next;
 }

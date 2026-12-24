@@ -11,7 +11,9 @@ import {
   SUBPIXELS,
   blendMarkPixel,
   hexToRgb,
+  hasRed,
   kantTrim,
+  kantVein,
   lightness,
   markStyle,
   milestoneMarks,
@@ -21,6 +23,7 @@ import {
   starCover,
   yellowWithBlue,
   type KitDeco,
+  type PreparedMark,
   type Rgb,
   type StarSpot,
 } from './milestones';
@@ -42,6 +45,7 @@ export {
   isBluish,
   isBluishColor,
   kantTrim,
+  kantVein,
   lightness,
   markStyle,
   milestoneMarks,
@@ -143,7 +147,10 @@ export function paintKit(layers: KitLayers, kit: ClubKit, box: BodyBox = bodyBox
   const split = kit.sleeves === 'split';
   const body = hexToRgb(kit.body);
   const sleeves = split ? body : hexToRgb(kit.sleeves);
-  const trim = hexToRgb(deco.kant === true ? kantTrim(kit) : kit.trim);
+  const band = deco.kant === true ? kantTrim(kit) : kit.trim;
+  const trim = hexToRgb(band);
+  const vein = deco.kant === true ? veinMask(layers, Math.max(2, Math.round(0.03 / box.sy))) : null;
+  const veinRgb = hexToRgb(kantVein(kit, band));
   const alt = hexToRgb(kit.alt ?? kit.body);
   const none = hexToRgb(NO_ZONE);
   const tone: [number, number, number] = [0, 0, 0];
@@ -165,10 +172,84 @@ export function paintKit(layers: KitLayers, kit: ClubKit, box: BodyBox = bodyBox
       const second = split ? (across(x + 0.5) < 0.5 ? body : alt) : sleeves;
       for (let c = 0; c < 3; c++) tone[c] = (body[c] ?? 0) + ((alt[c] ?? 0) - (body[c] ?? 0)) * k;
       shadePixel(out, i, z, s, [tone, second, trim], none);
+      const cover = vein === null ? 0 : (vein[y * w + x] ?? 0) * ((z[i + 2] ?? 0) / 255);
+      if (cover > 0) {
+        const dim = (s[i] ?? 0) / 255;
+        for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] ?? 0) * (1 - cover) + 255 * (veinRgb[c] ?? 0) * dim * cover);
+      }
     }
   }
   decorate(out, layers, kit, box, deco);
   return out;
+}
+
+// ---------- двойной наградной кант 20 ★ (074 Т3, Момент 12) ----------
+
+/** Кэш масок прожилки по слою зон (слои общие на все формы): маска зависит от слоя и окна, а не от расцветки. */
+const VEIN_CACHE = new WeakMap<Uint8ClampedArray, { reach: number; mask: Float32Array }>();
+
+/**
+ * Тонкая прожилка посередине полос канта (зона B слоя): расстояние `d` от каждого пикселя тесьмы до края зоны (фаска 1 / √2),
+ * середина полосы — там, где `d` равно максимуму `M` в окне `reach` (окно шире полуширины полосы). Покрытие прожилки — `1…0` по
+ * `M − d` (полуширина ~`reach/12` px, край без лесенки); у обрывков тоньше 6 px (стыки воротника) прожилки нет.
+ */
+export function veinMask(layers: KitLayers, reach: number): Float32Array {
+  const hit = VEIN_CACHE.get(layers.zones);
+  if (hit && hit.reach === reach) return hit.mask;
+  const { width: w, height: h, zones } = layers;
+  const dist = new Float32Array(w * h);
+  for (let p = 0; p < w * h; p++) dist[p] = (zones[p * 4 + 2] ?? 0) > 128 ? 1e6 : 0;
+  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? 0 : (dist[y * w + x] ?? 0));
+  const SQ = Math.SQRT2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const p = y * w + x;
+      if ((dist[p] ?? 0) === 0) continue;
+      dist[p] = Math.min(dist[p] ?? 0, at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + SQ, at(x + 1, y - 1) + SQ);
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const p = y * w + x;
+      if ((dist[p] ?? 0) === 0) continue;
+      dist[p] = Math.min(dist[p] ?? 0, at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + SQ, at(x - 1, y + 1) + SQ);
+    }
+  }
+  const peak = maxFilter(maxFilter(dist, w, h, reach, true), w, h, reach, false);
+  const half = Math.max(0.75, reach / 12);
+  const mask = new Float32Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    const d = dist[p] ?? 0;
+    const m = peak[p] ?? 0;
+    if (d > 0 && m >= 3) mask[p] = Math.max(0, Math.min(1, half + 0.5 - (m - d)));
+  }
+  VEIN_CACHE.set(layers.zones, { reach, mask });
+  return mask;
+}
+
+/** Максимум в окне радиуса `r` вдоль строк (`horizontal`) или столбцов — один из двух проходов квадратного окна. */
+function maxFilter(src: Float32Array, w: number, h: number, r: number, horizontal: boolean): Float32Array {
+  const out = new Float32Array(w * h);
+  const [outer, inner] = horizontal ? [h, w] : [w, h];
+  for (let a = 0; a < outer; a++) {
+    for (let b = 0; b < inner; b++) {
+      let best = 0;
+      for (let k = Math.max(0, b - r); k <= Math.min(inner - 1, b + r); k++) best = Math.max(best, src[horizontal ? a * w + k : k * w + a] ?? 0);
+      out[horizontal ? a * w + b : b * w + a] = best;
+    }
+  }
+  return out;
+}
+
+/** Число и места звёзд окантовки подола: по `u` от 0.15 до 0.85, центр на `v = 0.98`. */
+export const HEM_STARS = Array.from({ length: 8 }, (_, k) => 0.15 + (0.7 * k) / 7);
+
+/** Звёзды окантовки подола (`v ∈ [0.96…1.0]`, `HEM_STARS`): стиль каждой звезды считается локально по ткани под ней (`markStyle`), чтобы на синей ленте `sash` звезда была платиновой (ТАБУ); на красном/бордовом — нет. */
+function hemStars(kit: ClubKit, deco: KitDeco, box: BodyBox, rimPx: number, front: boolean): PreparedMark[] {
+  if (deco.kant !== true || hasRed(kit)) return [];
+  const bw = 1 / box.sx;
+  const bh = 1 / box.sy;
+  return HEM_STARS.map((u) => prepareMark(box.x0 + bw * u, box.y0 + bh * 0.98, bh * 0.016, rimPx, false, markStyle(kit, { u, v: 0.98, r: 0.016, shield: false }, !front)));
 }
 
 // ---------- отделка призовых и вех (Э2К.16, 18, 19; код макета tools/mock-collection/kits.mjs) ----------
@@ -211,9 +292,10 @@ export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit
   const rim = Math.max(2, bw * 0.022);
   const gain = kit.pattern === 'chevron' ? 0.6 : 1;
   const rimPx = Math.max(1.5, bh * 0.006);
-  const marks = milestoneMarks(kit, deco, front).map((s) =>
-    prepareMark(box.x0 + bw * s.u, box.y0 + bh * s.v, bh * s.r, rimPx, s.shield, markStyle(kit, s, !front)),
-  );
+  const marks = [
+    ...milestoneMarks(kit, deco, front).map((s) => prepareMark(box.x0 + bw * s.u, box.y0 + bh * s.v, bh * s.r, rimPx, s.shield, markStyle(kit, s, !front))),
+    ...hemStars(kit, deco, box, rimPx, front),
+  ];
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;

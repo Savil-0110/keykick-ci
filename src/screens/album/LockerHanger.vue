@@ -27,6 +27,9 @@ watch(
   },
 );
 const popClass = computed(() => (props.staticMotion || popTick.value === 0 ? '' : popTick.value % 2 === 1 ? 'kit-pop-a' : 'kit-pop-b'));
+/** Моушн М15 (~0,7 с): упругий качок вешалки и шелковистый блик обновлённой формы на манекене. */
+const swingClass = computed(() => (props.staticMotion || popTick.value === 0 ? '' : popTick.value % 2 === 1 ? 'kit-swing-a' : 'kit-swing-b'));
+const sheenClass = computed(() => (props.staticMotion || popTick.value === 0 ? '' : popTick.value % 2 === 1 ? 'kit-sheen-a' : 'kit-sheen-b'));
 const scene = computed(() => artUrl('albumLockerIn'));
 /** Заплата стены: кусок той же сцены (200 px ниже), края растушёваны; `dy` — на сколько выше взят кусок. */
 const patch = (left: number, top: number, w: number, h: number, srcX: number, srcY: number, extra = ''): Record<string, string> => ({
@@ -63,6 +66,7 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
     />
     <div
       class="hg"
+      :class="swingClass"
       :style="{ left: `${cx - 80}px` }"
     >
       <HangerRig :rod-end="rodEnd" />
@@ -80,6 +84,12 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
             :label="t.hangerAlt.replace('{name}', name)"
             part="hang"
             crop
+          />
+          <i
+            v-if="!staticMotion"
+            class="m15-sheen"
+            :class="sheenClass"
+            aria-hidden="true"
           />
         </span>
       </span>
@@ -151,10 +161,11 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
 .lamp { position: absolute; top: 96px; width: 300px; height: 460px; z-index: 4; background: radial-gradient(ellipse 130px 150px at 150px 200px, rgb(255 200 140 / 0.18), transparent 100%); }
 /* затемнение низа шкафчика: слой по внутренности, края растушёваны со всех сторон */
 .dark { position: absolute; top: 440px; width: 140px; height: 100px; z-index: 4; background: linear-gradient(transparent, rgb(0 0 0 / 0.14)); mask-image: linear-gradient(90deg, transparent, #000 14% 86%, transparent), linear-gradient(transparent, #000 45% 80%, transparent); mask-composite: intersect; }
-.hg { position: absolute; top: 216px; width: 160px; height: 440px; z-index: 3; }
+.hg { position: absolute; top: 216px; width: 160px; height: 440px; z-index: 3; transform-origin: 80px 10px; }
 .item { position: absolute; inset: 0; display: block; filter: drop-shadow(-2px 3px 1px rgb(40 14 6 / 0.5)) drop-shadow(-8px 12px 9px rgb(40 14 6 / 0.32)); }
 .w2 { z-index: 2; }
-.part { position: absolute; display: block; isolation: isolate; }
+.part { position: absolute; display: block; isolation: isolate; overflow: hidden; }
+.m15-sheen { position: absolute; inset: -10% -40%; pointer-events: none; opacity: 0; background: linear-gradient(115deg, transparent 34%, rgb(255 255 255 / 0.44) 49%, rgb(255 248 228 / 0.54) 52%, transparent 66%); transform: translateX(-120%); }
 /* холст формы — по рамке спрайта, свет — SVG-фильтр `HangerRig` (у футболки и шорт свой, у гетр общий) */
 .part :deep(.shirt) { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; filter: none; }
 .part :deep(.f-shirt) { filter: url(#hgt-shirt); }
@@ -173,6 +184,10 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
 @media (prefers-reduced-motion: no-preference) {
   .part.kit-pop-a { animation: kit-pop-a 240ms var(--motion-ease-back, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
   .part.kit-pop-b { animation: kit-pop-b 240ms var(--motion-ease-back, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
+  .hg.kit-swing-a { animation: kit-swing-a 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .hg.kit-swing-b { animation: kit-swing-b 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .m15-sheen.kit-sheen-a { animation: kit-sheen-a 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .m15-sheen.kit-sheen-b { animation: kit-sheen-b 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
 }
 @keyframes kit-pop-a {
   0% { transform: scale(calc(1 - 0.04 * var(--motion-k, 1))); }
@@ -184,7 +199,11 @@ const part = (l: number, tp: number, w: number, h: number): Record<string, strin
   60% { transform: scale(calc(1 + 0.03 * var(--motion-k, 1))); }
   100% { transform: scale(1); }
 }
+@keyframes kit-swing-a { 0%, 100% { transform: rotate(0deg); } 22% { transform: rotate(calc(-3.6deg * var(--motion-k, 1))); } 52% { transform: rotate(calc(2.1deg * var(--motion-k, 1))); } 78% { transform: rotate(calc(-0.8deg * var(--motion-k, 1))); } }
+@keyframes kit-swing-b { 0%, 100% { transform: rotate(0deg); } 23% { transform: rotate(calc(-3.5deg * var(--motion-k, 1))); } 53% { transform: rotate(calc(2deg * var(--motion-k, 1))); } 79% { transform: rotate(calc(-0.7deg * var(--motion-k, 1))); } }
+@keyframes kit-sheen-a { 0% { opacity: 0; transform: translateX(-120%); } 20% { opacity: calc(0.85 * var(--motion-k, 1)); } 80% { opacity: calc(0.75 * var(--motion-k, 1)); } 100% { opacity: 0; transform: translateX(120%); } }
+@keyframes kit-sheen-b { 0% { opacity: 0; transform: translateX(-118%); } 22% { opacity: calc(0.84 * var(--motion-k, 1)); } 78% { opacity: calc(0.74 * var(--motion-k, 1)); } 100% { opacity: 0; transform: translateX(118%); } }
 @media (prefers-reduced-motion: reduce) {
-  .part.kit-pop-a, .part.kit-pop-b { animation: none; }
+  .part.kit-pop-a, .part.kit-pop-b, .hg.kit-swing-a, .hg.kit-swing-b, .m15-sheen.kit-sheen-a, .m15-sheen.kit-sheen-b { animation: none; }
 }
 </style>

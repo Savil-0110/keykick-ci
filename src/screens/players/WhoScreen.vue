@@ -65,7 +65,7 @@ async function pickPlayer(pid: string): Promise<void> {
 
 function startNew(): void {
   if (busy.value || !canAdd.value) return;
-  void router.push({ path: '/start', query: { step: 'club' } });
+  void router.push({ path: '/start', query: { step: 'club', create: '1', from: '/who' } });
 }
 
 function goBack(): void {

@@ -18,7 +18,8 @@ import {
   confettiParticles,
   sampleConfettiPiece,
 } from '../../src/app/result/confetti';
-import type { ResultView } from '../../src/engine/match';
+import { matchRead } from '../../src/app/match/finish';
+import { finishMatch, type MatchResult, type ResultView } from '../../src/engine/match';
 import { chainNext, cupPackShown, escChain, nextStep, READY_STEPS, rememberCupPack, STEP_PATH } from '../../src/app/result/chain';
 import { routes } from '../../src/app/router/routes';
 import type { Step } from '../../src/engine/day/chain';
@@ -112,6 +113,48 @@ describe('вид итога', () => {
     expect(goalLine({ kind: 'goals', n: 1 })).toBe('Ещё 1 гол — и победа');
     expect(goalLine({ kind: 'goals', n: 5 })).toBe('Ещё 5 голов — и победа');
     expect(goalLine(null)).toBe('');
+  });
+
+  it('К1 (074-Р1): сухая победа 96,5 % → missing to:2 («До ★★ — точность не ниже 97 %.»), soft 97,2 % → missing to:3 («До ★★★ — точность не ниже 97,5 %.»)', () => {
+    // Ловит: ложное «До ★★★» при ★ (сухая победа ниже 97 %) и округление 97,5 % до 98 %.
+    const makeRes = (correct: number, errors: number): MatchResult => ({
+      verdict: 'win',
+      score: { me: 3, opp: 0 },
+      total: { me: 3, opp: 0 },
+      penalty: { offered: false, scored: false },
+      half1: { me: 2, opp: 0 },
+      half2: { me: 1, opp: 0 },
+      extra: { me: 0, opp: 0 },
+      replay: null,
+      counted: true,
+      stats: { correct, errors, keyErrors: {}, fingerErrors: {}, startedAt: 0, lastAt: 60_000, intervals: [] },
+      play: { correct, errors, keyErrors: {}, fingerErrors: {}, startedAt: 0, lastAt: 60_000, intervals: [] },
+      presses: [],
+    });
+    const classic = finishMatch(matchRead(undefined), makeRes(965, 35), {
+      now: 1000,
+      day: '2026-12-24',
+      lessonId: 'ru.yard.vl-combos',
+      matchId: 'm-965',
+      maxErrors: 4,
+      twoStarPermille: 970,
+    });
+    expect(classic.view?.stars).toBe(1);
+    expect(classic.view?.missing).toEqual({ kind: 'accuracy', permille: 970, to: 2 });
+    expect(cardOf(classic.view!).note?.text).toBe('До ★★ — точность не ниже 97 %.');
+
+    const soft = finishMatch(matchRead(undefined), makeRes(972, 28), {
+      now: 2000,
+      day: '2026-12-24',
+      lessonId: 'ru.yard.vl-combos',
+      matchId: 'm-972',
+      maxErrors: null,
+      twoStarPermille: 0,
+      threeStarPermille: 975,
+    });
+    expect(soft.view?.stars).toBe(2);
+    expect(soft.view?.missing).toEqual({ kind: 'accuracy', permille: 975, to: 3 });
+    expect(cardOf(soft.view!).note?.text).toBe('До ★★★ — точность не ниже 97,5 %.');
   });
 
   it('К7 итог забирается один раз: второй заход (F5, повтор) — пусто, экран идёт в Дом', () => {

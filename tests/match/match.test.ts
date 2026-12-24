@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { courseLessons, dictionary, keymap } from '../course/yard';
 import { createRandom, randomInt } from '../../src/engine/random';
-import { attackRules, customSettings, idleMatch, methodSettings, replay, replayWithEffects, snapshotRules, starsOf, step } from '../../src/engine/match';
+import { attackRules, customSettings, idleMatch, methodSettings, presetRules, replay, replayWithEffects, snapshotRules, starsOf, step } from '../../src/engine/match';
 import type { Effect, KeyEvent, MatchEvent, MatchRules, MatchState, Outcome, PenaltyAnswer, RunningMatch, StartEvent } from '../../src/engine/match';
 import { expectedHit } from '../../src/engine/typing/typing';
 import type { CourseLesson } from '../../src/engine/plan/lesson';
@@ -136,23 +136,39 @@ describe('К27: исход атаки по ошибкам', () => {
     expect(attackRules({ goalMax: 1, concedeMin: 4, custom: true })).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000 });
   });
 
-  it('К13 (071-Т65-Р2) «По методике» берёт g/c урока: урок 17 — 2/5 и custom:false', () => {
+  it('К13 (071-Т65-Р2, 074-Р1) «По методике» берёт g/c урока: урок 17 (3 стр.) — 1/5 и custom:false', () => {
     // Ловит: сброс возвращает всегда 0/3 вместо порогов выбранного урока или оставляет признак ручной настройки.
     const lesson17 = courseLessons.find((l) => l.n === 17)!;
-    expect({ g: lesson17.g, c: lesson17.c }).toEqual({ g: 2, c: 5 });
-    expect(methodSettings(lesson17)).toEqual({ goalMax: 2, concedeMin: 5, custom: false });
+    expect({ g: lesson17.g, c: lesson17.c }).toEqual({ g: 1, c: 5 });
+    expect(methodSettings(lesson17)).toEqual({ goalMax: 1, concedeMin: 5, custom: false });
   });
 
-  it('К13 (071-Т65-Р2) ручная ступень ограничена 0…3 и 1…6, c строго больше g; входы не мутируются', () => {
-    // Ловит: ручная правка не ставит custom, выводит c за 6, допускает пересечение порогов или перезаписывает объект настроек родителя.
+  it('К13 (071-Т65-Р2, 074-Р1) ручная ступень ограничена 0…3 и 1…7, c строго больше g; входы не мутируются', () => {
+    // Ловит: ручная правка не ставит custom, выводит c за 7, допускает пересечение порогов или перезаписывает объект настроек родителя.
     const current = { goalMax: 0, concedeMin: 3, custom: false };
     const patch = { goalMax: 1, concedeMin: 4 };
-    expect(customSettings(current, patch)).toEqual({ goalMax: 1, concedeMin: 4, custom: true });
+    expect(customSettings(current, patch)).toEqual({ goalMax: 1, concedeMin: 4, custom: true, preset: 'custom' });
     expect(current).toEqual({ goalMax: 0, concedeMin: 3, custom: false });
     expect(patch).toEqual({ goalMax: 1, concedeMin: 4 });
-    expect(customSettings(current, { goalMax: 3 })).toEqual({ goalMax: 3, concedeMin: 4, custom: true });
-    expect(customSettings(current, { goalMax: 9, concedeMin: 99 })).toEqual({ goalMax: 3, concedeMin: 6, custom: true });
-    expect(customSettings(current, { goalMax: -2, concedeMin: -4 })).toEqual({ goalMax: 0, concedeMin: 1, custom: true });
+    expect(customSettings(current, { goalMax: 3 })).toEqual({ goalMax: 3, concedeMin: 4, custom: true, preset: 'custom' });
+    expect(customSettings(current, { goalMax: 9, concedeMin: 99 })).toEqual({ goalMax: 3, concedeMin: 7, custom: true, preset: 'custom' });
+    expect(customSettings(current, { goalMax: -2, concedeMin: -4 })).toEqual({ goalMax: 0, concedeMin: 1, custom: true, preset: 'custom' });
+  });
+
+  it('К1 (074-Р1) presetRules: 4 пресета строгости (classic, soft, strict, custom) для 1–5 строк', () => {
+    const cases: Array<{ lesson: { rows: number; g: number; c: number }; classic: [number, number]; soft: [number, number]; strict: [number, number] }> = [
+      { lesson: { rows: 1, g: 0, c: 3 }, classic: [0, 3], soft: [1, 4], strict: [0, 3] },
+      { lesson: { rows: 2, g: 1, c: 4 }, classic: [1, 4], soft: [2, 5], strict: [0, 3] },
+      { lesson: { rows: 3, g: 1, c: 5 }, classic: [1, 5], soft: [2, 6], strict: [1, 4] },
+      { lesson: { rows: 4, g: 2, c: 5 }, classic: [2, 5], soft: [3, 6], strict: [1, 5] },
+      { lesson: { rows: 5, g: 2, c: 6 }, classic: [2, 6], soft: [3, 7], strict: [1, 6] },
+    ];
+    for (const tc of cases) {
+      expect(presetRules(tc.lesson, undefined)).toEqual({ goalMax: tc.classic[0], concedeMin: tc.classic[1], custom: false, preset: 'classic' });
+      expect(presetRules(tc.lesson, { preset: 'soft' })).toEqual({ goalMax: tc.soft[0], concedeMin: tc.soft[1], custom: false, preset: 'soft' });
+      expect(presetRules(tc.lesson, { preset: 'strict' })).toEqual({ goalMax: tc.strict[0], concedeMin: tc.strict[1], custom: false, preset: 'strict' });
+      expect(presetRules(tc.lesson, { goalMax: 1, concedeMin: 4, custom: true })).toEqual({ goalMax: 1, concedeMin: 4, custom: true, preset: 'custom' });
+    }
   });
 
   it('К27: ошибки считаются по всей атаке (все её строки), а не по последней строке', () => {
@@ -316,10 +332,12 @@ describe('К27: исход атаки по ошибкам', () => {
       { kind: 'sound', sound: 'goal' },
       { kind: 'sound', sound: 'save' },
       { kind: 'sound', sound: 'concede' },
+      { kind: 'sound', sound: 'whistle' },
     ]);
     expect(b.effects.filter((e) => e.kind === 'fact' && e.fact.fact === 'attack').map((e) => e.kind === 'fact' && e.fact.fact === 'attack' && e.fact.outcome)).toEqual(['goal', 'save', 'concede']);
+    b.feed({ type: 'half2', t: b.t + 6000, source: 'pointer' });
     b.effects = [];
-    b.feed({ type: 'key', code: 'Numpad1', key: '1', t: b.t });
+    b.feed({ type: 'key', code: 'Numpad1', key: '1', t: b.t + 6050 });
     expect(b.effects).toEqual([{ kind: 'hint', hint: 'numpad' }]);
   });
 

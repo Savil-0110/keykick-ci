@@ -154,7 +154,7 @@ export function syllableBuild(
   weights: ReadonlyMap<string, number>,
   room: number,
 ): string[] | null {
-  const longs = pool.filter((w) => w.length >= 6 && w.length * 2 + 3 <= room);
+  const longs = pool.filter((w) => w.length >= 6 && w.length <= 10 && w.length * 2 + 3 <= room);
   if (longs.length === 0) return null;
   for (let i = 0; i < 6; i++) {
     const w = hardWord(rnd, longs, weights);

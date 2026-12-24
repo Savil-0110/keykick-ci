@@ -372,12 +372,12 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 .chipn { position: absolute; top: 182px; z-index: 5; }
 .chipv { position: absolute; top: 580px; z-index: 5; }
 /* строка бутсов — Э2К.11 (.ce-boots): все 4 пары (Момент 2); свои в цвете, неполученные силуэтами */
-.boots { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 10px; background: #1a1c45; }
-.lab { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #9fe3b8; }
-.bt { display: flex; align-items: center; gap: 4px; font: inherit; font-size: 11px; color: var(--text-muted); background: none; border: 0; padding: 2px 4px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.boots { flex: none; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 4px; padding: 5px 8px; border-radius: 10px; background: #1a1c45; max-width: 100%; box-sizing: border-box; }
+.lab { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #9fe3b8; flex-shrink: 0; }
+.bt { display: flex; align-items: center; gap: 3px; font: inherit; font-size: 10.5px; color: var(--text-muted); background: none; border: 0; padding: 2px 3px; border-radius: 8px; cursor: pointer; white-space: nowrap; min-width: 0; }
 .bt:disabled { cursor: default; }
 .bt:focus-visible { outline: 2px solid #7fdca2; outline-offset: 1px; }
-.bt img { height: 26px; width: auto; }
+.bt img { height: 22px; width: auto; flex-shrink: 0; }
 .bt i { font-style: normal; color: #d6d8e2; }
 .bt.on, .bt.on i { color: #7fdca2; font-weight: 800; }
 .bt.on img { filter: drop-shadow(0 0 6px #7fdca2); }

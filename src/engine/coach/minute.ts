@@ -59,15 +59,18 @@ export interface MinuteResult {
  */
 export function coachLesson(l: CourseLesson, keys: string, step = 0, dict?: Dictionary): CourseLesson {
   const phase = step % 3;
-  if (phase === 1) return { ...l, focus: keys, focusWeak: 0, material: 'combos', ladder: ['combos'], noWords: true, attacks: [l.rowWidth], rows: 1 };
+  const { recipe: _recipe, ...rest } = l;
+  void _recipe;
+  const base: CourseLesson = { ...rest, focus: keys, focusWeak: 0, attacks: [l.rowWidth], rows: 1 };
+  if (phase === 1) return { ...base, material: 'combos', ladder: ['combos'], noWords: true };
   if (phase === 2 && !l.noWords && dict) {
     const hard = [...keys];
     const fit = dict.words.filter((w) => w.length <= l.rowWidth && [...w].every((c) => l.keys.includes(c)) && hard.some((h) => w.includes(h)));
     if (fit.length >= 4) {
-      return { ...l, focus: keys, focusWeak: 0, material: 'words', ladder: ['words'], noWords: false, attacks: [l.rowWidth], rows: 1 };
+      return { ...base, material: 'words', ladder: ['words'], noWords: false };
     }
   }
-  return { ...l, focus: keys, focusWeak: 0, material: 'pairs', ladder: ['pairs'], noWords: true, attacks: [l.rowWidth], rows: 1 };
+  return { ...base, material: 'pairs', ladder: ['pairs'], noWords: true };
 }
 
 /** Трудные клавиши, что есть на раскладке урока: строчные, не больше `coach.keys`; остальных до числа минуте не хватает (`fresh`). */

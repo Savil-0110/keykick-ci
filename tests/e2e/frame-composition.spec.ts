@@ -174,7 +174,7 @@ for (const item of CUP_PLAYING) {
     await expect(frame.locator('.plate .row.next').nth(1)).toHaveText('дарыоводрадыполыплод')
     await expect(frame.locator('.status .lines')).toContainText(item.row)
     await expect(frame.locator('.kbh .key.target')).toHaveText('д')
-    await expectAssets(frame.locator('.scene > .sp'), ['keeper-ready.webp', 'keeper-ready-kit.webp'])
+    await expectAssets(frame.locator('.scene > .kb-keeper'), ['keeper-ready.webp', 'keeper-ready-kit.webp'])
     await expect(frame.getByRole('button', { name: ru.sound.openOn, exact: true })).toBeVisible()
   })
 }
@@ -255,7 +255,7 @@ test('К4.2 Э4.36: итог Штрафного сохраняет 2 из 5, п�
   await expect(frame.getByText('РЕКОРД · 2 ГОЛА', { exact: true })).toHaveCount(1)
   await expect(side.locator('.new')).toHaveText('Новый рекорд!')
   await expect(side.locator(':scope > small')).toHaveText('Раньше рекорда не было — теперь он твой: 2 из 5 · 0:48. Монет за игры на интерес нет — награда рекорд.')
-  expect(await actions(side)).toEqual(['Ещё раз осталось сегодня: 1 · Enter', 'На БазуEsc'])
+  expect(await actions(side)).toEqual(['Ещё разEnter', 'На БазуEsc'])
 })
 
 test('К4.2 Э4.24: итог Мини-футбола сохраняет 4:2 и знак 2 ПОБЕДЫ ПОДРЯД', async ({ page }) => {
@@ -268,7 +268,7 @@ test('К4.2 Э4.24: итог Мини-футбола сохраняет 4:2 и �
   await expect(over.locator('.rr svg text')).toHaveText('РЕКОРД · 2 ПОБЕДЫ ПОДРЯД')
   await expect(over.locator('.new')).toHaveText('Новый рекорд!')
   await expect(over.locator(':scope > small')).toHaveText('Раньше рекорда не было — теперь он твой. Монет за игры на интерес нет — награда рекорд.')
-  expect(await actions(over)).toEqual(['Ещё раз осталось сегодня: 1 · Enter', 'На БазуEsc'])
+  expect(await actions(over)).toEqual(['Ещё разEnter', 'На БазуEsc'])
 })
 
 for (const viewport of [{ width: 1920, height: 1080, code: 'Э4.38' }, { width: 1024, height: 640, code: 'Э4.39' }]) {
@@ -340,15 +340,13 @@ test('Момент 19 двусторонний футзал: обход блок
   await expect(field.locator('.defense-banner')).toHaveCount(0)
 })
 
-test('К4.2 Э6.107: битый Миша виден после прокрутки, а во вкладках только Саша', async ({ page }) => {
-  const frame = await openFrame(page, 'Э6.107', 'parent.broken', '#pa-players')
-  const players = frame.locator('#pa-players')
-  await expect(players).toBeInViewport()
-  await expect(players.locator('h2')).toHaveText('Игроки')
-  await expect(players.getByRole('status')).toHaveText('Миша — не открывается')
-  expect(await actions(players, 'button')).toEqual([
-    'Переименовать',
-    'Добавить игрока',
+test('К4.2 Э6.107: битый Миша виден в «Опасной зоне», а во вкладках только Саша', async ({ page }) => {
+  const frame = await openFrame(page, 'Э6.107', 'parent.broken', '#pa-danger')
+  const danger = frame.locator('#pa-danger')
+  await expect(danger).toBeInViewport()
+  await expect(danger.locator('h2')).toHaveText('Опасная зона')
+  await expect(danger.getByRole('status')).toHaveText('Миша — не открывается')
+  expect(await actions(danger, 'button')).toEqual([
     'Начать заново: Саша',
     'Загрузить файл',
     'Начать заново',

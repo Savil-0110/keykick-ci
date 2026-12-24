@@ -12,7 +12,7 @@ import { fill } from '../../app/home/texts';
 import { ru } from '../../i18n/ru';
 import KeyButton from '../kit/KeyButton.vue';
 
-const props = defineProps<{ bs: BracketScreen; narrow: boolean; hover: string; motion: KoRound | null; fieldH: number }>();
+const props = defineProps<{ bs: BracketScreen; narrow: boolean; hover: string; motion: KoRound | null; fieldH: number; loading?: boolean }>();
 defineEmits<{ play: []; hover: [name: string] }>();
 const t = ru.cup.screen;
 
@@ -205,9 +205,10 @@ const rectIds = computed(() => props.bs.pairs.map((p) => ({ p, ring: p.cls.inclu
       >
         <KeyButton
           quiet
+          :loading="loading"
           @click="$emit('play')"
         >
-          {{ bs.step.action }}
+          {{ loading ? ru.kit.going : bs.step.action }}
         </KeyButton>
       </div>
       <div
@@ -245,9 +246,10 @@ const rectIds = computed(() => props.bs.pairs.map((p) => ({ p, ring: p.cls.inclu
             primary
             md
             :sub="ru.kit.enter"
+            :loading="loading"
             @click="$emit('play')"
           >
-            {{ bs.step.action }}
+            {{ loading ? ru.kit.going : bs.step.action }}
           </KeyButton>
         </div>
       </div>

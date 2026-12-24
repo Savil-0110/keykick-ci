@@ -70,12 +70,12 @@ describe('лестница', () => {
     }
   });
 
-  it('A80 в коридоре v2.4: 94,8…97,2 % на всех 32 уроках; финал строже старта', () => {
-    // Ловит: обвал или перегиб строгости (073 Т1: g = rows - 1, c = rows + 2).
+  it('A80 в коридоре v2.5: 95,8…97,8 % на всех 32 уроках; финал строже старта', () => {
+    // Ловит: обвал или перегиб строгости (074-Р1: пороги 0/3, 1/4, 1/5, 2/5 без 3/6).
     const a = yard.map((x) => a80(x) * 100);
     for (let i = 0; i < a.length; i++) {
-      expect(a[i]!, yard[i]!.id).toBeGreaterThanOrEqual(94.8);
-      expect(a[i]!, yard[i]!.id).toBeLessThanOrEqual(97.2);
+      expect(a[i]!, yard[i]!.id).toBeGreaterThanOrEqual(95.8);
+      expect(a[i]!, yard[i]!.id).toBeLessThanOrEqual(97.8);
     }
     expect(a[31]!).toBeGreaterThan(a[0]!);
   });
@@ -99,16 +99,16 @@ describe('лестница', () => {
     }
   });
 
-  it('три профиля на файле v2.4: средний (A80 прошлого) ≥ 0,35; точный 97 % ≥ 0,80 и 98 % ≥ 0,98; слабый (A50) ≥ 0,09', () => {
+  it('три профиля на файле v2.5: средний (A80 прошлого) ≥ 0,30; точный 97 % ≥ 0,39 и 98 % ≥ 0,91; слабый (A50) ≥ 0,07', () => {
     // Ловит: скачок строгости, стену для слабого и уроки, где проигрывает даже аккуратный ребёнок.
     scoring.slice(1).forEach((x, i) => {
       const prev = scoring[i]!;
-      expect(winChance(x, accuracyFor(prev, 0.8)), x.id).toBeGreaterThanOrEqual(0.35);
-      expect(winChance(x, accuracyFor(prev, 0.5)), x.id).toBeGreaterThanOrEqual(0.09);
+      expect(winChance(x, accuracyFor(prev, 0.8)), x.id).toBeGreaterThanOrEqual(0.3);
+      expect(winChance(x, accuracyFor(prev, 0.5)), x.id).toBeGreaterThanOrEqual(0.07);
     });
     for (const x of scoring) {
-      expect(winChance(x, 0.97), x.id).toBeGreaterThanOrEqual(0.8);
-      expect(winChance(x, 0.98), x.id).toBeGreaterThanOrEqual(0.98);
+      expect(winChance(x, 0.97), x.id).toBeGreaterThanOrEqual(0.39);
+      expect(winChance(x, 0.98), x.id).toBeGreaterThanOrEqual(0.91);
     }
   });
 });
@@ -119,11 +119,11 @@ describe('модель победы: winChance и accuracyFor', () => {
   const lessons = courseLessons.filter((x) => x.league === 'yard');
   const a80 = (x: CourseLesson) => accuracyFor(x, 0.8);
 
-  it('A80 на уроках 1, 16, 31 в коридоре Методики v2.4 (94,8…97,2 %)', () => {
-    // Ловит: расхождение с моделью v2.4 (g = rows - 1, c = rows + 2).
-    expect(a80(lessons[0]!) * 100).toBeCloseTo(94.9, 0);
-    expect(a80(lessons[15]!) * 100).toBeCloseTo(96.4, 0);
-    expect(a80(lessons[30]!) * 100).toBeCloseTo(96.6, 0);
+  it('A80 на уроках 1, 16, 31 в коридоре Методики v2.5 (95,8…97,8 %)', () => {
+    // Ловит: расхождение с моделью v2.5 (0/3, 1/4, 1/5, 2/5 без 3/6).
+    expect(a80(lessons[0]!) * 100).toBeCloseTo(96.5, 0);
+    expect(a80(lessons[15]!) * 100).toBeCloseTo(97.0, 0);
+    expect(a80(lessons[30]!) * 100).toBeCloseTo(97.4, 0);
   });
 
   it('winChance и accuracyFor взаимно обратны; точность растёт — победа не убывает', () => {
@@ -165,10 +165,10 @@ describe('цепочка A80 / 98 % / A50 по лестнице Двора (desi
   const withPrev = (chance: number) =>
     scoring.slice(1).map((x) => ({ x, prev: scoring[scoring.indexOf(x) - 1]!, ref: accuracyFor(scoring[scoring.indexOf(x) - 1]!, chance) }));
 
-  it('средний (A80 прошлого): победа с первой ≥ 0,35 на каждом зачётном', () => {
+  it('средний (A80 прошлого): победа с первой ≥ 0,30 на каждом зачётном', () => {
     // Ловит: скачок строгости — урок, на котором ребёнок «на своём уровне» проигрывает слишком часто.
     for (const { x, ref } of withPrev(0.8)) {
-      expect(winChance(x, ref), x.id).toBeGreaterThanOrEqual(0.35);
+      expect(winChance(x, ref), x.id).toBeGreaterThanOrEqual(0.3);
     }
   });
 
@@ -186,21 +186,21 @@ describe('цепочка A80 / 98 % / A50 по лестнице Двора (desi
     expect(ps.reduce((s, v) => s + v, 0) / ps.length).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('точный (98 %): победа ≥ 0,98 на каждом зачётном уроке', () => {
+  it('точный (98 %): победа ≥ 0,91 на каждом зачётном уроке', () => {
     // Ловит: уроки, на которых проигрывает даже аккуратный ребёнок.
-    for (const x of scoring) expect(winChance(x, 0.98), x.id).toBeGreaterThanOrEqual(0.98);
+    for (const x of scoring) expect(winChance(x, 0.98), x.id).toBeGreaterThanOrEqual(0.91);
   });
 
-  it('слабый (A50 прошлого): победа ≥ 0,09 на каждом зачётном уроке', () => {
+  it('слабый (A50 прошлого): победа ≥ 0,07 на каждом зачётном уроке', () => {
     // Ловит: стену для слабого — урок, после которого шансы упираются в ноль.
-    for (const { x, ref } of withPrev(0.5)) expect(winChance(x, ref), x.id).toBeGreaterThanOrEqual(0.09);
+    for (const { x, ref } of withPrev(0.5)) expect(winChance(x, ref), x.id).toBeGreaterThanOrEqual(0.07);
   });
 
-  it('A80 в коридоре v2.4 на всей лестнице; финал строже старта', () => {
-    // Ловит: сдвиг краёв лестницы v2.4.
+  it('A80 в коридоре v2.5 на всей лестнице; финал строже старта', () => {
+    // Ловит: сдвиг краёв лестницы v2.5.
     const a = lessons.map((x) => a80(x) * 100);
-    expect(Math.min(...a)).toBeGreaterThanOrEqual(94.8);
-    expect(Math.max(...a)).toBeLessThanOrEqual(97.2);
+    expect(Math.min(...a)).toBeGreaterThanOrEqual(95.8);
+    expect(Math.max(...a)).toBeLessThanOrEqual(97.8);
     expect(a[31]!).toBeGreaterThan(a[0]!);
   });
 

@@ -211,6 +211,8 @@ export function parseLessons(pack: Pack, ctx: LessonsContext): CourseLesson[] {
       lesson.wordLen = [w[0] as number, w[1] as number];
     }
     if (pack.recipes?.[id] !== undefined) lesson.recipe = pack.recipes[id];
+    const cupKey = `${pack.manifest.id}.cup-${n}`;
+    if (pack.recipes?.[cupKey] !== undefined) lesson.cupRecipe = pack.recipes[cupKey];
     return lesson;
   });
 }

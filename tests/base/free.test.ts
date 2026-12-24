@@ -95,7 +95,7 @@ describe('К21 · Штрафной на экране (067 Т21)', () => {
   it('К21 рекорд со временем: первая серия пишет голы и секунды (рекорд и последняя игра), 0 монет', () => {
     const r = saver(baseDef.empty());
     const end = finishFree(r.sections, r.save, 4, 21, 'f1', day);
-    expect(end).toMatchObject({ score: 4, record: 'first', best: 4, t: 21, bestT: 21, prevT: 0, left: 1, unsaved: false });
+    expect(end).toMatchObject({ score: 4, record: 'first', best: 4, t: 21, bestT: 21, prevT: 0, unsaved: false });
     const b = r.saved[0] as Base;
     expect(b.records.free).toEqual({ n: 4, t: 21, day });
     expect(b.lastN.free).toEqual({ n: 4, t: 21 });

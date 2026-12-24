@@ -399,6 +399,10 @@ export interface PenaltyOpts {
   letters?: string;
   /** Недавно показанные id (анти-повтор даже после промаха/пропуска). */
   recent?: readonly string[];
+  /** Предыдущий вид ответа пенальти: по возможности чередуем `answer.kind`, чтобы подряд не шёл один и тот же ввод (Момент 6 ч. 2). */
+  prevKind?: TaskAnswer['kind'];
+  /** Резервный генератор задачи (`gen.ts`), когда весь авторский пул по классу уже решён (Момент 6 ч. 3). */
+  fallback?: (grade: number | null, seed: number) => Task;
 }
 
 /**
@@ -433,13 +437,18 @@ export function pickPenaltyTask(
   const recent = opts.recent ?? [];
   const grade = opts.grade === undefined ? null : opts.grade;
   const known = tasks.filter((t) => t.verified && PENALTY_KINDS.includes(t.answer.kind));
-  if (known.length === 0) throw new Error('pickPenaltyTask: no verified tasks');
+  const penaltySeed = (matchSeed ^ PENALTY_SALT) >>> 0;
+  if (known.length === 0) {
+    if (opts.fallback !== undefined) return opts.fallback(grade, penaltySeed);
+    throw new Error('pickPenaltyTask: no verified tasks');
+  }
   const byLetters = opts.letters === undefined ? known : known.filter((t) => lettersOk(t, opts.letters));
   const eligible = byLetters.length > 0 ? byLetters : known;
   const recentSet = new Set(recent);
   const notRecent = eligible.filter((t) => !recentSet.has(t.id));
   const poolBase = notRecent.length > 0 ? notRecent : eligible;
   const done = new Set(solved);
+  let exhausted = false;
   const pickPool = (): Task[] => {
     const strict = poolBase.filter((t) => inGradeCorridor(t, grade));
     const strictFresh = strict.filter((t) => !done.has(t.id));
@@ -448,12 +457,20 @@ export function pickPenaltyTask(
     if (wideFresh.length > 0) return wideFresh;
     const upToFresh = poolBase.filter((t) => gradeOk(t, grade) && !done.has(t.id));
     if (upToFresh.length > 0) return upToFresh;
+    exhausted = true;
     if (strict.length > 0) return strict;
     const wide = poolBase.filter((t) => inGradeCorridor(t, grade, 1));
     return wide.length > 0 ? wide : poolBase;
   };
   const pool = pickPool();
+  if (exhausted && opts.fallback !== undefined) return opts.fallback(grade, penaltySeed);
   const level = penaltyLevel(lessonNo);
   const sameLevel = pool.filter((t) => t.level === level);
-  return pick(createRandom((matchSeed ^ PENALTY_SALT) >>> 0), sameLevel.length > 0 ? sameLevel : pool);
+  const byLevel = sameLevel.length > 0 ? sameLevel : pool;
+  const lastRecentId = recent.length > 0 ? recent[recent.length - 1] : undefined;
+  const prevKind = opts.prevKind ?? (lastRecentId === undefined ? undefined : tasks.find((t) => t.id === lastRecentId)?.answer.kind);
+  const rotated = prevKind === undefined ? byLevel : byLevel.filter((t) => t.answer.kind !== prevKind);
+  const poolRotated = prevKind === undefined ? pool : pool.filter((t) => t.answer.kind !== prevKind);
+  const finalPool = rotated.length > 0 ? rotated : (poolRotated.length > 0 ? poolRotated : byLevel);
+  return pick(createRandom(penaltySeed), finalPool);
 }

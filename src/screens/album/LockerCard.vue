@@ -1,17 +1,18 @@
 <script setup lang="ts">
 /**
- * Карточка стенда Раздевалки (067 Т13; Э2К.11, 18): форма с шортами и гетрами (у призовой — одна футболка), имя («???», пока ничего не собрано),
- * подпись состояния. Кнопки «Надеть» и «Рассмотреть» — только у карточки в фокусе (`focus`); у остальных — подпись («3 из 3 ✓», «N из 3»,
- * «есть ✓», «ещё нет») или метка «На тебе». Карточка сама ничего не пишет: выбор, «Надеть» и «Рассмотреть» уходят экрану.
+ * Карточка стенда Раздевалки (067 Т13; 074 Т3, Момент 3; Э2К.11–18): форма с шортами и гетрами (у призовой — одна футболка), имя («???», пока ничего не собрано),
+ * подпись состояния. В фокусе на ненадетой собранной (`wearable`) в поток `.foot` встаёт однострочная кнопка «Надеть ↵» (`24 px`), а в левом верхнем углу —
+ * круглая лупа «Рассмотреть» (`22×22 px`); на надетой (`worn`) в фокусе — тёмный чип `KitChip sm` «Крупно ›» (`Enter` открывает `KitView`).
  */
 import ShirtView from '../../components/club/ShirtView.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
+import KitChip from '../../components/kit/KitChip.vue';
 import KitTag from '../../components/kit/KitTag.vue';
 import StarText from '../../components/kit/StarText.vue';
 import type { ClubKit } from '../../engine/club/section';
 import { ru } from '../../i18n/ru';
 
-defineProps<{
+const props = defineProps<{
   kit: ClubKit;
   /** Имя для читалки экрана; видимое имя — `title`. */
   label: string;
@@ -32,12 +33,17 @@ defineProps<{
   canView: boolean;
   editable: boolean;
 }>();
-defineEmits<{ pick: []; wear: []; view: [] }>();
+const emit = defineEmits<{ pick: []; wear: []; view: [] }>();
 const t = ru.album.locker;
 const ghost = (on: boolean | undefined): { ghost: boolean } => ({ ghost: !on });
 /** Единая болванка для несобранных частей под `.ghost` (`brightness(0)`): все силуэты делят общий кэш перекраски. */
 const GHOST_KIT: ClubKit = { body: '#1a1a1a', sleeves: '#1a1a1a', trim: '#1a1a1a', pattern: 'solid' };
 const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GHOST_KIT);
+
+function onEnter(): void {
+  if (props.state === 'wearable' && props.editable) emit('wear');
+  else if (props.state === 'worn' && props.canView) emit('view');
+}
 </script>
 
 <template>
@@ -47,8 +53,18 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
     tabindex="0"
     @focusin="$emit('pick')"
     @click="$emit('pick')"
-    @keydown.enter.self.prevent="state === 'wearable' && editable && $emit('wear')"
+    @keydown.enter.self.prevent="onEnter"
   >
+    <button
+      v-if="focus && state === 'wearable' && canView"
+      type="button"
+      class="zoom"
+      :aria-label="t.view"
+      :title="t.view"
+      @click.stop="$emit('view')"
+    >
+      <span aria-hidden="true">🔍</span>
+    </button>
     <i
       v-if="foil && have.some(Boolean)"
       class="foilt"
@@ -108,42 +124,41 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
       :text="why"
       :size="13"
     /></small>
+    <span
+      v-if="focus && state === 'worn' && canView"
+      class="foot"
+    >
+      <KitChip
+        sm
+        class="view-chip"
+        @click.stop="$emit('view')"
+      >{{ t.viewShort }}</KitChip>
+    </span>
     <KitTag
-      v-if="state === 'worn'"
+      v-else-if="state === 'worn'"
       kind="ok"
     >
       {{ t.worn }}
     </KitTag>
     <span
-      v-else
+      v-else-if="focus && state === 'wearable'"
       class="foot"
-      :class="{ ok: state !== 'locked' }"
-    >{{ foot }}</span>
-    <div
-      v-if="focus && (more || state === 'wearable' || canView)"
-      class="acts"
     >
-      <small
-        v-if="more"
-        class="more"
-      >{{ more }}</small>
       <KeyButton
-        v-if="state === 'wearable'"
         md
-        sub="Enter"
+        class="wear-btn"
+        :aria-label="t.wearAria"
         :state="editable ? undefined : 'off'"
         @click.stop="$emit('wear')"
       >
-        {{ ru.album.pack.wear }}
+        {{ t.wearShort }}
       </KeyButton>
-      <KeyButton
-        v-if="canView"
-        md
-        @click.stop="$emit('view')"
-      >
-        {{ t.view }}
-      </KeyButton>
-    </div>
+    </span>
+    <span
+      v-else
+      class="foot"
+      :class="{ ok: state !== 'locked', muted: focus && state === 'locked' && Boolean(more) }"
+    >{{ focus && state === 'locked' && more ? more : foot }}</span>
   </li>
 </template>
 
@@ -171,14 +186,21 @@ const kitOf = (kit: ClubKit, on: boolean | undefined): ClubKit => (on ? kit : GH
 .sh :deep(.shirt) { height: 27px; width: auto; }
 .so :deep(.shirt) { height: 29px; width: auto; }
 .pic :deep(.shirt) { height: 50px; width: auto; }
+.kc.prize .pic, .kc.prize .pic :deep(.shirt) { height: 46px; }
 /* нет части — тёмный силуэт без рисунка (Э2К.11: «???» ничего не выдаёт) */
 .ghost { filter: brightness(0) invert(0.27) sepia(1) hue-rotate(190deg) saturate(2.2); }
-.foot { flex: none; margin-top: auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 24px; font-size: 11px; font-weight: 800; color: #e8e6fa; }
+/* впотоковая нижняя строка .foot (Момент 3): 24 px высота, 0 px перекрытия и 0 px скачка сетки */
+.foot { flex: none; margin-top: auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; height: 24px; min-height: 24px; font-size: 11px; font-weight: 800; color: #e8e6fa; }
 .foot.ok { color: #7fdca2; }
-.kc.prize .foot { min-height: 22px; }
-/* кнопки действий поверх низа карточки (Момент 1): 0 px вертикального скачка сетки и без вылезания за края */
-.acts { position: absolute; left: 2px; right: 2px; bottom: 2px; z-index: 4; display: flex; flex-direction: column; gap: 2px; padding: 3px 2px 2px; border-radius: 7px; background: rgb(17 19 45 / 0.94); }
-.more { font-size: 10px; line-height: 1.15; color: var(--text-muted); }
-.acts :deep(button) { width: 100%; margin: 0; min-width: 0; padding: 2px 3px; font-size: 10px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.foot.muted { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+/* вес селектора выше .key-btn.md:not(.primary) — компактная однострочная кнопка-клавиша «Надеть ↵» в потоке */
+.kc .foot :deep(.key-btn.wear-btn.md) { flex-direction: row; width: 100%; min-width: 0; height: 24px; min-height: 24px; padding: 0 5px; border-radius: 7px; font-size: 11px; line-height: 1; white-space: nowrap; box-shadow: 0 2px 0 #9fb58a, 0 3px 6px rgb(0 0 0 / 0.25); }
+.kc .foot :deep(.kb-chip.view-chip.sm) { height: 22px; padding: 0 8px; font-size: 11px; line-height: 1; }
+/* круглая кнопка-лупа 22×22 px в левом верхнем углу выбранной ненадетой карточки (Момент 3) */
+.zoom { position: absolute; top: 3px; left: 3px; z-index: 4; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 1.5px solid rgb(184 202 246 / 0.65); background: rgb(17 19 45 / 0.92); color: #fff; font-size: 11px; line-height: 1; display: grid; place-items: center; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+@media (hover: hover) {
+  .zoom:hover { background: rgb(42 46 112 / 0.96); border-color: #fff; box-shadow: 0 0 10px 1px rgb(255 246 224 / 0.35); }
+}
+.zoom:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .kc :deep(.kb-tag) { align-self: center; margin-top: auto; margin-bottom: 4px; }
 </style>

@@ -51,7 +51,8 @@ import { useMatchWarmup } from '../../app/day/useMatchWarmup';
 import Warmup from '../../components/day/Warmup.vue';
 import { matchIdOf } from '../../engine/journal';
 import { seeHandsHelp } from '../../app/match/handsHelp';
-import { isComeback, type HalfTwoSource, type MatchSave, type RunningMatch } from '../../engine/match';
+import { isComeback, presetOf, type HalfTwoSource, type MatchSave, type RunningMatch } from '../../engine/match';
+import { matchDef } from '../../engine/match/section';
 import { ru } from '../../i18n/ru';
 import BreakLearn from './BreakLearn.vue';
 import ComebackBanner from './ComebackBanner.vue';
@@ -80,7 +81,10 @@ const player = computed(() => (session.player.value.kind === 'ok' ? session.play
 const sec = <T,>(def: { name: string; empty(): T }): T => (player.value?.env.sections[def.name]?.data as T | undefined) ?? def.empty();
 const club = computed<Club>(() => sec(clubDef));
 /** Надетая форма и её отделка (072 Т2, 3.4): матч играет в ней, а не в палитре клуба. */
-const worn = computed(() => wornLook(sec(albumDef), club.value.kit, starsTotal(sec(ruCourseDef))));
+const totalStars = computed(() => starsTotal(sec(ruCourseDef)));
+const worn = computed(() => wornLook(sec(albumDef), club.value.kit, totalStars.value));
+/** Пресет строгости игрока для цели ★★★ на карточке вступления (074-Р3, Момент 24 ч. 2). */
+const matchPreset = computed(() => presetOf(sec(matchDef)));
 /** Купленное в Лавке улучшение «анимация гола на табло» (072 Т39 Момент 4). */
 const hasGoalAnim = computed(() => sec(shopDef).bought.includes('goal-anim'));
 
@@ -358,6 +362,8 @@ const matchSound = computed(() => matchSoundScene({
         :lit="started ? [] : litCodes(newKeys, state.keymap, state.layout)"
         :ball="shown.shout === null && !flow"
         :intro="!started"
+        :sparks="totalStars >= 60 && !warm.open.value && frame?.warm === undefined && overlay === 'none'"
+        :sparks-muted="!soundOn"
         :hide-keyboard="overlay === 'help'"
         :static-motion="frame !== undefined"
         @help="act('help')"
@@ -392,7 +398,7 @@ const matchSound = computed(() => matchSoundScene({
         @home="router.push('/home')"
       />
       <p
-        v-if="cupInfo && started"
+        v-if="cupInfo && started && !flow"
         class="cupban"
       >
         <template v-if="sv">
@@ -415,6 +421,7 @@ const matchSound = computed(() => matchSoundScene({
         :after="learn.after.value"
         :covered="warm.open.value || frame?.warm !== undefined"
         :static-motion="frame !== undefined"
+        :preset="matchPreset"
         @act="act"
         @start="start"
         @second="secondHalf"

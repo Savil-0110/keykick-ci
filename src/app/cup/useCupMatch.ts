@@ -4,11 +4,11 @@
  */
 import { shallowRef, type ComputedRef } from 'vue';
 import type { Router } from 'vue-router';
-import { cupDef, weakFingerKeys, type Cup, type RoundKey, type SeriesResult } from '../../engine/cup';
+import { cupDef, cupLesson, weakFingerKeys, type Cup, type RoundKey, type SeriesResult } from '../../engine/cup';
 import { formDef } from '../../engine/form/section';
 import { storyDef, type Story } from '../../engine/story';
 import { matchIdOf } from '../../engine/journal';
-import { methodSettings } from '../../engine/match';
+import { presetRules } from '../../engine/match';
 import { matchDef } from '../../engine/match/section';
 import type { CourseLesson } from '../../engine/plan/lesson';
 import { matchJournal } from '../journal/app';
@@ -71,8 +71,8 @@ export function useCupMatch(o: {
     if (!o.frame && playableRound(view.next, true) !== r) return toHome();
     const item = view.path.find((x) => x.round === r);
     const savedRules = sec(matchDef);
-    const anchorLesson = item === undefined ? undefined : lessons.find((l) => l.n === item.flag);
-    const cupRules = o.frame || savedRules.custom || anchorLesson === undefined ? savedRules : methodSettings(anchorLesson);
+    const cupTarget = item === undefined ? null : cupLesson(item.flag, lessons, sec(formDef));
+    const cupRules = o.frame || cupTarget === null ? savedRules : presetRules(cupTarget, savedRules);
     const built = item === undefined ? null : cupStart(r, item.flag, lessons, sec(formDef), o.frame?.seed ?? t0 % 2147483647, dictionaryOf(), cupRules);
     if (built === null) return toHome();
     const next = cupMatchInfo(view, r, weakFingerKeys(sec(formDef), [...built.lesson.keys]));

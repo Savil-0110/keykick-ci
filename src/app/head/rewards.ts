@@ -1,6 +1,6 @@
 /**
- * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6): из `milestonesView` собирает
- * сетку 3×3 (7 вех звёзд, затем 2 вехи болельщиков), данные инспектора 1:1 для любой выбранной карточки,
+ * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6; 074 Т3, Момент 13): из `milestonesView` собирает
+ * сетку 4×3 (10 карточек: 7 вех звёзд и `15 ★ · Золотой стадион` после `10 ★`, затем 2 вехи болельщиков), данные инспектора 1:1 для любой выбранной карточки,
  * защиту от петли `Esc` (`safeAwardsFrom`) и мягкий редирект старых ссылок `?win=stars|fans`.
  */
 import type { LocationQueryRaw } from 'vue-router';
@@ -49,6 +49,8 @@ export interface Showcase {
   num: string;
   left: string;
   note: string;
+  /** Живой список для инспектора (`15 ★ · Золотой стадион`: 10 ступеней с отметкой позолоты); у прочих нет. */
+  list?: { name: string; done: boolean }[];
 }
 
 export interface RewardTile {
@@ -127,14 +129,53 @@ const FAN_THUMB: Record<FanStepId, Thumb> = {
   sector: { kind: 'art', art: 'shopYardWhole', sq: 'shopYardWholeSq', repaint: true },
 };
 
+/** Превью «Золотого стадиона»: слои золотых ступеней Карты (`e2b-gold-*.webp`) — старшая позолоченная, до первой — первая. */
+const GOLD_ART: readonly ArtKey[] = ['mapGold1', 'mapGold2', 'mapGold3', 'mapGold4', 'mapGold5', 'mapGold6', 'mapGold7', 'mapGold8', 'mapGold9', 'mapGold10'];
+export const goldThumb = (ms: MilestonesView): Thumb => {
+  const top = ms.gold.steps.reduce((a, s) => (s.gold ? s.k : a), 1);
+  return { kind: 'art', art: GOLD_ART[top - 1] ?? 'mapGold1' };
+};
+
 const pct = (n: number, to: number): number => (to > 0 ? Math.max(0, Math.min(100, Math.round((n / to) * 100))) : 100);
 
-/** Индекс карточки по умолчанию для выбранной вкладки: ближайшая неоткрытая веха или последняя открытая, если все получены. */
+/** Карточка `15 ★ · Золотой стадион` (074 Т3, Момент 13): статус «золотых: K из 10» и живой список ступеней в инспекторе. */
+export function goldTile(ms: MilestonesView, stepName: (id: string) => string): RewardTile {
+  const g = ms.gold;
+  const x = t.gold;
+  const vars = { k: g.n, all: g.of, from: g.from };
+  const thumb = goldThumb(ms);
+  const left = Math.max(0, g.from - ms.stars.n);
+  return {
+    id: 'gold',
+    scale: 'stars',
+    badge: String(g.from),
+    name: x.name,
+    where: x.where,
+    foot: g.open ? fill(x.foot, vars) : fill(t.starLeft, { n: left }),
+    mode: g.open ? 'done' : 'locked',
+    thumb,
+    detail: {
+      scale: 'stars',
+      lab: g.open ? t.lab.got : t.lab.starsLocked,
+      thumb,
+      title: x.title,
+      sub: x.sub,
+      pct: g.open ? pct(g.n, g.of) : pct(ms.stars.n, g.from),
+      num: g.open ? fill(x.num, vars) : fill(t.starNum, { n: ms.stars.n, to: g.from, left }),
+      left: !g.open ? fill(x.foot, vars) : g.n >= g.of ? x.all : fill(x.left, { n: g.of - g.n }),
+      note: fill(x.note, vars),
+      list: g.steps.map((s) => ({ name: s.id === null ? x.last : stepName(s.id), done: s.gold })),
+    },
+  };
+}
+
+/** Индекс карточки по умолчанию для вкладки: ближайшая неоткрытая веха или последняя открытая; сетка `4×3` (074 Т3): `10 ★`, `15 ★ · Золотой стадион`, дальше вехи. */
 export function defaultSelectedIndex(ms: MilestonesView, tab: RewardTab): number {
-  const starsLen = ms.stars.steps.length;
+  const starsLen = ms.stars.steps.length + 1;
+  const at = (k: number): number => (k >= 1 ? k + 1 : k);
   if (tab === 'stars') {
     const idx = ms.stars.next ? ms.stars.steps.findIndex((s) => s.id === ms.stars.next?.id) : -1;
-    return idx >= 0 ? idx : Math.max(0, starsLen - 1);
+    return idx >= 0 ? at(idx) : Math.max(0, starsLen - 1);
   }
   const idx = ms.fans.next ? ms.fans.steps.findIndex((s) => s.id === ms.fans.next?.id) : -1;
   return starsLen + (idx >= 0 ? idx : Math.max(0, ms.fans.steps.length - 1));
@@ -191,7 +232,7 @@ function fanDetail(ms: MilestonesView, step: FanStep, vars: Record<string, strin
   };
 }
 
-export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string): RewardsVm {
+export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string, stepName: (id: string) => string = (id) => id): RewardsVm {
   const last = ms.fans.steps[ms.fans.steps.length - 1];
   const sector = ms.fans.steps.find((s) => s.id === 'sector');
   const vars = { club, total: numNb(last?.fans ?? 0), need: sector?.needStars ?? 0 };
@@ -232,7 +273,8 @@ export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string): Rew
     };
   });
 
-  const tiles = [...starTiles, ...fanTiles];
+  const [chest, ...restStars] = starTiles;
+  const tiles = [...(chest ? [chest] : []), goldTile(ms, stepName), ...restStars, ...fanTiles];
   const defaultIndex = defaultSelectedIndex(ms, tab);
   const showcase = tiles[defaultIndex]!.detail;
   return { showcase, defaultIndex, tiles, cup: ms.stadiumFull, allStars: ms.stars.steps.length };

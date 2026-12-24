@@ -31,47 +31,47 @@ const STAGES = [
 // [ступень, Т/К, потолок, атаки, строк, g, c, разминка, особое]
 type Row = [number, string, string, number[], number, number, number, number, Record<string, unknown>?];
 const ROWS: Row[] = [
-  [1, 'T', 'letters', [19, 19, 21, 22], 1, 0, 3, 44, { trap: true }],
-  [1, '', 'pairs', [23, 23, 23, 24], 1, 0, 3, 34],
-  [2, 'T', 'pairs', [21, 22, 22, 23], 1, 0, 3, 45],
-  [2, '', 'combos', [39, 39, 39, 45], 2, 1, 4, 41],
-  [2, '', 'words', [57, 55, 55, 53], 2, 1, 4, 43],
-  [3, 'T', 'pairs', [22, 22, 23, 23], 1, 0, 3, 46],
-  [3, '', 'combos', [41, 41, 41, 45], 2, 1, 4, 41],
-  [3, '', 'words', [49, 51, 51, 53], 2, 1, 4, 48],
-  [3, '', 'words', [74, 70, 73, 76], 3, 2, 5, 48, { focus: 'авлд' }],
-  [4, 'T', 'pairs', [22, 22, 23, 25], 1, 0, 3, 47],
-  [4, '', 'words', [45, 45, 49, 53], 2, 1, 4, 46],
-  [4, '', 'combos', [49, 49, 49, 54], 2, 1, 4, 48, { focus: 'фж' }],
-  [4, '', 'words', [80, 80, 81], 3, 2, 5, 52, { ladder: ['pairs', 'combos', 'words'] }],
-  [4, 'K', 'words', [105, 105, 104], 4, 3, 6, 51, { focus: 'фываолдж', ladder: ['pairs', 'combos', 'words'] }],
-  [5, 'T', 'pairs', [51, 53, 54], 2, 1, 4, 51, { ladder: ['letters', 'pairs', 'pairs'] }],
-  [5, '', 'words', [55, 51, 55, 52], 2, 1, 4, 54],
-  [5, '', 'words', [89, 89, 84], 3, 2, 5, 46, { ladder: ['pairs', 'combos', 'words'] }],
-  [5, '', 'words', [111, 109, 108], 4, 3, 6, 56, { ladder: ['pairs', 'combos', 'words'] }],
-  [6, 'T', 'combos', [49, 49, 49], 2, 1, 4, 54, { focus: 'эж', ladder: ['pairs', 'combos', 'combos'] }],
-  [6, '', 'combos', [84, 77, 85], 3, 2, 5, 49, { focus: 'э', ladder: ['pairs', 'combos', 'combos'] }],
-  [6, 'K', 'words', [109, 115, 105], 4, 3, 6, 57, { focus: 'э', ladder: ['pairs', 'combos', 'words'] }],
-  [7, '', 'words', [84, 77, 76], 3, 2, 5, 48, { wordLen: [1, 4], ladder: ['pairs', 'combos', 'words'] }],
-  [7, '', 'words', [82, 84, 85], 3, 2, 5, 49, { wordLen: [5, 10], ladder: ['pairs', 'combos', 'words'] }],
-  [7, '', 'words', [113, 109, 116], 4, 3, 6, 51, { ladder: ['pairs', 'combos', 'words'] }],
-  [8, '', 'words', [86, 86, 89], 3, 2, 5, 54, { focusWeak: 3, ladder: ['pairs', 'combos', 'words'] }],
-  [8, '', 'words', [59, 55, 57], 2, 1, 4, 56, { focusWeak: 3, ladder: ['pairs', 'combos', 'words'] }],
-  [9, 'T', 'phrases', [64, 61, 50], 3, 2, 5, 44, { ladder: ['combos', 'words', 'phrases'] }],
-  [9, '', 'phrases', [81, 86, 86], 3, 2, 5, 48, { ladder: ['combos', 'words', 'phrases'] }],
-  [9, '', 'phrases', [117, 115, 114], 4, 3, 6, 58, { ladder: ['combos', 'words', 'phrases'] }],
-  [9, '', 'combos', [51, 51, 51], 2, 1, 4, 36, { focus: 'фжэпр', focusWeak: 3, noWords: true, ladder: ['pairs', 'combos', 'combos'] }],
-  [10, '', 'phrases', [84, 86, 81], 3, 2, 5, 53, { chants: true, ladder: ['combos', 'words', 'phrases'] }],
-  [10, '', 'phrases', [119, 117, 117], 4, 3, 6, 56, { chants: true, ladder: ['combos', 'words', 'phrases'] }],
+  [1, 'T', 'letters', [29, 27, 28], 1, 0, 3, 44, { trap: true }],
+  [1, '', 'pairs', [29, 29, 27], 1, 0, 3, 40, { ladder: ['pairs', 'pairs', 'pairs'] }],
+  [2, 'T', 'pairs', [28, 28, 28], 1, 0, 3, 45, { ladder: ['pairs', 'pairs', 'pairs'] }],
+  [2, '', 'combos', [51, 54, 55], 3, 1, 5, 41, { ladder: ['combos', 'combos', 'combos'] }],
+  [2, '', 'words', [77, 77, 78], 3, 1, 5, 43, { ladder: ['words', 'words', 'words'] }],
+  [3, 'T', 'pairs', [27, 27, 29], 1, 0, 3, 46, { ladder: ['pairs', 'pairs', 'pairs'] }],
+  [3, '', 'combos', [56, 56, 58], 3, 1, 5, 41, { ladder: ['combos', 'combos', 'combos'] }],
+  [3, '', 'words', [64, 75, 70], 3, 1, 5, 48, { ladder: ['words', 'words', 'words'] }],
+  [3, '', 'words', [99, 99, 99], 4, 2, 5, 43, { focus: 'авлд', ladder: ['words', 'words', 'words'] }],
+  [4, 'T', 'pairs', [28, 28, 28], 1, 0, 3, 47, { ladder: ['pairs', 'pairs', 'pairs'] }],
+  [4, '', 'words', [66, 64, 63], 3, 1, 5, 46, { ladder: ['words', 'words', 'words'] }],
+  [4, '', 'combos', [64, 64, 79], 3, 1, 5, 48, { focus: 'фж', ladder: ['combos', 'combos', 'combos'] }],
+  [4, '', 'words', [80, 80, 81], 3, 1, 5, 52],
+  [4, 'K', 'words', [105, 105, 104], 4, 2, 5, 51, { focus: 'фываолдж' }],
+  [5, 'T', 'pairs', [51, 53, 54], 2, 1, 4, 51],
+  [5, '', 'words', [73, 70, 72], 3, 1, 5, 54, { ladder: ['words', 'words', 'words'] }],
+  [5, '', 'words', [89, 89, 84], 3, 1, 5, 46],
+  [5, '', 'words', [111, 109, 108], 4, 2, 5, 56],
+  [6, 'T', 'combos', [49, 49, 49], 2, 1, 4, 54, { focus: 'эж' }],
+  [6, '', 'combos', [84, 77, 85], 3, 1, 5, 49, { focus: 'э' }],
+  [6, 'K', 'words', [109, 115, 105], 4, 2, 5, 57, { focus: 'э' }],
+  [7, '', 'words', [84, 77, 76], 3, 1, 5, 48, { wordLen: [1, 4] }],
+  [7, '', 'words', [82, 84, 85], 3, 1, 5, 49, { wordLen: [5, 10] }],
+  [7, '', 'words', [113, 109, 116], 4, 2, 5, 51],
+  [8, '', 'words', [86, 86, 89], 3, 1, 5, 54, { focusWeak: 3 }],
+  [8, '', 'words', [59, 55, 57], 2, 1, 4, 56, { focusWeak: 3 }],
+  [9, 'T', 'phrases', [64, 61, 50], 3, 1, 5, 44],
+  [9, '', 'phrases', [81, 86, 86], 3, 1, 5, 48],
+  [9, '', 'phrases', [117, 115, 114], 4, 2, 5, 58],
+  [9, '', 'combos', [51, 51, 51], 2, 1, 4, 36, { focus: 'фжэпр', focusWeak: 3, noWords: true }],
+  [10, '', 'phrases', [84, 86, 81], 3, 1, 5, 53, { chants: true }],
+  [10, '', 'phrases', [119, 117, 117], 4, 2, 5, 56, { chants: true }],
 ];
 
 function yardRaw(): Record<string, unknown> {
   return {
     about: 'фикстура', league: 'yard', layout: LAYOUT, rowWidth: 29,
     ladders: {
-      letters: ['letters', 'letters', 'letters', 'letters'], pairs: ['letters', 'pairs', 'pairs', 'pairs'],
-      combos: ['pairs', 'combos', 'combos', 'combos'], words: ['pairs', 'combos', 'words', 'words'],
-      phrases: ['combos', 'words', 'phrases', 'phrases'],
+      letters: ['letters', 'letters', 'letters'], pairs: ['letters', 'pairs', 'pairs'],
+      combos: ['pairs', 'combos', 'combos'], words: ['pairs', 'combos', 'words'],
+      phrases: ['combos', 'words', 'phrases'],
     },
     lengthBands: [
       { stages: [1, 4], min: 200, max: 690 }, { stages: [5, 8], min: 340, max: 740 }, { stages: [9, 10], min: 330, max: 795 },
@@ -143,7 +143,7 @@ describe('уроки лиги: parseLeagueLessons', () => {
   it('фикстура: разбор принял все 32 урока (полосы проверяет он сам); итог ≥ 15 100 знаков; rowWidth и лесенка в уроке', () => {
     // Ловит: фикстуру, разошедшуюся с таблицей v2.4 (≥ 15 100 знаков); потерянные rowWidth и лесенку материала в уроке.
     expect(lessons.every((x) => x.rowWidth === 29 && x.ladder.length === x.attacks.length)).toBe(true);
-    expect(lessons[1]!.ladder).toEqual(['letters', 'pairs', 'pairs', 'pairs']);
+    expect(lessons[1]!.ladder).toEqual(['pairs', 'pairs', 'pairs']);
     const total = lessons.reduce((s, x) => s + x.warmup + 2 * x.attacks.reduce((a, b) => a + b, 0), 0);
     expect(total).toBeGreaterThanOrEqual(15100);
   });
@@ -164,7 +164,7 @@ describe('уроки лиги: parseLeagueLessons', () => {
     // Ловит: нарушение правил схемы §1.2 — урок с невозможным счётом, обрезанной атакой или фокусом на чужой букве.
     expect(() => parseYard(edit((_, l) => { l[0]!.g = 5; }))).toThrow(/g < c/);
     expect(() => parseYard(edit((_, l) => { l[0]!.attacks = [16, 18]; }))).toThrow(/3\.\.6 attacks/);
-    expect(() => parseYard(edit((_, l) => { l[0]!.attacks = [16, 18, 20, 30]; delete l[0]!.ladder; }))).toThrow(/does not fit/);
+    expect(() => parseYard(edit((_, l) => { l[0]!.attacks = [16, 18, 30]; delete l[0]!.ladder; }))).toThrow(/does not fit/);
     expect(() => parseYard(edit((_, l) => { l[0]!.warmup = 10; }))).toThrow(/outside/);
     expect(() => parseYard(edit((_, l) => { l[0]!.focus = 'п'; }))).toThrow(/focus/);
     expect(() => parseYard(edit((_, l) => { l[0]!.material = 'sentences'; }))).toThrow(/bad material/);
@@ -193,7 +193,7 @@ describe('уроки лиги: parseLeagueLessons', () => {
     expect(() => parseYard(edit((_, l) => { l[0]!.attacks = [16, 18, 'x']; }))).toThrow(/attacks/);
     expect(() => parseYard(edit((r) => { delete r.rowWidth; }))).toThrow(/rowWidth/);
     expect(() => parseYard(edit((r) => { r.layout = 'fr'; }))).toThrow(/bad layout/);
-    expect(() => parseYard(edit((r, l) => { delete l[0]!.ladder; r.ladders = { ...(r.ladders as object), letters: ['letters', 'letters', 'letters'] }; }))).toThrow(/expected 3 attacks/);
+    expect(() => parseYard(edit((r, l) => { delete l[0]!.ladder; r.ladders = { ...(r.ladders as object), letters: ['letters', 'letters'] }; }))).toThrow(/expected 2 attacks/);
     expect(() => parseYard(edit((r) => { (r.ladders as Record<string, unknown>).words = []; }))).toThrow(/ladders\.words/);
     expect(() => parseYard(edit((r) => { (r.ladders as Record<string, unknown>).words = ['words', 'tales']; }))).toThrow(/ladders\.words/);
   });
@@ -329,15 +329,15 @@ describe('лестница Двора: файл против фикстуры', 
     expect(yard.map(key)).toEqual(fixture.map(key));
   });
 
-  it('К26.1 Методика keykick v2.4: 8 строго восходящих вершин, синусоида 24→29, g = rows − 1 / c = rows + 2, налёт с Кубком ≥ 20 500', () => {
+  it('К26.1 / К1 (074-Р1) Методика keykick v2.5: 3 атаки везде, пороги 0/3..2/5 (без 3/6), 8 восходящих вершин, синусоида 24→29, налёт с Кубком ≥ 20 500', () => {
     const len = (n: number) => {
       const l = yard[n - 1]!;
       return l.warmup + 2 * l.attacks.reduce((a, b) => a + b, 0);
     };
+    const wantGC = (rows: number) => (rows === 1 ? { g: 0, c: 3 } : rows === 2 ? { g: 1, c: 4 } : rows === 3 ? { g: 1, c: 5 } : { g: 2, c: 5 });
     for (const l of yard) {
-      expect({ g: l.g, c: l.c }, l.id).toEqual({ g: l.rows - 1, c: l.rows + 2 });
-      expect(l.attacks.length, l.id).toBeGreaterThanOrEqual(3);
-      expect(l.attacks.length, l.id).toBeLessThanOrEqual(l.n <= 21 ? 4 : 3);
+      expect({ g: l.g, c: l.c }, l.id).toEqual(wantGC(l.rows));
+      expect(l.attacks.length, l.id).toBe(3);
     }
     const peaks = [5, 9, 14, 18, 21, 24, 29, 32];
     let prevPeak = 0;

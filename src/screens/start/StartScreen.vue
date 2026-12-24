@@ -21,9 +21,10 @@ import KitModal from '../../components/panel/KitModal.vue';
 import { coachWidth } from '../../components/panel/coachWidth';
 import { ENTER_DELAY } from '../../components/panel/focusCycle';
 import TelegramLine from '../../components/panel/TelegramLine.vue';
-import { badReason, clubFromDraft, defaultDraft, draftProblems, loadCheck, nextStep, playerNameOf, type RestoreFile, type RestoreRow, type Step } from '../../engine/club/start';
+import { badReason, clubFromDraft, defaultDraft, draftProblems, loadCheck, nextStep, playerNameOf, resolveStartMode, type RestoreFile, type RestoreRow, type Step } from '../../engine/club/start';
+import type { Club } from '../../engine/club/section';
 import { setGrade } from '../../engine/school/level';
-import { emptySchool } from '../../engine/school/section';
+import { emptySchool, type School } from '../../engine/school/section';
 import { oldVersionUrl } from '../../components/shell/footer';
 import type { ImportPlan } from '../../engine/save/import';
 import { ru } from '../../i18n/ru';
@@ -40,9 +41,25 @@ let lastPlan: ImportPlan | undefined;
 const route = useRoute();
 const router = useRouter();
 const queryStep = route.query.step === 'club' || route.query.step === 'load' ? route.query.step : undefined;
-const step = ref<Step>(props.frame?.step ?? queryStep ?? 'new');
-const draft = reactive(defaultDraft(Math.random));
-const grade = ref<number | null>(null);
+const activePlayer = session.player.value.kind === 'ok'
+  ? {
+      pid: session.player.value.pid,
+      name: session.player.value.env.name,
+      clubName: (session.player.value.env.sections.club?.data as Club | undefined)?.name ?? '',
+      grade: (session.player.value.env.sections.school?.data as School | undefined)?.grade ?? null,
+    }
+  : undefined;
+const startMode = resolveStartMode({
+  frameStep: props.frame?.step,
+  queryStep,
+  create: route.query.create === '1',
+  active: activePlayer,
+  playersCount: session.entryState().players.length,
+  from: typeof route.query.from === 'string' ? route.query.from : undefined,
+});
+const step = ref<Step>(startMode.step);
+const draft = reactive({ ...defaultDraft(Math.random), ...(startMode.backName ? { backName: startMode.backName } : {}) });
+const grade = ref<number | null>(startMode.grade);
 const bubble = ref(true);
 const oldUrl = oldVersionUrl(import.meta.env.BASE_URL);
 /** Игрок первой версии (ключи `keykick.*` в хранилище): ему — «заново» и ссылка на «Старую версию», новичку — нет (063-Р49 п. 1). */
@@ -104,6 +121,30 @@ async function finish(): Promise<void> {
   if (busy.value || draftProblems(draft).length > 0) return;
   busy.value = true;
   error.value = '';
+  const pid = startMode.completePid;
+  if (pid !== null && session.player.value.kind === 'ok' && session.player.value.pid === pid) {
+    const prevName = session.player.value.env.name;
+    const nextName = playerNameOf(draft, prevName || ru.start.club.defaultPlayer);
+    if (nextName !== prevName) {
+      const renamed = await session.transfer.rename(pid, nextName);
+      if (!renamed.ok) {
+        error.value = ru.start.fail.other;
+        busy.value = false;
+        return;
+      }
+    }
+    const curSchool = (session.player.value.kind === 'ok' ? (session.player.value.env.sections.school?.data as School | undefined) : undefined) ?? emptySchool();
+    const patch: Record<string, unknown> = { club: clubFromDraft(draft) };
+    if (grade.value !== null) patch.school = setGrade(curSchool, grade.value);
+    const saved = session.save(patch);
+    if (!saved.ok) {
+      error.value = ru.start.fail.quota;
+      busy.value = false;
+      return;
+    }
+    await router.replace('/home');
+    return;
+  }
   const made = await session.create({ name: playerNameOf(draft, ru.start.club.defaultPlayer) });
   if (!made.ok) {
     error.value = made.why === 'limit' ? ru.start.fail.limit : made.why === 'quota' ? ru.start.fail.quota : ru.start.fail.other;
@@ -335,7 +376,7 @@ globalThis.addEventListener('keydown', onEsc);
       v-model:grade="grade"
       first-run
       @save="go('coach')"
-      @cancel="queryStep === 'club' ? router.push('/') : go('back')"
+      @cancel="startMode.cancelTo ? router.push(startMode.cancelTo) : go('back')"
     />
 
     <CoachPick

@@ -13,7 +13,7 @@ import KitTag from '../kit/KitTag.vue';
 import StarIcon from '../kit/StarIcon.vue';
 import StarText from '../kit/StarText.vue';
 
-const props = defineProps<{ title: string; sub: string; rows: PickRow[]; hint: string; /** Итог пройденного двора («на ★★★: 0 из 3 уроков»): ★★★ — на светлой плашке (ТАБУ 11.11). */ sum?: string }>();
+const props = defineProps<{ title: string; sub: string; rows: PickRow[]; hint: string; /** Итог пройденного двора («на ★★★: 0 из 3 уроков»): ★★★ — на светлой плашке (ТАБУ 11.11). */ sum?: string; loading?: boolean }>();
 defineEmits<{ close: []; /** Щелчок по строке: выбрать (то же, что стрелки). */ pick: [n: number]; /** «▶ играть» в подвале или двойной щелчок по строке: то же, что Enter на Карте. */ play: [n: number] }>();
 const selected = computed(() => selectedPickRow(props.rows));
 const starKind = (ch: string): 'full' | 'empty' => (ch === '\u2605' ? 'full' : 'empty');
@@ -97,9 +97,15 @@ const starKind = (ch: string): 'full' | 'empty' => (ch === '\u2605' ? 'full' : '
         v-if="selected?.row.play"
         primary
         md
+        :loading="loading"
         @click="$emit('play', selected.key)"
       >
-        ▶ {{ selected.row.play }}
+        <template v-if="loading">
+          {{ ru.kit.going }}
+        </template>
+        <template v-else>
+          ▶ {{ selected.row.play }}
+        </template>
       </KeyButton>
     </div>
   </div>

@@ -193,7 +193,7 @@ onUnmounted(() => {
       >
       <div
         class="card panel kb-modal win pk2"
-        :class="{ foilwin: view.foil }"
+        :class="{ foilwin: view.foil, 'm15-full': view.kind === 'full' && stand === null }"
       >
         <h2 class="wt">
           {{ title }}
@@ -355,7 +355,27 @@ onUnmounted(() => {
 .c { text-align: center; }
 .wt { margin: 0; font-size: 26px; line-height: 1.1; font-weight: 900; text-align: center; color: #fff; }
 .ht { margin: 3px 0 1px; font-size: 26px; line-height: 1.15; text-align: center; }
-.st { display: flex; align-items: flex-end; justify-content: center; gap: 18px; width: 100%; box-sizing: border-box; padding: 4px 30px 8px; background: radial-gradient(ellipse at 50% 48%, #ffffff40, transparent 60%); }
+.st { position: relative; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; gap: 18px; width: 100%; box-sizing: border-box; padding: 4px 30px 8px; background: radial-gradient(ellipse at 50% 48%, #ffffff40, transparent 60%); }
+/* М15 (~0,7 с): победный росчерк рамки и шелковистый диагональный блик по ткани при закрытии комплекта 3 из 3 */
+.pk2.m15-full .st::after { content: ''; position: absolute; inset: -15% -35%; pointer-events: none; opacity: 0; background: linear-gradient(115deg, transparent 34%, rgb(255 255 255 / 0.36) 49%, rgb(255 248 228 / 0.5) 52%, transparent 66%); transform: translateX(-110%); }
+@media (prefers-reduced-motion: no-preference) {
+  .pk2.m15-full { animation: m15-frame 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+  .pk2.m15-full .st::after { animation: m15-sheen 700ms var(--motion-ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both; }
+}
+@keyframes m15-frame {
+  0% { box-shadow: 0 0 0 0 rgb(159 227 184 / 0); }
+  38% { box-shadow: 0 0 0 calc(3px * var(--motion-k, 1)) rgb(255 255 255 / 0.9), 0 0 calc(28px * var(--motion-k, 1)) calc(6px * var(--motion-k, 1)) rgb(159 227 184 / 0.55); }
+  100% { box-shadow: 0 0 0 0 rgb(159 227 184 / 0); }
+}
+@keyframes m15-sheen {
+  0% { opacity: 0; transform: translateX(-110%); }
+  22% { opacity: calc(0.85 * var(--motion-k, 1)); }
+  80% { opacity: calc(0.7 * var(--motion-k, 1)); }
+  100% { opacity: 0; transform: translateX(110%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pk2.m15-full, .pk2.m15-full .st::after { animation: none; }
+}
 .foilwin .st { background: radial-gradient(ellipse at 50% 50%, #8a8d9eb0, #2c3073 42%, transparent 72%); }
 .kh { display: block; height: var(--h); }
 .kh > :deep(.shirt) { height: 100%; width: auto; }

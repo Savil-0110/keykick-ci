@@ -156,7 +156,10 @@ const setWord = (e: Event): void => {
       :digits="digits"
       @update:model-value="emit('update:modelValue', $event)"
     >
-      <template #card="{ index }">
+      <template
+        v-if="$slots.card"
+        #card="{ index }"
+      >
         <slot
           name="card"
           :index="index"

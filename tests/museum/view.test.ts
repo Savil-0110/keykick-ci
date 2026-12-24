@@ -53,25 +53,31 @@ describe('Музей: газеты и ролики (068 Т11)', () => {
     expect(papersShelf([1, 2], null).cells.some((c) => c.fresh)).toBe(false);
   });
 
-  it('068-Т11-К5 ролики: по одному на ступень, до трёх, четвёртый — за Кубок; в начале — ни одного', () => {
-    // Ловит: «Видео · 0 из 4» на кадре урока 31 (макет — 2 из 4) и пятый ролик за кубок сверх предела.
+  it('К5 (074 Т5, 068-Т11-К5) ролики: 5 серий по порогам [6, 11, 22, 33] + золотой Кубок', () => {
+    // Ловит: смещение порогов 5-серийной видеохроники или старую формулу «4 серии».
+    expect(VIDEOS_TOTAL).toBe(5);
     expect(videosOpen(1, false)).toBe(0);
-    expect(videosOpen(17, false)).toBe(1);
-    expect(videosOpen(31, false)).toBe(2);
-    expect(videosOpen(33, false)).toBe(3);
+    expect(videosOpen(5, false)).toBe(0);
+    expect(videosOpen(6, false)).toBe(1);
+    expect(videosOpen(10, false)).toBe(1);
+    expect(videosOpen(11, false)).toBe(2);
+    expect(videosOpen(21, false)).toBe(2);
+    expect(videosOpen(22, false)).toBe(3);
+    expect(videosOpen(32, false)).toBe(3);
+    expect(videosOpen(33, false)).toBe(4);
     expect(videosOpen(33, true)).toBe(VIDEOS_TOTAL);
     expect(videosOpen(99, true)).toBe(VIDEOS_TOTAL);
   });
 });
 
 describe('Музей: данные поставщика по титулу Кубка', () => {
-  it('068-Т11-К6 серебро — не победа: кубок не взят и роликов не больше трёх; золото — четвёртый ролик', () => {
-    // Ловит: серебряный финал, открывающий золотой зал и ролик за кубок (038-Р10: серебро — не победа).
+  it('К5 (074 Т5, 068-Т11-К6) серебро — не победа: кубок не взят и роликов не больше четырёх; золото — пятый ролик', () => {
+    // Ловит: серебряный финал, открывающий золотой зал и 5-й ролик за кубок (038-Р10, 074-Р6).
     const cup = (title: 'gold' | 'silver' | null) => ({ ...emptyCup(), title });
     for (const cur of [1, 17, 33, 99]) {
       const silver = museumDataOf(cup('silver'), cur);
       expect(silver.cupWon).toBe(false);
-      expect(silver.videos).toBeLessThanOrEqual(3);
+      expect(silver.videos).toBeLessThanOrEqual(4);
       expect(museumDataOf(cup(null), cur)).toEqual(silver);
       expect(museumDataOf(cup('gold'), cur).videos).toBe(silver.videos + 1);
     }

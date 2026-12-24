@@ -8,7 +8,7 @@ import { coachKeys, minuteResult, weakKeys, type MinuteState } from '../../engin
 import { hardKeys, keyTile, type KeyTile } from '../../engine/coach/keys';
 import type { CoachKeys } from '../../engine/coach/section';
 import type { CourseLesson } from '../../engine/plan/lesson';
-import type { FormState } from '../../engine/form/rank';
+import { fingerOf, type FormState } from '../../engine/form/rank';
 import { finishMinute, minutePatch, type MinuteView } from '../../engine/match';
 import type { Keymap } from '../../engine/typing/keymap';
 import { ru } from '../../i18n/ru';
@@ -63,4 +63,25 @@ export function tileLine(t: KeyTile): string {
   const name = ru.result.purse.rankNames[t.next.rank] ?? '';
   if (t.next.need === 0) return fill(ru.coach.tile.hold, { name });
   return fill(ru.coach.tile.toRank, { name, n: comma(t.next.need / 10) });
+}
+
+/** Клетка строки «Минуты тренера»: пробел сохраняет `cur`/`ok`/`miss` в `['sp', state]` (074 Момент 16). */
+export interface LineCell {
+  ch: string;
+  sp: boolean;
+  cls: string[];
+}
+
+export function lineCells(text: string, pos: number, missed: readonly number[]): LineCell[] {
+  return Array.from(text).map((ch, i) => {
+    const state = i < pos ? (missed.includes(i) ? 'miss' : 'ok') : i === pos ? 'cur' : '';
+    return { ch, sp: ch === ' ', cls: ch === ' ' ? ['sp', state] : [state] };
+  });
+}
+
+/** Подпись целевой клавиши и пальца под строкой «Минуты тренера»: для пробела — `Пробел — большой палец`. */
+export function targetHint(ch: string): { label: string; finger: string } {
+  if (ch === ' ') return { label: ru.base.mini.space, finger: ru.coach.play.thumb };
+  const f = fingerOf(ch.toLowerCase());
+  return { label: ch, finger: f === null ? '' : (ru.match.status.fingers[f as keyof typeof ru.match.status.fingers] ?? '') };
 }

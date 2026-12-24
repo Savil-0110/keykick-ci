@@ -59,6 +59,22 @@
   font-family: var(--font);
 }
 
+/* М16 (074-Р6, Момент 31 ч. 2): мягкий разворот свежего выпуска газеты из центрального сгиба (~0,4 с), с учётом --motion-k */
+@keyframes nw-paper-unfold {
+  0% {
+    opacity: calc(1 - 0.85 * var(--motion-k, 1));
+    transform: perspective(1100px) rotateX(calc(-16deg * var(--motion-k, 1))) scaleY(calc(1 - 0.14 * var(--motion-k, 1))) translateY(calc(14px * var(--motion-k, 1)));
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(0deg) scaleY(1) translateY(0);
+  }
+}
+.nw-sheet.nw-unfold {
+  transform-origin: 50% 48%;
+  animation: nw-paper-unfold calc(400ms * var(--motion-k, 1)) var(--motion-ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+}
+
 /* шапка: двойная линейка сверху, название по центру, герб слева и «№» справа (украшения — news-decor.css), линия цвета клуба и тонкая чёрная под ней */
 .nw-mast {
   position: relative;

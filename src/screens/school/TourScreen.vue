@@ -12,6 +12,7 @@ import { fill } from '../../app/home/texts';
 import { useCoach } from '../../app/coach/who';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { frameRun, type SchoolStand } from '../../app/school/frame';
+import { journalView } from '../../app/school/journal';
 import { matchPlayed, saveFail, tourGate } from '../../app/school/gate';
 import { tasks } from '../../app/school/tasks';
 import { useTourKeys } from '../../app/school/useTourKeys';
@@ -28,7 +29,7 @@ import { emptyDay, type Day } from '../../engine/day/section';
 import type { Wallet } from '../../engine/rewards/section';
 import { emptyStadium, type Stadium } from '../../engine/home/section';
 import { emptySchool, type School } from '../../engine/school/section';
-import { stageOf } from '../../engine/home';
+import { stageOf, systemOpen } from '../../engine/home';
 import { lettersLearned } from '../../engine/school/level';
 import { REPEAT_KIND, skipTrainer } from '../../engine/school/order';
 import { tourPlan } from '../../engine/school/tour';
@@ -42,6 +43,7 @@ const who = useCoach();
 const route = useRoute();
 const router = useRouter();
 const { session, data, pack, input, today, trainers } = useHomeInput();
+const canGoBase = computed(() => input.value !== null && systemOpen('base', input.value));
 // кадр стенда (только в разработке): на каком шаге открыт тур; в игре поставщика нет
 const stand = inject<() => SchoolStand>('kk-school-stand', () => ({}));
 const frame = computed(() => stand().tour);
@@ -293,10 +295,13 @@ useTourKeys({
         :repeat="run.tour.repeat"
         :last="run.last"
         :fail="fail ?? ''"
+        :open-tactics="journalView(school()).tactics.open"
+        :can-go-base="canGoBase"
         :static-motion="stand().tour !== undefined"
         @next="afterResult"
         @retake="again"
         @fix="run = startFix(run as TourRun)"
+        @go-base="router.push('/base')"
       />
       <EmblemFest
         v-if="fest"

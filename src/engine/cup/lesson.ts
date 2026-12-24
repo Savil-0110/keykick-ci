@@ -41,8 +41,11 @@ export function cupLesson(anchor: number, course: readonly CourseLesson[], form:
   const keys = unique(course.filter((l) => l.n <= anchor).map((l) => l.keys).join('')).join('');
   const weak = weakFingerKeys(form, lettersOf({ keys }));
   const attacks = base.attacks.map((a) => Math.round(a * CUP_BOOST));
-  const recipe = cupRecipe(base, course, weak, attacks);
+  const recipe = cupRecipe(base);
   const rows = recipe ? recipe.rows : Math.max(base.rows, Math.ceil(Math.max(...attacks) / base.rowWidth));
+  // Пороги Кубка v2.5 (Момент 24 ч. 1): 5 строк (9, 14, 18, 21, 24, 32) → 2/6; 4 строки (28) → 2/5.
+  const g = recipe ? 2 : base.g;
+  const c = recipe ? (rows >= 5 ? 6 : 5) : base.c;
   const out: CourseLesson = {
     ...base,
     id: `${base.id.replace(/\.[^.]+$/, '')}.cup-${anchor}`,
@@ -54,8 +57,12 @@ export function cupLesson(anchor: number, course: readonly CourseLesson[], form:
     focusWeak: Math.max(base.focusWeak, 2),
     attacks,
     rows,
+    g,
+    c,
     tips: [],
   };
+  if (weak !== '') out.cupWeak = weak;
+  else delete out.cupWeak;
   if (recipe !== undefined) out.recipe = recipe;
   else delete out.recipe;
   return out;

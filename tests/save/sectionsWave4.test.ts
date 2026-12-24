@@ -69,10 +69,15 @@ describe('раздел match: персональные правила атаки
     expect(matchDef.empty()).toEqual({ goalMax: 0, concedeMin: 3, custom: false });
     expect(matchDef.v).toBe(1);
     expect(matchDef.check(matchDef.empty())).toEqual([]);
-    expect(matchDef.check({ goalMax: 3, concedeMin: 6, custom: true })).toEqual([]);
-    const bad: unknown[] = [null, [], 3, {}, { goalMax: -1, concedeMin: 3, custom: false }, { goalMax: 4, concedeMin: 5, custom: true }, { goalMax: 1.5, concedeMin: 4, custom: true }, { goalMax: 0, concedeMin: 3.5, custom: false }, { goalMax: 1, concedeMin: 0, custom: true }, { goalMax: 1, concedeMin: 7, custom: true }, { goalMax: 1, concedeMin: 1, custom: true }, { goalMax: 2, concedeMin: 1, custom: true }, { goalMax: 1, concedeMin: 4, custom: 1 }];
+    expect(matchDef.check({ goalMax: 3, concedeMin: 7, custom: true })).toEqual([]);
+    expect(matchDef.check({ goalMax: 2, concedeMin: 6, custom: false, preset: 'classic' })).toEqual([]);
+    expect(matchDef.check({ goalMax: 3, concedeMin: 7, custom: false, preset: 'soft' })).toEqual([]);
+    expect(matchDef.check({ goalMax: 1, concedeMin: 5, custom: false, preset: 'strict' })).toEqual([]);
+    expect(matchDef.check({ goalMax: 1, concedeMin: 4, custom: true, preset: 'custom' })).toEqual([]);
+    const bad: unknown[] = [null, [], 3, {}, { goalMax: -1, concedeMin: 3, custom: false }, { goalMax: 4, concedeMin: 5, custom: true }, { goalMax: 1.5, concedeMin: 4, custom: true }, { goalMax: 0, concedeMin: 3.5, custom: false }, { goalMax: 1, concedeMin: 0, custom: true }, { goalMax: 1, concedeMin: 8, custom: true }, { goalMax: 1, concedeMin: 1, custom: true }, { goalMax: 2, concedeMin: 1, custom: true }, { goalMax: 1, concedeMin: 4, custom: 1 }, { goalMax: 1, concedeMin: 4, custom: false, preset: 'turbo' }];
     for (const value of bad) expect(matchDef.check(value), JSON.stringify(value)).not.toEqual([]);
     expect(matchDef.check({ goalMax: 0, concedeMin: 3.5, custom: false })).toEqual(['concedeMin']);
+    expect(matchDef.check({ goalMax: 1, concedeMin: 4, custom: false, preset: 'turbo' })).toEqual(['preset']);
   });
 
   it('К13 (071-Т65-Р2) match зарегистрирован; старый конверт без match открывается с прежним 0/3', () => {

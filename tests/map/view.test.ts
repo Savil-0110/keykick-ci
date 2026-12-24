@@ -7,7 +7,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clampSel, cloudVariant, defaultSel, enterLesson, mapView, navigate, pickYard, yardFogStages, type MapInput, type MapKey, type MapSel } from '../../src/engine/map';
 import { busFacing, leagueSheet, SHEET_LEFT_FROM, travelOf, type SheetInput } from '../../src/engine/map';
-import { alongPath } from '../../src/screens/map/geometry';
+import { alongPath, PICK_CARD_W, pickCardBox, yardAt } from '../../src/screens/map/geometry';
+import { offOf as yardOffOf } from '../../src/components/home/yardGeometry';
+import { stageScale } from '../../src/components/shell/stageScale';
 import { findNewlyClearedFog, fogIdsOf, fogScopeOf } from '../../src/screens/map/fog';
 import { selectedPickRow, type PickRow } from '../../src/components/panel/pickRow';
 import { isAway, lessonsOf, ROUNDS, stageOf } from '../../src/engine/home';
@@ -328,5 +330,30 @@ describe('Ц2.6 · безпрыжковая карточка уроков PickCa
     expect(findNewlyClearedFog(nextFog, afterMatch)).toEqual([]);
     // Сброс прогресса (тумана стало больше) не вызывает расхождения
     expect(findNewlyClearedFog(nextFog, before)).toEqual([]);
+  });
+
+  it('К8 (074 Т8): PickCard 396 px зажат в границы сцены на 1920 и 1024, а --tail-x привязан к точке двора', () => {
+    // Ловит: карточка уроков двора обрезает длинные названия (320 вместо 396) или вылезает за края сцены 1024/1920.
+    expect(PICK_CARD_W).toBe(396);
+    for (const [vw, vh] of [[1920, 920], [1024, 640]] as const) {
+      const W = stageScale(vw, vh).width;
+      const inset = Math.max(0, yardOffOf(W));
+      for (let stage = 1; stage <= 10; stage++) {
+        const at = yardAt(W, stage);
+        const box = pickCardBox(W, inset, at);
+        expect(box.width).toBe(396);
+        expect(box.left, `${vw} stage ${stage}`).toBeGreaterThanOrEqual(12 + inset);
+        expect(box.left + box.width, `${vw} stage ${stage}`).toBeLessThanOrEqual(W - inset - 12);
+        expect(box.tailX, `${vw} stage ${stage}`).toBeGreaterThanOrEqual(24);
+        expect(box.tailX, `${vw} stage ${stage}`).toBeLessThanOrEqual(396 - 24);
+        const rawTail = Math.round(at[0] - box.left);
+        if (rawTail >= 24 && rawTail <= 396 - 24) expect(box.tailX).toBe(rawTail);
+      }
+    }
+    const panelsCss = readFileSync(new URL('../../src/styles/kit/panels.css', import.meta.url), 'utf8');
+    expect(panelsCss).toContain('grid-template-columns: minmax(0, 1fr) auto');
+    expect(panelsCss).toContain('text-overflow: ellipsis');
+    const boardVue = readFileSync(new URL('../../src/screens/map/MapBoard.vue', import.meta.url), 'utf8');
+    expect(boardVue).toContain('if (props.hideHere) return null;');
   });
 });

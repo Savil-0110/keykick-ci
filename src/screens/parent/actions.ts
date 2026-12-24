@@ -101,10 +101,15 @@ export function useParentOps(session: Session, refresh: () => void) {
         session.status.value === 'readonly' ? p.players.readonly : session.transfer.clearCopies(pid).ok ? p.copies.cleared : p.copies.clearFail,
       ),
     rename: (pid: string, name: string) => run('players', async () => settle(await session.transfer.rename(pid, name), p.manage.renamed)),
-    add: (name: string) =>
+    add: (name: string, grade?: number | null) =>
       run('players', async () => {
         const done = await session.add({ name });
-        if (done.ok) return p.manage.added;
+        if (done.ok) {
+          if (typeof grade === 'number' && Number.isInteger(grade) && grade >= 1 && grade <= 8) {
+            await session.transfer.updateSections(done.pid, { school: setGrade(emptySchool(), grade) });
+          }
+          return p.manage.added;
+        }
         return done.why === 'limit' ? p.manage.addLimit : done.why === 'invalid' ? p.manage.emptyName : done.why === 'readonly' ? p.players.readonly : done.why === 'conflict' ? p.players.conflict : p.file.fail;
       }),
     /** Здоровый игрок «начат заново»: те же pid и имя, прежнее — в копиях; первый запуск клуба покажет сама игра. */

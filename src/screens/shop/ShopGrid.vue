@@ -70,7 +70,7 @@ const t = ru.shop;
           :state="locked ? 'off' : undefined"
           @click.stop="emit('buy', c.id)"
         >
-          {{ t.buy }} {{ c.price }}&nbsp;<CoinIcon :size="14" />
+          <span class="buy">{{ t.buy }} {{ c.price }}&nbsp;<CoinIcon :size="14" /></span>
         </KeyButton>
         <template v-else-if="c.state === 'save'">
           <span class="price">{{ c.price }}&nbsp;<CoinIcon :size="14" /></span><span class="left">{{ fill(t.left, { n: c.left }) }}</span>
@@ -95,7 +95,9 @@ const t = ru.shop;
 .dream { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 1px 7px; border-radius: 9px; background: #9fe3b8; color: #0d2a1a; font-style: normal; font-size: 11px; font-weight: 900; }
 .where { font-size: 12px; line-height: 1.15; color: var(--text-muted); }
 .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.foot :deep(.key-btn) { white-space: nowrap; padding-inline: 10px; }
+.foot :deep(.key-btn) { white-space: nowrap; flex-wrap: nowrap; padding-inline: 10px; }
+/* «Купить N ●»: у `.key-btn` колонка (строка и подпись), поэтому цена и монета — одной строкой без переноса (074 Т3, Момент 13) */
+.buy { display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
 .price { font-size: 13px; font-weight: 800; }
 .price.off { opacity: 0.6; }
 .left { font-size: 11px; font-weight: 800; color: #c9c6ec; }

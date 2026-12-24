@@ -36,7 +36,12 @@ export interface MilestonesInput {
   fans: number;
   /** Золотой титул Кубка (за него достроен весь стадион, `builtOf`). */
   cupWon: boolean;
+  /** Золотые ступени стадиона 1…10 (`stadiumView().golds`); не передано — ни одной. */
+  golds?: readonly number[];
 }
+
+/** Одна из 10 ступеней «Коробки» в карточке «Золотой стадион» (`k` — номер ступени, `id` — из `yard.json`, у 10-й — `null`). */
+export interface GoldStep { k: number; id: string | null; gold: boolean }
 
 export interface MilestonesView {
   stars: { n: number; of: number; steps: StarStep[]; next: { id: StarStepId; stars: number; left: number } | null };
@@ -50,6 +55,8 @@ export interface MilestonesView {
   };
   /** Стадион достроен за титул (веха Кубка рядом со шкалами). */
   stadiumFull: boolean;
+  /** Карточка `15 ★ · Золотой стадион` (074 Т3, Момент 13): открыта с `from` ★, `n` золотых из `of`, список всех ступеней. */
+  gold: { from: number; open: boolean; n: number; of: number; steps: GoldStep[] };
 }
 
 /** Ступени звёзд по возрастанию: порог берётся там, где веху выдают. */
@@ -97,5 +104,14 @@ export function milestonesView(input: MilestonesInput): MilestonesView {
       next: fanNext === undefined ? null : { id: fanNext.id, fans: fanNext.fans, left: Math.max(0, fanNext.fans - fans), needStars: fanNext.id === 'sector' ? needSector : 0 },
     },
     stadiumFull: input.cupWon,
+    gold: goldOf(n, input.golds ?? []),
   };
+}
+
+/** Карточка «Золотой стадион»: золотые ступени считаются только с `gold.fromStars` ★ (как у `stadiumView`). */
+function goldOf(stars: number, golds: readonly number[]): MilestonesView['gold'] {
+  const open = stars >= cfg.gold.fromStars;
+  const of = cfg.stepsTotal;
+  const steps = Array.from({ length: of }, (_, i): GoldStep => ({ k: i + 1, id: cfg.steps[i]?.id ?? null, gold: open && golds.includes(i + 1) }));
+  return { from: cfg.gold.fromStars, open, n: steps.filter((s) => s.gold).length, of, steps };
 }

@@ -4,7 +4,7 @@
 import { ref, type Ref, type ShallowRef } from 'vue';
 import type { AnswerInput } from '../../engine/school/answers';
 import { parseTasks, pickPenaltyTask, type Task } from '../../engine/school/tasks';
-import { tasks } from '../school/tasks';
+import { fallbackGeneratedTask, tasks } from '../school/tasks';
 import type { FrameMatch } from './frame';
 import { framePenalty, openPenalty, skipPenalty, submitPenalty, typeInto, type PenaltyFlow } from './penaltyFlow';
 import { feed, hold, isWhistle, release, type Run } from './run';
@@ -73,6 +73,7 @@ export function useMatchPenalty(deps: {
       solved: deps.solved?.() ?? [],
       ...(letters === undefined ? {} : { letters }),
       recent: recentOf(pid),
+      fallback: fallbackGeneratedTask,
     });
     rememberRecent(pid, task.id);
     flow.value = openPenalty(task);

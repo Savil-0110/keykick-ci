@@ -2,12 +2,15 @@
  * Школа, движок тура (спека 067 Т2, критерий К2): ТЗ-6.1–6.9, 6.11, 6.13, 6.14, 0 монет.
  */
 import { describe, expect, it } from 'vitest';
+import { journalView } from '../../src/app/school/journal';
+import { formatGeneratedTask, tasks as realTasks } from '../../src/app/school/tasks';
 import { afterResult } from '../../src/engine/day/chain';
 import { emptyStadium } from '../../src/engine/home/section';
 import { credit, type Purse } from '../../src/engine/rewards/cash';
 import { walletDef } from '../../src/engine/rewards/section';
-import { correctInput, type AnswerInput } from '../../src/engine/school/answers';
+import { checkAnswer, correctInput, type AnswerInput } from '../../src/engine/school/answers';
 import { finishKicks, finishTour } from '../../src/engine/school/finish';
+import { generateTask, genTemplates, pickGeneratedTask } from '../../src/engine/school/gen';
 import { kicksPlan } from '../../src/engine/school/kicks';
 import { EMBLEM_FULL, addPart, emblemN, medalOf } from '../../src/engine/school/medal';
 import { createRandom, shuffle } from '../../src/engine/random';
@@ -16,7 +19,7 @@ import { KINDS, kindOf, repeatDue, skipTrainer } from '../../src/engine/school/o
 import { emptySchool, MISS_MAX, schoolDef, type School } from '../../src/engine/school/section';
 import type { Task } from '../../src/engine/school/tasks';
 import { pickPenaltyTask } from '../../src/engine/school/tasks';
-import { isFinished, revanche, step, tourPlan as planOrNull, type Tour } from '../../src/engine/school/tour';
+import { isFinished, pickTasks, revanche, step, tourPlan as planOrNull, type Tour } from '../../src/engine/school/tour';
 
 /** Задача-число: ответ равен номеру. */
 const num = (i: number): Task => ({ id: `t-n-${i}`, no: i, text: `Сколько будет ${i}?`, answer: { kind: 'integer', value: i }, solution: `Это ${i}.`, verified: true, level: 1 });
@@ -458,5 +461,122 @@ describe('К2 Школа: «Знаток», пустой банк, мелочи 
     expect(schoolAllOld.emblem).toBe(emblemBefore);
     expect(schoolAllOld.knower).toBe(knowerBefore);
     expect(schoolDef.check(schoolAllOld)).toEqual([]);
+  });
+});
+
+describe('К7 Школа: добор линий, ротация пенальти, gen.ts, тактики и доля щита (074 Т7)', () => {
+  it('К7: добор из соседних линий в pickTasks при нехватке задач в целевой линии без дублей', () => {
+    const pool: Task[] = [
+      ...lined('arith', 2).map((t) => ({ ...t, level: 1 as const })),
+      ...lined('logic', 2).map((t) => ({ ...t, level: 1 as const })),
+      ...lined('geom', 2).map((t) => ({ ...t, level: 2 as const })),
+    ];
+    const picked = pickTasks(pool, 5, emptySchool(), createRandom(7));
+    expect(picked.tasks).toHaveLength(5);
+    expect(new Set(picked.tasks.map((t) => t.id)).size).toBe(5);
+    expect(new Set(picked.tasks.map((t) => t.line)).size).toBeGreaterThan(1);
+    expect(picked.fresh).toBe(5);
+  });
+
+  it('К7: ротация answer.kind в pickPenaltyTask и резерв fallback при исчерпании пула', () => {
+    const intTask: Task = { ...num(1), id: 'fix-int', grade: 4 };
+    const choiceTask: Task = { ...num(2), id: 'fix-choice', grade: 4, answer: { kind: 'choice', options: ['1', '2'], correct: 0 } };
+    const fixPool = [intTask, choiceTask];
+    for (let seed = 1; seed <= 10; seed++) {
+      expect(pickPenaltyTask(fixPool, seed, 5, { grade: 4, prevKind: 'integer' }).answer.kind).toBe('choice');
+      expect(pickPenaltyTask(fixPool, seed, 5, { grade: 4, recent: ['fix-int'] }).answer.kind).toBe('choice');
+    }
+    const fb = pickPenaltyTask(fixPool, 42, 5, {
+      grade: 4,
+      solved: ['fix-int', 'fix-choice'],
+      fallback: (g, s) => pickGeneratedTask(g, s, formatGeneratedTask),
+    });
+    expect(fb.id.startsWith('gen.')).toBe(true);
+    expect(checkAnswer(fb.answer, correctInput(fb.answer))).toBe('correct');
+  });
+
+  it('К7: 15 детерминированных генераторов gen.ts и pickGeneratedTask без Math.random', () => {
+    expect(genTemplates).toHaveLength(15);
+    for (const tpl of genTemplates) {
+      const a = generateTask(tpl, 12345);
+      const b = generateTask(tpl, 12345);
+      expect(a).toEqual(b);
+      expect(checkAnswer(a.answer, correctInput(a.answer))).toBe('correct');
+      const text = formatGeneratedTask(a);
+      expect(text.length).toBeGreaterThan(15);
+      expect(text).not.toMatch(/\{\d+\}/);
+    }
+    const g1 = pickGeneratedTask(3, 99, formatGeneratedTask);
+    const g2 = pickGeneratedTask(3, 99, formatGeneratedTask);
+    expect(g1).toEqual(g2);
+    expect(g1.verified).toBe(true);
+  });
+
+  it('К7: тактика мини-футбола за туры 4/8/12/16 и отметка partAlready во 2-м туре вида', () => {
+    const expected: Record<number, string> = { 4: 'wing', 8: 'press', 12: 'short', 16: 'counter' };
+    for (const [nStr, tacticId] of Object.entries(expected)) {
+      const n = Number(nStr);
+      const base: School = { ...emptySchool(), tours: Array.from({ length: n - 1 }, (_, i) => entry(i + 1, kindOf(i + 1).id, 1)) };
+      const tour: Tour = { n, kind: kindOf(n).id, repeat: false, waiting: null, trainer: null, hint: false, retake: false, cap: null, sid: n, line: 'arith', tasks: bank(4), i: 4, firsts: all(4), fixed: [] };
+      const fin = finishTour(purse(base), tour, DAY);
+      expect(fin.view.newTactic).toBe(tacticId);
+      // Повторная пересдача того же тура с уже взятой медалью тактику повторно не открывает
+      const retakeTour: Tour = { ...tour, retake: true, sid: n + 100 };
+      expect(finishTour(fin.save, retakeTour, DAY).view.newTactic).toBeNull();
+      // Провал без медали тактику не даёт
+      const failTour: Tour = { ...tour, firsts: [false, false, false, false], sid: n + 200 };
+      expect(finishTour(purse(base), failTour, DAY).view.newTactic).toBeNull();
+    }
+    // 1-й и 2-й туры одного вида: 1-й даёт долю, 2-й — partAlready
+    const t1 = finishTour(purse(), play(tourPlan(emptySchool(), bank(6), 4, 1), all(4)), DAY);
+    expect(t1.view.newPart).toBe('number');
+    expect(t1.view.partAlready).toBe(false);
+    expect(t1.view.newTactic).toBeNull();
+    const t2 = finishTour(t1.save, play(tourPlan(t1.save.school, bank(6), 4, 2), all(4)), DAY);
+    expect(t2.view.newPart).toBeNull();
+    expect(t2.view.partAlready).toBe(true);
+  });
+
+  it('К7: журнал Школы — бейдж доли щита, тактики и строка 2-го тура', () => {
+    const s: School = {
+      ...emptySchool(),
+      emblem: addPart(addPart(0, 'number', 1).mask, 'choice', 2).mask,
+      tours: [entry(1, 'number', 2), entry(2, 'number', 3), entry(3, 'choice', 1), entry(4, 'choice', 2)],
+    };
+    const v = journalView(s);
+    const byN = (n: number) => v.rows.find((r) => r.type === 'tour' && r.n === n);
+    expect(byN(1)?.emblemPart).toBe(true);
+    expect(byN(2)?.emblemPart).toBe(false);
+    expect(byN(3)?.emblemPart).toBe(true);
+    expect(byN(4)?.emblemPart).toBe(false);
+    expect(byN(4)?.tacticId).toBe('wing');
+    expect(v.tactics).toEqual({ n: 1, of: 4, open: ['wing'] });
+    expect(v.nowPartTaken).toBe(false);
+    // Если сдан только 1-й тур «число», текущий 2-й тур вида помечен nowPartTaken
+    const v2 = journalView({ ...emptySchool(), emblem: addPart(0, 'number', 1).mask, tours: [entry(1, 'number', 1)] });
+    expect(v2.nowN).toBe(2);
+    expect(v2.nowPartTaken).toBe(true);
+  });
+
+  it('К9: старая фикстура school.solved и биты no 1..385 валидно читаются после ревизии', () => {
+    const byNo = new Map(realTasks.map((t) => [t.no, t]));
+    const byId = new Map(realTasks.map((t) => [t.id, t]));
+    // Все прежние постоянные номера 1..385 сохранены без потерь и дублей
+    for (let no = 1; no <= 385; no++) expect(byNo.has(no)).toBe(true);
+    // Якорные id из ревизии 3–8 кл. сохранили прежние id и no
+    const anchors: [string, number][] = [
+      ['yard.g3.009', 178], ['yard.g3.011', 180], ['yard.g4.015', 219],
+      ['yard.g5.007', 243], ['yard.g6.014', 280], ['yard.g7.017', 318],
+      ['yard.g7.026', 327], ['yard.g8.020', 362],
+    ];
+    for (const [id, no] of anchors) expect(byId.get(id)?.no).toBe(no);
+    // Старое сохранение со списком solved из прежних id проходит проверку раздела и учитывается планировщиком
+    const oldSolved = ['yard.g3.001', 'yard.g4.001', 'yard.g4.002', 'yard.g4.008', ...anchors.map(([id]) => id)];
+    const oldSchool: School = { ...emptySchool(), grade: 4, knower: oldSolved.length, solved: oldSolved };
+    expect(schoolDef.check(oldSchool)).toEqual([]);
+    const t = tourPlan(oldSchool, realTasks, 4, 1);
+    expect(t.tasks.every((x) => !oldSolved.includes(x.id))).toBe(true);
+    const pen = pickPenaltyTask(realTasks, 1, 5, { grade: 4, solved: oldSolved });
+    expect(oldSolved).not.toContain(pen.id);
   });
 });

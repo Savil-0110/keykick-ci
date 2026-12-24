@@ -4,6 +4,7 @@
  * После «Реванша» — «разобрано» или «ещё раз» (`last`); у повтора заголовок — «Повтор · вспомни пройденное»; сбой записи — `fail`.
  * Монет нет (Ш-З2). Медаль на синем — как есть (награда в синем окне, Р107); доля эмблемы — щит на светлой плашке. Только показ: запись сделал `finishRun`.
  */
+import { computed, ref } from 'vue';
 import cfg from '../../content/school.json';
 import { fill } from '../../app/home/texts';
 import KeyButton from '../../components/kit/KeyButton.vue';
@@ -14,15 +15,23 @@ import type { TourView } from '../../engine/school/finish';
 import { partOf } from '../../engine/school/medal';
 import { KINDS } from '../../engine/school/order';
 import { ru } from '../../i18n/ru';
+import TacticsModal from './TacticsModal.vue';
 
-const props = defineProps<{ emblem: number; view: TourView; n: number; kind: string; marks: readonly boolean[]; canFix: boolean; canRetake: boolean; repeat: boolean; last: 'ok' | 'bad' | null; fail: string; staticMotion?: boolean | undefined }>();
-const emit = defineEmits<{ next: []; retake: []; fix: [] }>();
+const props = defineProps<{ emblem: number; view: TourView; n: number; kind: string; marks: readonly boolean[]; canFix: boolean; canRetake: boolean; repeat: boolean; last: 'ok' | 'bad' | null; fail: string; openTactics?: readonly string[]; canGoBase?: boolean; staticMotion?: boolean | undefined }>();
+const emit = defineEmits<{ next: []; retake: []; fix: []; goBase: [] }>();
 const t = ru.school.result;
 const asMedal = (m: number): 1 | 2 | 3 => (m === 2 ? 2 : m === 3 ? 3 : 1);
 const row = (cfg.medals as Record<string, readonly number[]>)[String(Math.min(props.view.size, 5))] ?? [0, 0, 0];
 /** Доли щита: какие виды собраны (маска раздела после тура). */
-const crestOn = KINDS.map((_, i) => (props.emblem & (1 << i)) !== 0);
+const crestOn = computed(() => KINDS.map((_, i) => (props.emblem & (1 << i)) !== 0));
 const title = ru.school.medal[props.view.medal] ?? '';
+const showTactics = ref(false);
+const tacticItems = ru.base.mini.tactic.items as Record<string, { name: string; play: string }>;
+const newTacticInfo = computed(() => (props.view.newTactic ? tacticItems[props.view.newTactic] ?? null : null));
+const modalOpenTactics = computed(() => {
+  const base = props.openTactics ?? [];
+  return props.view.newTactic && !base.includes(props.view.newTactic) ? [...base, props.view.newTactic] : base;
+});
 </script>
 
 <template>
@@ -63,12 +72,29 @@ const title = ru.school.medal[props.view.medal] ?? '';
         :on="crestOn"
         :height="80"
         :fresh="partOf(view.newPart)"
+        :animate="!staticMotion"
       />
       <span>
         {{ fill(t.part, { kind: ru.school.kinds[view.newPart] ?? '' }) }}<br>
         <small>{{ fill(ru.home.emblem, { n: String(view.emblemN) }) }}</small>
       </span>
     </div>
+    <p
+      v-else-if="view.partAlready && !repeat"
+      class="part-done"
+    >
+      {{ fill(t.partAlready, { kind: ru.school.kinds[kind] ?? '' }) }}
+    </p>
+    <button
+      v-if="view.newTactic && newTacticInfo"
+      type="button"
+      class="tactic-gain"
+      @click.stop="showTactics = true"
+    >
+      <b>{{ fill(t.newTactic, { name: newTacticInfo.name }) }}</b>
+      <small>{{ newTacticInfo.play }}</small>
+      <em>{{ t.newTacticHint }}</em>
+    </button>
     <p
       v-if="last"
       class="part"
@@ -116,6 +142,13 @@ const title = ru.school.medal[props.view.medal] ?? '';
       </div>
     </div>
   </KitModal>
+  <TacticsModal
+    v-if="showTactics"
+    :open="modalOpenTactics"
+    :can-go-base="canGoBase"
+    @close="showTactics = false"
+    @go-base="showTactics = false; emit('goBase')"
+  />
 </template>
 
 <style scoped>
@@ -128,6 +161,13 @@ const title = ru.school.medal[props.view.medal] ?? '';
 .nums.lg.mini span.bad { border-bottom-color: var(--paper-wrong); }
 .gain { display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 6px 14px; border-radius: 12px; background: rgb(255 255 255 / 0.08); font-size: 15px; font-weight: 700; text-align: left; }
 .gain small { font-size: 14px; font-weight: 400; color: var(--text-muted); }
+.part-done { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: #8fe3a8; text-align: center; }
+.tactic-gain { display: flex; flex-direction: column; gap: 2px; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 14px; border: 1px solid rgb(143 227 168 / 0.45); border-radius: 12px; background: rgb(143 227 168 / 0.14); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background 0.15s ease; }
+.tactic-gain:hover { background: rgb(143 227 168 / 0.22); }
+.tactic-gain:focus-visible { outline: 3px solid var(--paper-focus); outline-offset: 2px; }
+.tactic-gain b { font-size: 15px; color: #8fe3a8; }
+.tactic-gain small { font-size: 13.5px; color: var(--text); }
+.tactic-gain em { font-size: 12.5px; font-style: normal; font-weight: 700; color: var(--text-muted); }
 .part { margin: 4px 0; font-weight: 700; }
 .fail { margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: #fdeaea; color: var(--paper-wrong); font-weight: 700; }
 .foot { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }

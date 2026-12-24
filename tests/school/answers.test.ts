@@ -13,6 +13,8 @@ import { answerKinds } from '../../src/engine/school/answers';
 import { stageOf } from '../../src/engine/home/yard';
 import { isDotId } from '../../src/engine/save/section';
 import { lettersLearned, lettersOk } from '../../src/engine/school/level';
+import { emptySchool } from '../../src/engine/school/section';
+import { tourPlan } from '../../src/engine/school/tour';
 import yardLessonsJson from '../../src/content/packs/ru.yard/lessons.json';
 import { FIELD_OF, FINGER_COLORS, clientToLocal, columnWidth, digitIndex, dragExceeded, dragPath, dropMatch, figSrc, hitMatchRow, isComponentField, isOverSourceCol, linkMatch, matchPick, menuStep, pairColor, pendingFor, svgSrc, toggleIndex, unlinkMatch } from '../../src/components/paper/paper';
 
@@ -461,5 +463,28 @@ describe('К61 Момент 7: банк ~350 задач 1–8 кл., 15 гене
     expect(second.id).not.toBe(first.id);
     const third = pickPenaltyTask(tasks, 77, 1, { grade: 1, letters: l1, solved: [first.id] });
     expect(third.id).not.toBe(first.id);
+  });
+
+  it('К10 (074 Т10): все 635 задач проходят checkAnswer(correctInput) и собирают 30 туров Школы для каждого класса 1..8', () => {
+    // Ловит: битый эталонный ответ или нехватку задач при сборке любого из 30 туров Школы на реальном банке 635 задач.
+    expect(tasks.length).toBeGreaterThanOrEqual(630);
+    for (const t of tasks) {
+      expect(checkAnswer(t.answer, correctInput(t.answer)), `${t.id} (no=${t.no})`).toBe('correct');
+    }
+    const allLetters = lettersLearned(yardLessonsJson.stages, 99);
+    for (let grade = 1; grade <= 8; grade++) {
+      let school = emptySchool();
+      for (let n = 1; n <= 30; n++) {
+        const plan = tourPlan(school, tasks, grade, n * 17 + grade, { letters: allLetters, trainerDone: ['choice', 'multi', 'fields', 'expr', 'fraction', 'select', 'order', 'match', 'pictures'] });
+        expect(plan, `класс ${grade}, тур ${n}`).not.toBeNull();
+        const ids = plan!.tasks.map((x) => x.id);
+        expect(new Set(ids).size, `дубли в классе ${grade}, туре ${n}`).toBe(ids.length);
+        school = {
+          ...school,
+          solved: [...new Set([...school.solved, ...ids])],
+          tours: [...school.tours, { n, kind: plan!.kind, medal: 3, first: ids.length, day: '2026-12-24' }],
+        };
+      }
+    }
   });
 });

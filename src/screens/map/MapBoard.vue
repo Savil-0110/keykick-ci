@@ -125,6 +125,7 @@ const goldCard = computed(() => {
   };
 });
 const tip = computed(() => {
+  if (props.hideHere) return null;
   if (homeHover.value) return { at: [homeAt.value[0], homeAt.value[1] - cfg.home.labelDy], lines: [t.hover[0], t.homeHover] };
   const q = hovered.value;
   if (!q || !open(q.n) || goldCard.value) return null;

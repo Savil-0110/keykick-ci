@@ -10,7 +10,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { wornOf } from '../../app/base/play';
 import { baseCtxOf, baseScreen, coachDue, failWhy, firstOpen, seeCoach } from '../../app/base/run';
 import { useBase } from '../../app/base/useBase';
-import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { breakCtx } from '../../app/learn/entry';
 import { artUrl } from '../../art/assets';
@@ -120,12 +119,6 @@ onUnmounted(() => {
   if (coach.value) closeCoach(); // ушёл с Базы, не закрыв реплику: она была показана — метку первого входа пишем (036-Р11, 067-Р212)
 });
 
-const funHead = computed(() => {
-  const v = view.value;
-  if (!v) return '';
-  const full = v.left + v.spent;
-  return fill(t.funHead[v.left === 0 ? 'spent' : v.spent === 0 ? 'full' : 'left'], { n: v.left === 0 ? full : v.left });
-});
 const field = computed(() => input.value?.cur ?? 1);
 </script>
 
@@ -160,14 +153,7 @@ const field = computed(() => input.value?.cur ?? 1);
         class="body"
       >
         <div class="hd">
-          <h2>{{ funHead }}</h2>
-          <i
-            v-for="k in view.left + view.spent"
-            :key="k"
-            class="pip"
-            :class="{ on: k <= view.left }"
-          />
-          <span class="hint">{{ t.hint }}</span>
+          <h2>{{ t.funHead }}</h2>
           <span class="end"><button
             type="button"
             class="kb-chip"
@@ -191,7 +177,6 @@ const field = computed(() => input.value?.cur ?? 1);
             :keys="minuteTiles"
             :fresh="minute.fresh"
             :primary="primary === null"
-            :spent="view.left === 0"
             :off="!canMinute"
             @start="startMinute"
           />
@@ -246,9 +231,6 @@ const field = computed(() => input.value?.cur ?? 1);
 .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .hd h2 { margin: 0; font-size: 20px; line-height: 1.2; text-shadow: 0 1px 5px rgb(8 8 24 / 0.85); }
 .end { margin-left: auto; }
-.hint { margin-left: 10px; padding: 2px 10px; border-radius: 8px; background: rgb(21 20 58 / 0.85); font-size: 12px; color: var(--text-muted); }
-.pip { box-sizing: border-box; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--text-muted); }
-.pip.on { background: #6fd89c; border-color: #fff; }
 .bot { display: flex; align-items: flex-start; gap: 12px; min-height: 0; }
 .coach { bottom: 62px; }
 .fail { position: absolute; top: 608px; left: 50%; margin: 0 0 0 -450px; width: 900px; text-align: center; font-size: 17px; font-weight: 800; color: var(--text); }

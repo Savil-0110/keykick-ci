@@ -24,8 +24,8 @@ const t = ru.album.view;
 const width = useStageWidth();
 const wide = computed(() => width.value > 1024);
 
-const cur = ref(props.ids.includes(props.start) ? props.start : (props.ids[0] ?? ''));
-const isClub = computed(() => cur.value === CLUB_KIT_ID);
+const cur = ref(props.ids.includes(props.start) ? props.start : (props.start || props.ids[0] || CLUB_KIT_ID));
+const isClub = computed(() => cur.value === CLUB_KIT_ID || cur.value === '');
 const look = computed(() => lookOf(isClub.value ? null : cur.value, props.club));
 const deco = computed(() => ({ ...milestoneDeco(props.stars ?? 0), ...look.value.deco }));
 const titleText = computed(() => (isClub.value ? ru.album.locker.clubName : `«${look.value.name ?? ''}»`));

@@ -43,6 +43,7 @@ export const cup = {
     replayRound: 'Ответный матч',
     sameRound: 'тот же раунд снова',
     afterWin: '{next} — после победы в {this}',
+    toBracket: 'К сетке Кубка',
     anytime: 'доиграть можно в любой момент',
     others: 'Остальные группы',
     trackLead: 'дальше:',

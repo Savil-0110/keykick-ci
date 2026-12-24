@@ -44,6 +44,22 @@ const env: PreloadEnv = {
 
 const preloader = createPreloader(env);
 let order: Promise<string[]> | null = null;
+let matchLoader: (() => Promise<unknown>) | null = null;
+let matchChunk: Promise<unknown> | null = null;
+
+/** Регистрация ленивого загрузчика `MatchScreen.vue` из `app/router` (сохраняет чистоту слоёв, Момент 20). */
+export function registerMatchLoader(loader: () => Promise<unknown>): void {
+  matchLoader = loader;
+}
+
+function warmMatchChunk(): Promise<unknown> | null {
+  if (!matchLoader) return null;
+  matchChunk ??= matchLoader().catch(() => {
+    matchChunk = null; // ошибка сети не запоминается навсегда: при реальном переходе повторим
+    return undefined;
+  });
+  return matchChunk;
+}
 
 /** Состояние для списков графики: урок Дома по порядку пакета и купленное; нет игрока или пакета — `cur: null`. */
 async function ctxNow(): Promise<ArtCtx> {
@@ -59,6 +75,28 @@ async function ctxNow(): Promise<ArtCtx> {
   });
   const ids = await order;
   return { cur: course && ids.length > 0 ? currentLesson(course, ids) : null, bought: shop?.bought ?? [], boots: wornBootsOf(shop, album, cup) };
+}
+
+/**
+ * Прогрев чанка `MatchScreen.vue` и графики матча (Момент 20, 074 Т8):
+ * в простое на `#/home`, `#/map`, `#/cup` при не-слабой сети (`!isWeak`), и немедленно (`immediate: true`) на старте автобуса.
+ */
+export function preloadMatch(opts: { immediate?: boolean } = {}): Promise<void> {
+  const immediate = opts.immediate === true;
+  if (!immediate && env.weak()) return Promise.resolve();
+  const run = async (): Promise<void> => {
+    const chunk = warmMatchChunk();
+    const ctx = await ctxNow();
+    const plan = planOf('match', ctx);
+    if (!env.weak()) preloader.enter({ now: [], near: plan.now });
+    await chunk;
+  };
+  if (immediate) return run();
+  return new Promise((resolve) => {
+    env.idle(() => {
+      void run().finally(resolve);
+    });
+  });
 }
 
 /** Роутер сообщает: ребёнок на экране `name`. Стенд кадров (`/dev/*`) и слабая сеть — молчим. */

@@ -45,13 +45,13 @@ describe('К-Т9г: frameRun — матч до нужного места', () =>
     expect(s.score).toEqual({ me: 0, opp: 0 });
   });
 
-  it('К-Т9г: разминка + «ggc» — атака 4 из 4 первого тайма, счёт 2 : 1 (Э1.03)', () => {
+  it('К-Т9г: разминка + «gc» — атака 3 из 3 первого тайма, счёт 1 : 1 (Э1.03)', () => {
     const warm = warmOf(3);
-    const s = at(3, { outcomes: `${warm}ggc` });
+    const s = at(3, { outcomes: `${warm}gc` });
     expect(s.phase).toBe('half1');
-    expect(s.score).toEqual({ me: 2, opp: 1 });
-    expect(viewOf(s).detail).toBe('Атака 4 из 4');
-    expect(s.log.map((a) => a.outcome)).toEqual([...Array.from({ length: warm.length }, () => null), 'goal', 'goal', 'concede']);
+    expect(s.score).toEqual({ me: 1, opp: 1 });
+    expect(viewOf(s).detail).toBe('Атака 3 из 3');
+    expect(s.log.map((a) => a.outcome)).toEqual([...Array.from({ length: warm.length }, () => null), 'goal', 'concede']);
   });
 
   it('К4.2 Э1.13: overlay кадра открывает выход поверх паузы и останавливает матч', () => {
@@ -103,16 +103,16 @@ describe('К13 Р160: frameRun — стоп в перерыве (окно уче
     }
   });
 
-  it('К13 Э1.16, 29, 30: исходы на весь первый тайм («gggc») с toBreak — перерыв со счётом 3 : 1, а не второй тайм', () => {
+  it('К13 Э1.16, 29, 30: исходы на весь первый тайм («ggc») с toBreak — перерыв со счётом 2 : 1, а не второй тайм', () => {
     // Ловит: `frameRun` проходит перерыв внутри строки исходов и бросает «no break before phase half2» — кадр стенда «Ой, что-то сломалось».
-    const s = at(3, { outcomes: `${warmOf(3)}gggc`, toBreak: true });
+    const s = at(3, { outcomes: `${warmOf(3)}ggc`, toBreak: true });
     expect(s.phase).toBe('break');
-    expect(s.score).toEqual({ me: 3, opp: 1 });
+    expect(s.score).toEqual({ me: 2, opp: 1 });
   });
 
   it('К13: исход после перерыва с toBreak — ошибка, а не молчаливая потеря', () => {
-    // Ловит: `toBreak` обрезает лишние исходы (`gggcgg`) без ошибки — кадр собирается не с тем, что записано в фикстуре.
-    expect(() => at(3, { outcomes: `${warmOf(3)}gggcgg`, toBreak: true })).toThrow(/after break/);
+    // Ловит: `toBreak` обрезает лишние исходы (`ggcgg`) без ошибки — кадр собирается не с тем, что записано в фикстуре.
+    expect(() => at(3, { outcomes: `${warmOf(3)}ggcgg`, toBreak: true })).toThrow(/after break/);
   });
 });
 

@@ -404,7 +404,7 @@ describe('генератор: разминка и снимок', () => {
         }
       }
     }
-    expect(hash.digest('hex')).toBe('8a406bb9da678fd71f5a8ceed552535cb7a69a08a47a3d5d3e075f00a89c93a4');
+    expect(hash.digest('hex')).toBe('8f752a8de2390beb05f6d9cff6c3f9a5f79f65e40fce86ddf78240a23fafaba3');
   });
   it('рецепты v2.4 (073 Т1): при attempt === 0 и без ошибок всегда канон [0]; при attempt > 0 и keyErrors выбираются дублёры', () => {
     // Ловит: потерю канона на 1-й попытке, игнор attempt при переигровке или игнор keyErrors при адаптации.

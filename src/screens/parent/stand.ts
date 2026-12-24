@@ -4,10 +4,12 @@
  * Страница берёт это через `inject(PARENT_STAND)`; в игре поставщика нет — страница работает как всегда.
  */
 import { inject } from 'vue';
+import type { ParentTab } from '../../engine/parent/dashboard';
 
 export interface ParentStand {
   fileText?: string;
   tab?: string;
+  section?: ParentTab;
   step?: 'ask' | 'clear' | 'back' | 'restart';
   scroll?: 'players';
 }

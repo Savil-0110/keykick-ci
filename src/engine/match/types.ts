@@ -15,6 +15,12 @@ export interface MatchRules {
   concedeMin: number;
   /** Сколько мс перерыв точно длится: «Второй тайм» (`half2`) раньше — без действия (защита от Enter из печати, 060-Р21). */
   breakMs: number;
+  /** Снимок потолка ошибок на ★★★ (Методика v2.5, 074-Р1): число или `null` в мягком режиме (там порог `threeStarPermille`). */
+  maxErrors?: number | null;
+  /** Снимок порога точности для ★★ в тысячных (970 в classic/strict/custom, 0 в soft). */
+  twoStarPermille?: number;
+  /** Снимок порога точности для ★★★ в тысячных (975 в soft). */
+  threeStarPermille?: number;
 }
 
 /** Исход атаки тайма или доп. времени. */

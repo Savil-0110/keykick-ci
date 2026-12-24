@@ -2,6 +2,7 @@
 
 export const kit = {
   go: 'На матч',
+  going: 'Выходим на поле…',
   enter: 'Enter',
   esc: 'Esc',
   back: 'Назад',

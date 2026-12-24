@@ -53,10 +53,10 @@ defineEmits<{ pick: [pid: string] }>();
         >{{ ru.players.playingNow }}</span>
       </div>
       <div
-        v-if="card.clubName"
         class="who-club"
+        :class="{ empty: !card.clubName }"
       >
-        «{{ card.clubName }}»
+        {{ card.clubName ? `«${card.clubName}»` : ru.players.noClub }}
       </div>
       <div class="who-progress">
         <span>{{ ru.league.names.yard }} · {{ ru.path.lessonForms.one }} {{ card.lessonNo }}</span>
@@ -164,6 +164,11 @@ defineEmits<{ pick: [pid: string] }>();
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.who-club.empty {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-style: italic;
 }
 .who-progress {
   margin-top: 4px;

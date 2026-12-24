@@ -19,7 +19,7 @@ import { ru } from '../../i18n/ru';
 import { STAGE_WIDE_MAX, isNarrowStage, stageInsetOf } from '../shell/stageScale';
 import { stepCropOf, sxOf, syOf } from './geometry';
 
-const props = defineProps<{ view: HomeView; input: HomeInput; scene: Scene; width: number; peek: boolean; building: boolean; newStep: string | null; standOpen?: boolean }>();
+const props = defineProps<{ view: HomeView; input: HomeInput; scene: Scene; width: number; peek: boolean; building: boolean; newStep: string | null; standOpen?: boolean; shine?: boolean }>();
 const emit = defineEmits<{ stand: []; closeBuilding: []; open: [house: HouseId]; 'update:peek': [v: boolean] }>();
 const t = ru.home;
 const base = import.meta.env.BASE_URL;
@@ -113,7 +113,7 @@ const peekStyle = computed(() => ({ left: `${sx((box.value[0] + box.value[2]) / 
     :x="width / 2"
     :y="104"
     :name="t.stadium"
-    :head="input.festive ? t.festive : newStep ? fill(t.newStep, { name: t.steps[newStep] ?? '' }) : ''"
+    :head="input.festive ? t.festive : shine ? t.shine : newStep ? fill(t.newStep, { name: t.steps[newStep] ?? '' }) : ''"
     :rows="[note.line, note.note].filter(Boolean)"
     @mouseenter="view.stadium.ghost && emit('update:peek', true)"
     @mouseleave="view.stadium.ghost && emit('update:peek', false)"
@@ -122,6 +122,8 @@ const peekStyle = computed(() => ({ left: `${sx((box.value[0] + box.value[2]) / 
       <StepDots
         :built="view.stadium.built"
         :of="view.stadium.of"
+        :golds="view.stadium.golds"
+        :shine="shine"
       />
     </template>
   </PlaceTag>
@@ -142,6 +144,12 @@ const peekStyle = computed(() => ({ left: `${sx((box.value[0] + box.value[2]) / 
     <b class="nm">{{ (t.steps[view.stadium.ghost.id] ?? '').replace(/^./, (c) => c.toUpperCase()) }}</b>
     <p class="where">
       {{ fill(t.peek.where, { lesson: view.stadium.ghost.lesson, left: fill(plural(view.stadium.ghost.left, t.peek.left), { n: view.stadium.ghost.left }) }) }}
+    </p>
+    <p
+      v-if="view.stadium.golds.length > 0"
+      class="where gold"
+    >
+      {{ fill(t.peekGold, { k: view.stadium.golds.length, of: view.stadium.of }) }}
     </p>
   </KitPanel>
 
@@ -168,6 +176,10 @@ const peekStyle = computed(() => ({ left: `${sx((box.value[0] + box.value[2]) / 
   position: absolute;
   z-index: 5;
   pointer-events: none;
+}
+.peekcard .gold {
+  color: var(--accent);
+  font-weight: 800;
 }
 .modal-shade {
   position: absolute;

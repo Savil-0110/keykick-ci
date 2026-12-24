@@ -170,7 +170,7 @@ watch(() => props.verdict, (v) => {
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 6px 10px 0; scrollbar-width: thin; }
 .row { display: flex; gap: 22px; align-items: flex-start; }
 .q { flex: 1; margin: 0 0 8px; font-size: 18px; white-space: pre-line; }
-.fig { flex: none; width: 180px; height: 126px; }
+.fig { flex: none; width: 180px; height: 126px; object-fit: contain; }
 .fade { position: absolute; left: 0; right: 14px; bottom: 0; height: 56px; background: linear-gradient(rgb(255 255 255 / 0), #fff 85%); pointer-events: none; }
 .more { position: absolute; left: 50%; transform: translateX(-50%); bottom: 8px; padding: 6px 14px; border-radius: 999px; background: #2a2840; color: #fff; font-size: 14px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); pointer-events: none; }
 .warn { margin: 8px 0 0; color: var(--paper-wrong); font-size: 15px; font-weight: 700; }

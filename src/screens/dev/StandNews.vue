@@ -23,5 +23,6 @@ const news = useNewsView(() => {
     :back="story.window?.archive ? 'museum' : 'home'"
     :archive="story.window?.archive === true"
     :foot="story.window?.foot === 'home' ? 'home' : 'close'"
+    static-motion
   />
 </template>

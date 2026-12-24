@@ -290,12 +290,13 @@ describe('К13 (071-Т65-Р1/Р2/Р6): подсказки блоков стра�
   it('К13 stepRule/canStep: ручной шаг — custom, границы 0…3 и 1…6, ловушка порядка goalMax < concedeMin', () => {
     // Ловит: шаг выводит порог за границы 050 §5, ломает порядок «гол — до N, соперника — с M > N» или кнопка нажимается вхолостую.
     const base = { goalMax: 2, concedeMin: 3, custom: false };
-    expect(stepRule(base, 'goalMax', 1)).toEqual({ goalMax: 3, concedeMin: 4, custom: true });
+    expect(stepRule(base, 'goalMax', 1)).toEqual({ goalMax: 3, concedeMin: 4, custom: true, preset: 'custom' });
     expect(canStep(base, 'goalMax', 1)).toBe(true);
     expect(canStep({ goalMax: 3, concedeMin: 4, custom: true }, 'goalMax', 1)).toBe(false);
     expect(canStep(emptyMatch(), 'goalMax', -1)).toBe(false);
     expect(canStep({ goalMax: 1, concedeMin: 2, custom: true }, 'concedeMin', -1)).toBe(false);
-    expect(canStep({ goalMax: 0, concedeMin: 6, custom: true }, 'concedeMin', 1)).toBe(false);
+    expect(canStep({ goalMax: 0, concedeMin: 6, custom: true }, 'concedeMin', 1)).toBe(true);
+    expect(canStep({ goalMax: 0, concedeMin: 7, custom: true }, 'concedeMin', 1)).toBe(false);
     expect(canStep(emptyMatch(), 'concedeMin', 1)).toBe(true);
   });
 
@@ -516,23 +517,21 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     expect(progressFacts(bAfter, ORDER).coins).toBe(777);
   });
 
-  it('К13 (073 Т7) экран родителя: копии в левой колонке игрока с подтверждением удаления, общая очистка при >1 и разведённые кнопки файла', () => {
-    // Ловит: ParentCopies остался в правой колонке, показывает всех игроков, нет подтверждения удаления, общая очистка видна при 1 игроке или нет кнопки файла одного игрока.
+  it('К13 (073 Т7 / 074-Р7) экран родителя: копии выбранного игрока на saves, общая очистка при >1 в Опасной зоне и разведённые кнопки файла', () => {
+    // Ловит: ParentCopies показывает всех игроков, нет подтверждения удаления, общая очистка видна при 1 игроке или нет кнопки файла одного игрока.
     const screen = readFileSync(new URL('../../src/screens/parent/ParentScreen.vue', import.meta.url), 'utf8');
+    const danger = readFileSync(new URL('../../src/components/parent/ParentDanger.vue', import.meta.url), 'utf8');
     const copies = readFileSync(new URL('../../src/components/parent/ParentCopies.vue', import.meta.url), 'utf8');
     const file = readFileSync(new URL('../../src/screens/parent/ParentFile.vue', import.meta.url), 'utf8');
 
-    // ParentCopies стоит в левой колонке до заголовка правой колонки computerHead и получает только currentCopyGroup
-    const copiesPos = screen.indexOf('<ParentCopies');
-    const computerHeadPos = screen.indexOf('p.computerHead');
-    expect(copiesPos).toBeGreaterThan(-1);
-    expect(computerHeadPos).toBeGreaterThan(copiesPos);
+    // ParentCopies стоит на вкладке saves и получает только currentCopyGroup
+    expect(screen).toContain('<ParentCopies');
     expect(screen).toContain(':group="currentCopyGroup"');
     expect(screen).toContain('@drop="ops.copyDrop"');
 
-    // Тихая общая очистка в правой колонке показывается только при playersWithCopies > 1
-    expect(screen).toContain('v-if="playersWithCopies > 1"');
-    expect(screen).toContain('data-copies="clear-all"');
+    // Общая очистка вынесена в ParentDanger («Опасная зона») и показывается только при playersWithCopies > 1
+    expect(danger).toContain('v-if="playersWithCopies > 1"');
+    expect(danger).toContain('data-copies="clear-all"');
 
     // В ParentCopies заголовок с именем игрока, кнопка «Удалить» со встроенным подтверждением (без window.confirm) и адресная очистка
     expect(copies).toContain('<h2>{{ t.title }}: {{ group.name }}</h2>');

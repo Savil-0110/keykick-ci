@@ -148,7 +148,7 @@ defineExpose({ pick: (): void => picker.value?.click() });
     <div class="pa-row">
       <KeyButton
         md
-        quiet
+        primary
         data-file="save-all"
         @click="saveFile"
       >

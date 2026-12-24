@@ -32,6 +32,8 @@ export const artFiles = {
   // Финал Кубка (068 Т6-2, Э5.36): тот же стадион ночью, белый салют (`docs/mockups/champ/img/bg-final.webp`, журнал графики 11.11).
   matchBgFinal: 'art/match/bg-final.webp',
   savedGlove: 'art/match/saved-glove.webp',
+  // Пиро-сопло Sparkular (074 Т2, Момент 7 ч. 2, М12 v4): лениво на вступлении матча при stars >= 60.
+  m12Nozzle: 'art/match/m12-nozzle.webp',
   handsTypingL:'art/hands-typing/hands-l.webp',
   handsTypingR: 'art/hands-typing/hands-r.webp',
   // Иллюстрации справки «Как держать руки» (072 Т25, Ц2.5): 4 картинки шагов в окне справки.
@@ -77,6 +79,8 @@ export const artFiles = {
   sfxRecordBest: 'art/sfx/record-best.mp3',
   sfxPaper: 'art/sfx/sfx-paper.mp3',
   sfxFlip: 'art/sfx/sfx-flip.mp3',
+  // Тихий треск пиро-фонтанов М12 (074 Т2, Момент 7 ч. 2).
+  sfxSparks: 'art/sfx/sparks.mp3',
   // Принятая музыка Двора и петля трибун (058 Т1, 071 Т13); выбор вариантов A/B — на слух владельцу.
   musicHome: 'art/music/home-a.ogg',
   musicBreak: 'art/music/match-a.ogg',
@@ -89,6 +93,22 @@ export const artFiles = {
   taskParkClock: 'art/tasks/park-clock.webp',
   taskAnimalsRace: 'art/tasks/animals-race.webp',
   taskMelonSlices: 'art/tasks/melon-slices.webp',
+  taskPizzaQuarters: 'art/tasks/pizza-quarters.webp',
+  taskChocoSixths: 'art/tasks/choco-sixths.webp',
+  taskPieThirds: 'art/tasks/pie-thirds.webp',
+  taskBallsRowSix: 'art/tasks/balls-row-six.webp',
+  taskCubesStairs4: 'art/tasks/cubes-stairs-4.webp',
+  taskClockSeven: 'art/tasks/clock-seven.webp',
+  taskFlagsAlleyFive: 'art/tasks/flags-alley-five.webp',
+  taskScalePears: 'art/tasks/scale-pears.webp',
+  taskBoxesThree: 'art/tasks/boxes-three.webp',
+  taskCubes3x3: 'art/tasks/cubes-3x3.webp',
+  taskClockQuarter: 'art/tasks/clock-quarter.webp',
+  taskScaleCoins: 'art/tasks/scale-coins.webp',
+  taskGraphBridges: 'art/tasks/graph-bridges.webp',
+  taskRunnersTrack: 'art/tasks/runners-track.webp',
+  taskChessKnights: 'art/tasks/chess-knights.webp',
+  taskCakeEighths: 'art/tasks/cake-eighths.webp',
   // Основа формы, 640×640, без потерь (tools/kit_layers.py): зоны и тени для перекраски.
   kitZones: 'art/kit/base-zones.webp',
   kitShade: 'art/kit/base-shade.webp',

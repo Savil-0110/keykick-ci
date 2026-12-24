@@ -217,7 +217,6 @@ const recordText = computed(() => fill(t.record, { v: best.value === null ? k.no
       <small>{{ endText }}</small>
       <div class="btns">
         <FunEndButtons
-          :left="end.left"
           @again="run.begin"
           @out="toBase"
         />

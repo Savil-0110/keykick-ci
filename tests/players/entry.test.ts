@@ -9,6 +9,8 @@ import { createPlayer } from '../../src/engine/save/envelope';
 import { SECTIONS } from '../../src/app/save/sections';
 import { buildPlayerCards, lessonNumberOf, pluralRu, safeBackPath } from '../../src/app/players/cards';
 import { buildSplashCards, pickSplashPlayer } from '../../src/screens/start/splashModel';
+import { resolveStartMode } from '../../src/engine/club/start';
+import { ru } from '../../src/i18n/ru';
 import { MemStorage } from '../fixtures/storageKit';
 
 const base = (over: Partial<EntryInput> = {}): EntryInput => ({
@@ -172,5 +174,63 @@ describe('ключи v1 (К9, З5)', () => {
     expect(getItem).not.toHaveBeenCalled();
     mem.failRead = true;
     expect(hasV1Keys(kv)).toBe(true);
+  });
+});
+
+describe('достройка пустого профиля на #/start и подпись на #/who (К8, 074 Т8)', () => {
+  it('К8: пустой профиль без create=1 достраивается в активный pid без дубля; create=1 создаёт нового; ru.players.noClub задан', () => {
+    // Ловит: достройка профиля с пустым клубом создаёт дубль через session.create или показывает лишнее окно «Новый клуб».
+    const activeEmpty = { pid: 'p2', name: 'Даня', clubName: '', grade: 4 };
+    const completeMulti = resolveStartMode({
+      create: false,
+      active: activeEmpty,
+      playersCount: 2,
+    });
+    expect(completeMulti).toEqual({
+      completePid: 'p2',
+      step: 'club',
+      backName: 'Даня',
+      grade: 4,
+      cancelTo: '/who',
+    });
+
+    const completeSingle = resolveStartMode({
+      create: false,
+      active: { pid: 'p1', name: 'Саша', clubName: '', grade: null },
+      playersCount: 1,
+    });
+    expect(completeSingle).toEqual({
+      completePid: 'p1',
+      step: 'club',
+      backName: 'Саша',
+      grade: null,
+      cancelTo: '/',
+    });
+
+    const creatingNew = resolveStartMode({
+      queryStep: 'club',
+      create: true,
+      active: activeEmpty,
+      playersCount: 2,
+      from: '/who',
+    });
+    expect(creatingNew).toEqual({
+      completePid: null,
+      step: 'club',
+      backName: '',
+      grade: null,
+      cancelTo: '/who',
+    });
+
+    const firstDevice = resolveStartMode({ create: false, playersCount: 0 });
+    expect(firstDevice).toEqual({
+      completePid: null,
+      step: 'new',
+      backName: '',
+      grade: null,
+      cancelTo: null,
+    });
+
+    expect(ru.players.noClub).toBe('Клуб ещё не создан');
   });
 });

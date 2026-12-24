@@ -2,7 +2,10 @@
  * Стенд учебных игр 1–4 (067 Т17, К-Г, кадры Э8.01–12, 28): фикстуры `learn-*` собираются в окно через `learnStandOf` → `frameFlow`,
  * Другая подготовка, чем в `learn.test.ts`: готовые фикстуры стенда. У теста строка «Ловит:».
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { clientToLocal } from '../../src/components/paper/paper';
+import { ru } from '../../src/i18n/ru';
 import { isFormsPlay } from '../../src/app/learn/run';
 import { endOf, endPrimary } from '../../src/app/learn/view';
 import { rivalBodyOf } from '../../src/engine/club/rival';
@@ -105,5 +108,29 @@ describe('К4: стенд учебных игр 1–8 (067 Т17, Т18)', () => {
     const same = { ...fx, sections: { ...fx.sections, club: { ...club, kit: { ...club.kit, body: rivalBodyOf(team, { body: '#2f9a27' }) } } } };
     expect(learnStandOf(fx)!.rivalBody).toBe(rivalBodyOf(team, { body: '#2f9a27' })); // клуб образца — зелёный: цвет команды
     expect(learnStandOf(same)!.rivalBody).not.toBe(rivalBodyOf(team, { body: '#2f9a27' })); // клуб того же цвета: соперник во втором цвете команды
+  });
+});
+
+describe('К4 074 Т4 · Момент 8 (Tab) и Момент 15 (Puzzle)', () => {
+  const src = (rel: string): string => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+
+  it('К4 Момент 8: «Tab по защитникам» — по часовой ↻ / против часовой ↺, Tab выше Shift+Tab и касательные стрелки у фокуса', () => {
+    expect(ru.learn.games.tab.does).toEqual(['по часовой ↻', 'против часовой ↺', 'пас']);
+    expect(ru.learn.games.tab.how).toContain('по часовой ↻');
+    expect(ru.learn.games.tab.how).toContain('против часовой ↺');
+    const side = src('src/components/learn/LearnSide.vue');
+    expect(side).toContain("tab: [['Tab'], ['Shift+Tab']");
+    const tab = src('src/components/learn/games/Tab.vue');
+    expect(tab).toContain('Tab ↻');
+    expect(tab).toContain('↺ Shift+Tab');
+  });
+
+  it('К4 Момент 15: clientToLocal переводит координаты указателя в viewBox 562×320 под любым масштабом и смещением окна', () => {
+    // Ловит: смещение перетаскиваемой плитки при transform/zoom модального окна на 1024×640, 1920×1080 и 2560×1080.
+    expect(clientToLocal(100, 100, { left: 100, top: 100, width: 562, height: 320 }, 562, 320)).toEqual({ x: 0, y: 0 });
+    expect(clientToLocal(381, 260, { left: 100, top: 100, width: 562, height: 320 }, 562, 320)).toEqual({ x: 281, y: 160 });
+    expect(clientToLocal(662, 420, { left: 100, top: 100, width: 562, height: 320 }, 562, 320)).toEqual({ x: 562, y: 320 });
+    expect(clientToLocal(621.5, 440, { left: 200, top: 200, width: 843, height: 480 }, 562, 320)).toEqual({ x: 281, y: 160 });
+    expect(clientToLocal(0, 0, { left: 0, top: 0, width: 0, height: 0 }, 562, 320)).toEqual({ x: 0, y: 0 });
   });
 });

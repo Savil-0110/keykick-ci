@@ -4,11 +4,13 @@
  * мяч и клавиатура с руками. Только показ: всё приходит готовым из `viewOf` и `shownOf`, ничего не считает. Единицы — базовые px
  * сцены (на 1920 сцена шире: 1137,78; на 1024 — 1024), как в генераторе кадров `tools/mock-mk1/frames-b.mjs`.
  */
-import { computed, onUnmounted } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { artUrl } from '../../art/assets';
 import ShirtView from '../../components/club/ShirtView.vue';
 import KeyboardHands from '../../components/keyboard/KeyboardHands.vue';
 import AttackStatus from '../../components/match/AttackStatus.vue';
+import KeeperBall from '../../components/match/KeeperBall.vue';
+import SparksLayer from '../../components/match/SparksLayer.vue';
 import type { ClubKit } from '../../engine/club/section';
 import type { KitDeco } from '../../engine/club/paint';
 import type { Layout } from '../../engine/typing/keymap';
@@ -36,6 +38,7 @@ const props = defineProps<{
   lit?: readonly string[]; ball?: boolean; intro?: boolean; series?: SeriesBoard | undefined;
   night?: boolean; win?: boolean; cupResult?: 'win' | 'draw' | 'loss' | undefined;
   lift?: number; noBoard?: boolean; hideKeyboard?: boolean; staticMotion?: boolean;
+  sparks?: boolean; sparksMuted?: boolean;
   wrongCode?: string | null; warnHint?: string | null;
 }>();
 defineEmits<{ help: [] }>();
@@ -61,13 +64,14 @@ const resultKeeper = computed(() => cupResultKeeper(props.cupResult));
 const keeperSprite = computed(() => {
   if (resultKeeper.value) return { ...resultKeeper.value, x: props.width / 2 + resultKeeper.value.dx };
   if (props.series) return { ...KEEPER_SPRITES[props.series.keeper.pose], height: props.series.keeper.h, x: props.width / 2 + props.series.keeper.dx, bottom: props.series.keeper.bottom };
-  if (props.cup && !props.intro) return { ...KEEPER_SPRITES.ready, height: 134, x: props.width / 2 - 110, bottom: 322 };
   return null;
 });
-const pitchBalls = computed(() => [
-  ...(props.cupResult === 'loss' ? [{ key: 'loss', style: { left: `${props.width / 2 + 49}px`, top: '290px', width: '34px', height: '34px' } }] : []),
-  ...(props.ball ? [{ key: 'live', style: { left: '50%', marginLeft: '-14px', top: '286px', width: '28px', height: '28px' } }] : []),
-]);
+const liveCupKeeper = computed(() => Boolean(props.cup && !props.intro && !resultKeeper.value && !props.series));
+const lossBall = computed(() => (props.cupResult === 'loss' ? { left: `${props.width / 2 + 49}px`, top: '290px', width: '34px', height: '34px' } : null));
+const sparksMounted = ref(props.intro === true);
+watch(() => props.intro, (v) => {
+  if (v === true) sparksMounted.value = true;
+});
 const warm = computed(() => props.view.phase === t.phase.warmup);
 const flyLetters = computed(() => (props.shout === 'goal' && props.goalText ? goalLetters(props.goalText) : []));
 const missedSet = computed(() => new Set<number>(props.view.typed?.missed ?? []));
@@ -92,18 +96,30 @@ onUnmounted(() => {
       :style="bg"
     />
     <div class="shade" />
+    <SparksLayer
+      v-if="sparks && !staticMotion && sparksMounted"
+      :active="intro === true"
+      :muted="sparksMuted"
+    />
     <KitSprite
       v-if="keeperSprite"
       v-bind="keeperSprite"
       :color="rivalKit.body"
     />
+    <KeeperBall
+      :width="width"
+      :ball="ball"
+      :shout="shout"
+      :cup-keeper="liveCupKeeper"
+      :rival-color="rivalKit.body"
+      :static-motion="staticMotion"
+    />
     <img
-      v-for="pb in pitchBalls"
-      :key="pb.key"
+      v-if="lossBall"
       class="ball"
       :src="artUrl('ball')"
       alt=""
-      :style="pb.style"
+      :style="lossBall"
     >
     <div
       v-if="!noBoard"
@@ -216,7 +232,7 @@ onUnmounted(() => {
       class="pitch"
       :class="shout"
     >
-      <template v-if="shout === 'save' && series === undefined">
+      <template v-if="shout === 'save' && series === undefined && !liveCupKeeper">
         <img
           class="glove"
           :src="artUrl('savedGlove')"

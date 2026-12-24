@@ -5,6 +5,7 @@
  */
 import { createRandom, randomInt } from '../random';
 import type { ExprAnswer, IntegerAnswer } from './answers';
+import type { Task, TaskLevel } from './tasks';
 
 /** Целое в [lo, hi] включительно. */
 const int = (rnd: () => number, lo: number, hi: number): number => lo + randomInt(rnd, hi - lo + 1);
@@ -194,4 +195,58 @@ const makers: Record<GenTemplate, (rnd: () => number) => GeneratedTask> = {
 /** Задача по шаблону и семени: числа, метаданные и ответ; повторимо. */
 export function generateTask(template: GenTemplate, seed: number): GeneratedTask {
   return makers[template](createRandom(seed));
+}
+
+/** Классы для каждого из 15 шаблонов (для возрастного подбора страховочного резерва). */
+const TEMPLATE_GRADE: Record<GenTemplate, number> = {
+  'balls-sum': 1,
+  'cones-diff': 1,
+  'bench-seats': 2,
+  'goals-diff': 2,
+  points: 3,
+  'fence-posts': 3,
+  'clock-match': 3,
+  'field-area': 4,
+  'perimeter-rect': 4,
+  'round-robin': 5,
+  'cut-rope': 5,
+  'relay-time': 6,
+  'kit-combos': 6,
+  'avg-goals': 7,
+  'speed-meet': 8,
+};
+
+/** Шаблоны, подходящие под возрастной коридор класса `grade` (`null` — стартовый коридор 3–4 кл.). */
+export function genTemplatesForGrade(grade: number | null): readonly GenTemplate[] {
+  const hi = grade ?? 4;
+  const lo = Math.max(1, hi - 1);
+  const strict = genTemplates.filter((t) => TEMPLATE_GRADE[t] >= lo && TEMPLATE_GRADE[t] <= hi);
+  if (strict.length > 0) return strict;
+  const upTo = genTemplates.filter((t) => TEMPLATE_GRADE[t] <= hi);
+  return upTo.length > 0 ? upTo : genTemplates;
+}
+
+/** Сборка полноценной `Task` из сгенерированной задачи; текст условия передаётся снаружи (из i18n). */
+export function buildGeneratedTask(g: GeneratedTask, seed: number, text: string): Task {
+  const level: TaskLevel = g.grade <= 2 ? 1 : g.grade <= 5 ? 2 : 3;
+  return {
+    id: `gen.${g.template}.${seed >>> 0}`,
+    no: 0,
+    text,
+    answer: g.answer,
+    solution: g.steps,
+    level,
+    verified: true,
+    grade: g.grade,
+    line: g.line,
+  };
+}
+
+/** Детерминированный выбор и сборка резервной задачи по классу и семени (без `Math.random` и без текстов в движке). */
+export function pickGeneratedTask(grade: number | null, seed: number, format: (g: GeneratedTask) => string): Task {
+  const list = genTemplatesForGrade(grade);
+  const rnd = createRandom(seed >>> 0);
+  const tpl = list[randomInt(rnd, list.length)] ?? genTemplates[0];
+  const g = generateTask(tpl, (seed ^ 0x5bd1e995) >>> 0);
+  return buildGeneratedTask(g, seed, format(g));
 }

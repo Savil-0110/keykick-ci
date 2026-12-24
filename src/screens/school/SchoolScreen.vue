@@ -17,6 +17,7 @@ import { isNarrowStage } from '../../components/shell/stageScale';
 import ScreenHead from '../../components/league/ScreenHead.vue';
 import MedalMark from '../../components/school/MedalMark.vue';
 import { emptyDay, type Day } from '../../engine/day/section';
+import { systemOpen } from '../../engine/home';
 import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import { emptySchool, type School } from '../../engine/school/section';
@@ -24,8 +25,12 @@ import { setGrade } from '../../engine/school/level';
 import type { SchoolStand } from '../../app/school/frame';
 import GradeAsk from './GradeAsk.vue';
 import JournalSide from './JournalSide.vue';
+import TacticsModal from './TacticsModal.vue';
 
 const t = ru.school;
+const tacticItems = ru.base.mini.tactic.items as Record<string, { name: string }>;
+const tacticChip = (id: string): string => fill(t.tactics.chip, { name: tacticItems[id]?.name ?? id });
+const showTactics = ref(false);
 const TABLE_TOP = 96;
 const ROW_H = 40;
 const asMedal = (m: number): 1 | 2 | 3 => (m === 2 ? 2 : m === 3 ? 3 : 1);
@@ -34,6 +39,7 @@ const router = useRouter();
 const stageW = useStageWidth();
 const narrow = computed(() => isNarrowStage(stageW.value));
 const { session, input, data, today } = useHomeInput();
+const canGoBase = computed(() => input.value !== null && systemOpen('base', input.value));
 const school = computed<School | null>(() => data<School | null>('school', null));
 const view = computed(() => journalView(school.value ?? emptySchool()));
 const ask = computed(() => needsGrade(school.value));
@@ -102,7 +108,7 @@ function toNow(): void {
   });
 }
 function onKey(e: KeyboardEvent): void {
-  if (ask.value) return;
+  if (ask.value || showTactics.value) return;
   if (e.key === 'Escape') void router.push('/home');
   else if (e.key === 'Enter' && !e.repeat && !(e.target instanceof HTMLButtonElement)) startTour();
   else if (e.code === 'KeyG' && view.value.due) startTour('?repeat=1');
@@ -131,6 +137,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       :view="view"
       :knower="school?.knower ?? 0"
       :narrow="narrow"
+      @tactics="showTactics = true"
     />
 
     <div
@@ -214,7 +221,18 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             class="badge"
           >{{ t.repeat.waits }}</em>{{ r.fixed === 'done' ? t.fixedDone : '' }}</span>
           <span class="end">
-            <i v-if="r.tactic">{{ t.tactic }}</i>
+            <i
+              v-if="r.emblemPart"
+              class="part-badge"
+            >{{ t.emblemBadge }}</i>
+            <button
+              v-if="r.tacticId"
+              type="button"
+              class="tac-chip"
+              @click.stop="showTactics = true"
+            >
+              {{ narrow ? `${t.tactic} ›` : tacticChip(r.tacticId) }}
+            </button>
           </span>
         </div>
         <div
@@ -283,6 +301,13 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       @pick="saveGrade"
       @close="router.push('/home')"
     />
+    <TacticsModal
+      v-if="showTactics"
+      :open="view.tactics.open"
+      :can-go-base="canGoBase"
+      @close="showTactics = false"
+      @go-base="showTactics = false; router.push('/base')"
+    />
   </main>
 </template>
 
@@ -292,7 +317,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 .bg { position: absolute; inset: 0; background: linear-gradient(rgb(21 20 58 / 0.6) 0, rgb(21 20 58 / 0.6) 42px, rgb(21 20 58 / 0.4) 110px), url('/art/school/class.webp') center / cover no-repeat; }
 .table { position: absolute; left: calc(var(--stage-inset, 0px) + 402px); right: calc(var(--stage-inset, 0px) + 16px); top: 96px; height: 452px; display: flex; flex-direction: column; box-sizing: border-box; background: var(--paper); color: var(--paper-text); border: 1px solid var(--paper-border); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); overflow: hidden; font-size: 16px; }
 .table.tall { height: 520px; }
-.th, .tr { display: grid; grid-template-columns: 48px minmax(0, 1fr) 140px 112px 76px; align-items: center; box-sizing: border-box; height: 40px; padding: 0 14px 0 10px; border-bottom: 1px solid #ecebf2; flex: none; }
+.th, .tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 128px 104px minmax(112px, auto); align-items: center; box-sizing: border-box; height: 40px; padding: 0 12px 0 10px; border-bottom: 1px solid #ecebf2; flex: none; gap: 4px; }
 .th { height: 28px; background: var(--paper-note); font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase; color: #6b6b76; }
 .rows { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .tr b { font-weight: 700; }
@@ -309,8 +334,11 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 .tr.link { cursor: pointer; }
 .tr.link:hover { background: #eef2fa; }
 .tr em { margin-left: 8px; padding: 1px 9px; letter-spacing: 0.3px; border: 1px solid var(--paper-border); border-radius: 999px; background: #fff; font-size: 12px; font-style: normal; font-weight: 800; text-transform: uppercase; color: #4a4a55; }
-.end { justify-self: end; }
-.end i { padding: 1px 7px; border: 1px solid var(--paper-border); border-radius: 999px; background: #fff; font-size: 11px; font-style: normal; font-weight: 800; color: #4a4a55; }
+.end { justify-self: end; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.end .part-badge { padding: 1px 7px; border: 1px solid #b5dec2; border-radius: 999px; background: #eef7f1; font-size: 11px; font-style: normal; font-weight: 800; color: #14683a; }
+.end .tac-chip { padding: 2px 8px; border: 1px solid var(--paper-border); border-radius: 999px; background: #fff; font: inherit; font-size: 11px; font-weight: 800; color: #2b4c8c; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.end .tac-chip:hover { background: #eef4ff; border-color: #2b4c8c; }
+.end .tac-chip:focus-visible { outline: 2px solid var(--paper-focus); outline-offset: 1px; }
 .more.first { height: 24px; line-height: 24px; }
 .more { height: 30px; line-height: 30px; padding-left: 56px; color: #6b6b76; font-size: 14px; }
 .pop-l { right: calc(var(--stage-inset, 0px) + 16px); width: 217px; box-sizing: border-box; }

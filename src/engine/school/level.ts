@@ -14,6 +14,7 @@ export type LineTask = Task & { grade?: number; line?: string };
 export const DEFAULT_LINE = 'main';
 export const GRADE_MIN = 1;
 export const GRADE_MAX = 8;
+export const GRADES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 /** Стартовый возрастной коридор, когда класс игрока ещё не выбран (`grade === null`). */
 export const DEFAULT_GRADE_RANGE: readonly [number, number] = [3, 4];
 

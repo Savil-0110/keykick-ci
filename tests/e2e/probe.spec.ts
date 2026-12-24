@@ -185,7 +185,8 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
     await expect(record).toBeVisible()
     await expect(side).toContainText(item.goal)
     await expect(record).toContainText(item.score)
-    await expect(record).toContainText(`${item.when} · Сегодня: игра 1 из 2`)
+    await expect(record).toContainText(item.when)
+    await expect(record).not.toContainText('Сегодня: игра')
     await expect(record).not.toContainText('рекорд ·')
     if (item.id === 'keeper') await expect(record).not.toContainText('7 сейвов из 20')
   }

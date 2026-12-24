@@ -35,6 +35,13 @@ import { emptyDay } from '../../src/engine/day/section';
 import { pathTip, pathView } from '../../src/engine/path';
 import { buy } from '../../src/engine/shop/buy';
 import { kindOf } from '../../src/engine/school/order';
+import { coachKeys, idleMinute, minuteStep } from '../../src/engine/coach/minute';
+import { cupLesson } from '../../src/engine/cup/lesson';
+import { emptyForm } from '../../src/engine/form/rank';
+import { ROUNDS } from '../../src/engine/home/yard';
+import { planLesson } from '../../src/engine/plan';
+import { makeCourseWarmup } from '../../src/engine/plan/warmup';
+import { courseLessons, dictionary, keymap } from './yard';
 
 const ORDER = lessonsCfg.order;
 const LESSON_NAMES: Record<string, string> = Object.fromEntries(
@@ -276,7 +283,7 @@ describe('Сквозной автосимулятор 32 уроков Двора
           matchesToday: 1,
           cupPlayed: cup.first !== null,
         });
-        expect(bv.left).toBeGreaterThanOrEqual(0);
+        expect(bv.fun).toHaveLength(5);
 
         const schoolKind = kindOf(step);
         expect(schoolKind.id.length).toBeGreaterThan(0);
@@ -422,5 +429,62 @@ describe('Сквозной автосимулятор 32 уроков Двора
       return acc + l.warmup + l.attacks.reduce((s, n) => s + n, 0) * 2;
     }, 0);
     expect(first5Chars).toBeGreaterThanOrEqual(1400);
+  });
+
+  it('К1 (074-Р2): сквозной прогон 4 режимов-потребителей (Матч, Кубок, Разминка, Минута тренера) по всем 32 урокам', () => {
+    // Ловит: перехват рецепта в Минуте тренера (Момент 16 ч. 1), лишние атаки (≠ 3), выход строки за rowWidth, сырые «фф» в Кубке.
+    const DOUBLE_LETTER = /(?:^|\s)([а-яё])\1+(?=\s|$)/u;
+    expect(courseLessons).toHaveLength(32);
+
+    for (const lesson of courseLessons) {
+      // 1. Матч
+      const plan = planLesson(lesson, dictionary, keymap, 7);
+      const h1 = plan.filter((a) => a.phase === 'half1');
+      const h2 = plan.filter((a) => a.phase === 'half2');
+      expect(h1, `${lesson.id} half1`).toHaveLength(3);
+      expect(h2, `${lesson.id} half2`).toHaveLength(3);
+      for (const atk of plan) {
+        expect(atk.rows.length, `${lesson.id} ${atk.phase}`).toBeGreaterThan(0);
+        for (const line of atk.rows) {
+          expect(line.length, `${lesson.id}: «${line}»`).toBeLessThanOrEqual(lesson.rowWidth);
+        }
+      }
+
+      // 2. Разминка
+      const warm = makeCourseWarmup(lesson, dictionary, keymap, 7);
+      expect(warm.length, `${lesson.id} warmup`).toBeGreaterThan(0);
+      for (const block of warm) {
+        for (const line of block) {
+          expect(line.length, `${lesson.id} warm: «${line}»`).toBeLessThanOrEqual(lesson.rowWidth);
+        }
+      }
+
+      // 3. Минута тренера (через minuteStep start)
+      const keys = coachKeys([], keymap, lesson);
+      expect(keys.length, `${lesson.id} coachKeys`).toBeGreaterThan(0);
+      const started = minuteStep(idleMinute, { type: 'start', seed: 11, lesson, keys, dict: dictionary, keymap }).state;
+      expect(started.phase, `${lesson.id} minute phase`).toBe('run');
+      if (started.phase === 'run') {
+        const line = started.typing?.text ?? '';
+        expect(line.length, `${lesson.id} minute len: «${line}»`).toBeGreaterThan(0);
+        expect(line.length, `${lesson.id} minute <= rowWidth: «${line}»`).toBeLessThanOrEqual(lesson.rowWidth);
+        expect([...keys].some((ch) => line.includes(ch)), `${lesson.id} minute has target keys «${keys}» in «${line}»`).toBe(true);
+      }
+    }
+
+    // 4. Кубок (все 7 раундов)
+    for (const anchor of ROUNDS) {
+      const cup = cupLesson(anchor, courseLessons, emptyForm())!;
+      expect(cup, `cup-${anchor}`).not.toBeNull();
+      const plan = planLesson(cup, dictionary, keymap, 13);
+      expect(plan.filter((a) => a.phase === 'half1'), `cup-${anchor} half1`).toHaveLength(3);
+      expect(plan.filter((a) => a.phase === 'half2'), `cup-${anchor} half2`).toHaveLength(3);
+      for (const atk of plan) {
+        for (const line of atk.rows) {
+          expect(line.length, `cup-${anchor}: «${line}»`).toBeLessThanOrEqual(cup.rowWidth);
+          expect(line, `cup-${anchor} без сырых «фф»: «${line}»`).not.toMatch(DOUBLE_LETTER);
+        }
+      }
+    }
   });
 });

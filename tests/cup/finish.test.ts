@@ -249,8 +249,8 @@ describe('068-Т6: app/cup — матч Кубка', () => {
         today: () => '2026-11-20',
       }).prepare('g1', lessons, 1000);
     expect(prep({ goalMax: 1, concedeMin: 4, custom: true })?.run.state).toMatchObject({ rules: { goalMax: 1, concedeMin: 4, breakMs: 5000 } });
-    const anchor = lessons.find((l) => l.n === 9)!;
-    expect(prep({ goalMax: 0, concedeMin: 3, custom: false })?.run.state).toMatchObject({ rules: { goalMax: anchor.g, concedeMin: anchor.c } });
+    // Якорь 9 в Кубке v2.5 имеет 5 строк → 2/6
+    expect(prep({ goalMax: 0, concedeMin: 3, custom: false })?.run.state).toMatchObject({ rules: { goalMax: 2, concedeMin: 6 } });
   });
 
   it('068-Т6-К3 свисток пишет раздел cup и кошелёк один раз; повтор того же matchId — repeat; не свисток — none', () => {

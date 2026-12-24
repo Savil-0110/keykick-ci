@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { applyKeys, hardKeys, keyTile, type KeyTile } from '../../src/engine/coach/keys';
 import { coachDef, emptyCoach, type CoachKeys } from '../../src/engine/coach/section';
 import { emptyForm } from '../../src/engine/form/rank';
-import { clockText, endMinute, minuteOf, tileLine } from '../../src/app/coach/run';
+import { clockText, endMinute, lineCells, minuteOf, targetHint, tileLine } from '../../src/app/coach/run';
 import { minutePatch } from '../../src/engine/match';
 import { coachKeys, coachLesson, idleMinute, minuteResult, minuteStep, type MinuteState } from '../../src/engine/coach/minute';
 import { expectedHit } from '../../src/engine/typing/typing';
@@ -251,5 +251,22 @@ describe('К12: клавиши минуты — добор и подпись п�
     // На раннем уроке (2 клавиши «ао») настоящих слов мало — шаг 2 мягко остаётся на парах.
     const early = courseLessons.find((l) => l.n === 1)!;
     expect(coachLesson(early, 'ао', 2, dictionary).material).toBe('pairs');
+  });
+
+  it('К4 074 Т4 Момент 16 ч. 2–3: lineCells сохраняет пробелу cur/ok/miss, а targetHint даёт «Пробел — большой палец»', () => {
+    // Ловит: пробел теряет cur/ok/miss (остаётся только 'sp'), либо подпись пальца для пробела пустая.
+    const atSpace = lineCells('а о л', 1, []);
+    expect(atSpace[0]).toEqual({ ch: 'а', sp: false, cls: ['ok'] });
+    expect(atSpace[1]).toEqual({ ch: ' ', sp: true, cls: ['sp', 'cur'] });
+    expect(atSpace[3]).toEqual({ ch: ' ', sp: true, cls: ['sp', ''] });
+
+    const afterOkAndMiss = lineCells('а о л', 4, [3]);
+    expect(afterOkAndMiss[1]).toEqual({ ch: ' ', sp: true, cls: ['sp', 'ok'] });
+    expect(afterOkAndMiss[3]).toEqual({ ch: ' ', sp: true, cls: ['sp', 'miss'] });
+    expect(afterOkAndMiss[4]).toEqual({ ch: 'л', sp: false, cls: ['cur'] });
+
+    expect(targetHint(' ')).toEqual({ label: 'Пробел', finger: 'большой палец' });
+    expect(targetHint('а')).toEqual({ label: 'а', finger: 'левый указательный' });
+    expect(targetHint('')).toEqual({ label: '', finger: '' });
   });
 });

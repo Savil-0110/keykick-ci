@@ -5,7 +5,7 @@
  */
 import { expectedHit, expectedThumb } from '../../engine/typing/typing';
 import { findChar, type Keymap, type Layout, type Thumb } from '../../engine/typing/keymap';
-import { totalOf, type RunningMatch } from '../../engine/match';
+import { starCeiling, totalOf, type RunningMatch, type StrictPreset } from '../../engine/match';
 import type { FrameShow } from '../../app/match/frame';
 import { attackStatusOf, fingerPulseOf, missedListOf, statusWarnOf, type AttackStatusView } from '../../app/match/statusView';
 import { ru } from '../../i18n/ru';
@@ -49,6 +49,37 @@ export function matchFlow(plan: RunningMatch['plan']): string[] {
   const hasWarm = plan.some((a) => a.phase === 'warmup');
   const steps = [`${t.flowHalf1}: ${attacksText(perHalf('half1'))}`, t.flowBreak, `${t.flowHalf2}: ${attacksText(perHalf('half2'))}`];
   return hasWarm ? [t.flowWarm, ...steps] : steps;
+}
+
+export interface IntroRuleItem {
+  dot: 'goal' | 'save' | 'conceded';
+  text: string;
+}
+
+/** Динамические пороги атаки во вступлении матча (074-Р3, Момент 9 и 24 ч. 2). */
+export function introRules(r: Pick<RunningMatch['rules'], 'goalMax' | 'concedeMin'>): IntroRuleItem[] {
+  const tr = ru.match.rules;
+  const errUnit = ru.parent.keys.errors;
+  const goalText = r.goalMax === 0
+    ? tr.goal
+    : `0–${r.goalMax} ${plural(r.goalMax, errUnit)} — ${ru.result.goals.unit.one}`;
+  const out: IntroRuleItem[] = [{ dot: 'goal', text: goalText }];
+  if (r.concedeMin - r.goalMax > 1) {
+    const from = r.goalMax + 1;
+    const to = r.concedeMin - 1;
+    const range = from === to ? `${from}` : `${from}–${to}`;
+    out.push({ dot: 'save', text: `${range} ${plural(to, errUnit)} — ${ru.parent.attack.saved}` });
+  }
+  out.push({ dot: 'conceded', text: `${r.concedeMin} ${tr.concede}` });
+  return out;
+}
+
+/** Подпись цели ★★★ во вступлении матча по числу строк атаки и пресету строгости (074-Р3, Момент 24 ч. 2). */
+export function starGoalText(rows: number, preset: StrictPreset = 'classic'): string {
+  const tr = ru.match.rules;
+  const ceiling = starCeiling(rows, preset);
+  if (ceiling !== null) return tr.threeStarErrors.replace('{n}', String(ceiling));
+  return preset === 'soft' ? tr.threeStarSoft : tr.threeStarCustom;
 }
 
 const phaseName = (p: RunningMatch['phase']): string => {

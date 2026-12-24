@@ -28,7 +28,6 @@ const openIds = (b: Base, c: BaseCtx): string[] => baseView(b, learn, c).fun.fil
 describe('К5 · открытие игр (ТЗ-7.12)', () => {
   it('Ловит: id игр навсегда — пять, из контента', () => {
     expect(FUN_IDS).toEqual(['keepy', 'mini', 'free', 'memo', 'keeper']);
-    expect(cfg.perDay).toBe(2);
   });
 
   it('Р287 знак рекорда: у всех пяти игр есть своя единица, окончание меняется по числу', () => {
@@ -124,24 +123,22 @@ describe('К5 · открытие игр (ТЗ-7.12)', () => {
   });
 });
 
-describe('К5 · лимит дня (ТЗ-7.10)', () => {
+describe('К4 · без суточного лимита после 1-го матча дня (074 Момент 21)', () => {
   let n = 0;
   const play = (b: Base, id: string, day = '2026-11-19'): Base => finishFun({ base: b }, { id, score: 5, run: `r${n++}` }, { day }).save.base;
 
-  it('Ловит: 3-я игра на интерес за день закрыта, остальные — «завтра», на другой день снова 2 (краснел на откате: да)', () => {
+  it('К4 Ловит: после 1-го матча дня 3-я и следующие игры на интерес открыты и записывают рекорд за 0 монет', () => {
     let b = empty();
     b = play(b, 'keepy');
-    expect(baseView(b, learn, ctx({ cur: 4 })).left).toBe(1);
     b = play(b, 'keepy');
     const v = baseView(b, learn, ctx({ cur: 4 }));
-    expect(v.left).toBe(0);
-    expect(v.spent).toBe(2);
-    expect(v.fun.filter((f) => f.open)).toEqual([]);
-    expect(v.fun[0]?.wait).toBe('tomorrow');
+    expect(v.fun.filter((f) => f.open).map((f) => f.id)).toEqual(['keepy', 'mini']);
+    expect(v.fun.some((f) => f.wait !== null && f.wait !== 'later')).toBe(false);
     const third = finishFun({ base: b }, { id: 'keepy', score: 99, run: 'r99' }, { day: '2026-11-19' });
-    expect(third.view).toBe('closed');
-    expect(third.save.base).toEqual(b);
-    expect(baseView(b, learn, ctx({ cur: 4, day: '2026-11-20' })).left).toBe(2);
+    expect(third.view).toEqual({ score: 99, record: 'beaten', coins: 0 });
+    expect(third.save.base.records.keepy?.n).toBe(99);
+    expect(third.save.base.today).toBe(2);
+    expect(baseDef.check(third.save.base)).toEqual([]);
     expect(play(b, 'keepy', '2026-11-20').today).toBe(1);
   });
 });
@@ -257,7 +254,6 @@ describe('К5 Т26 · реальный рендер общего старта', 
       goal: 'Держи мяч в воздухе и набери больше ударов подряд.',
       best,
       text: best === null ? ru.base.recordNone : '35 ударов подряд',
-      day: { n: 1, of: 2 },
       today: '2026-11-19',
       quiet: true,
     }, { default: () => h('p', { class: 'full-rules' }, ru.base.keepy.lead) }),
@@ -276,10 +272,31 @@ describe('К5 Т26 · реальный рендер общего старта', 
     expect(html).toContain('Держи мяч в воздухе и набери больше ударов подряд.');
     expect(html).toContain('35 ударов подряд');
     expect(html).toContain('в понедельник');
-    expect(html).toContain('Сегодня: игра 1 из 2');
+    expect(html).not.toContain('Сегодня: игра');
     expect(html).toContain('Как играть');
     expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('class="rec best"');
     expect(html).not.toContain(ru.base.keepy.lead);
+  });
+});
+
+describe('К4 074 Т4 · Момент 18 и 21: кнопки, 3D-иконки 8 учебных игр и Вратарь на Базе', () => {
+  const src = (rel: string): string => readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+
+  it('К4 Момент 18: ровно одна primary-кнопка, 8 3D-миниатюр 38×38 и силуэт Вратаря baseKeeperDive', () => {
+    const funCards = src('src/screens/base/FunCards.vue');
+    expect(funCards).toContain("keeper: 'baseKeeperDive'");
+    expect(funCards).toContain(':quiet="primary !== f.id"');
+    expect(funCards).not.toContain('wait.tomorrow');
+    const learnList = src('src/screens/base/LearnList.vue');
+    for (const key of ['learnIconPassArrows', 'learnIconPassMouse', 'learnIconTabDefenders', 'learnIconKeyboardBuild', 'learnIconSquadPick', 'learnIconScoreboard', 'learnIconMatchSheet', 'learnIconPairs']) {
+      expect(learnList, key).toContain(key);
+    }
+    expect(learnList).toContain('width: 38px; height: 38px;');
+    expect(learnList).toContain('opacity: 0.42');
+    const panel = src('src/components/coach/MinutePanel.vue');
+    expect(panel).toContain(':quiet="!primary"');
+    expect(panel).toContain('height: 56px;');
+    expect(panel).toContain('display: inline-grid; place-items: center;');
   });
 });

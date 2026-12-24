@@ -11,7 +11,7 @@ import KitPanel from '../kit/KitPanel.vue';
 const props = withDefaults(defineProps<{
   /** Число карточек в правой сетке. */
   count: number;
-  /** Число колонок сетки (3 для #/awards, 4 для #/shop). */
+  /** Число колонок сетки (4 для #/awards и #/shop — 074 Т3; 3 оставлено для совместимости). */
   cols: 3 | 4;
   /** Индекс выбранной карточки (0..count-1). */
   selectedIndex: number;
@@ -108,7 +108,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 <style scoped>
 .sc-wrap {
   position: absolute;
-  inset: 96px calc(var(--stage-inset, 0px) + 16px) 28px;
+  inset: 92px calc(var(--stage-inset, 0px) + 16px) 18px;
   z-index: 4;
   display: flex;
   flex-direction: column;
@@ -138,8 +138,10 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   text-transform: uppercase;
   color: #9fe3b8;
 }
+/* квадрат 1:1 ограничен (074 Т3, Момент 13): двустрочные заголовки и `.note` влезают над подсказкой с зазором ≥ 16 px */
 .sc-preview {
-  width: 100%;
+  width: min(100%, 212px);
+  align-self: center;
   aspect-ratio: 1 / 1;
   border-radius: 12px;
   overflow: hidden;
@@ -148,8 +150,9 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   background: radial-gradient(ellipse at 50% 45%, #262a68, #11132e 78%);
   border: 1px solid rgb(164 174 238 / 0.24);
 }
-.sc-info { display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1; }
-.sc-action { margin-top: auto; display: flex; flex-direction: column; gap: 5px; }
+.sc-wrap.narrow .sc-preview { width: min(100%, 176px); }
+.sc-info { display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1; overflow: hidden; }
+.sc-action { margin-top: auto; padding-top: 16px; display: flex; flex-direction: column; gap: 5px; }
 .sc-gridp { flex: 1; min-width: 0; padding: 10px; box-sizing: border-box; position: relative; display: flex; flex-direction: column; }
 
 /* Единый стиль интерактивной плитки витрины (.sc-tile): спокойная кромка, белая рамка выбранной (049-Р31), мягкий :hover. */

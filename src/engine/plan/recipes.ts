@@ -1,6 +1,6 @@
 /**
- * Выбор строк из режиссёрских рецептов `recipes.json` (Методика keykick v2.4, 073 Т1).
- * Чистые функции: случайность от `seed` и номера попытки `attempt`, адаптация — от `stats?.keyErrors`.
+ * Выбор строк из режиссёрских рецептов `recipes.json` (Методика keykick v2.5, 073 Т1, 074 Т1а).
+ * Чистые функции: случайность от `seed` и номера попытки `attempt`, адаптация — от `stats?.keyErrors` и `cupWeak`.
  * При `attempt === 0` и пустых ошибках всегда отдаёт канон `[0]` (`V22_RECIPES`).
  */
 import type { PackLessonRecipe, RecipeSlot } from '../../content/schema/pack';
@@ -18,19 +18,22 @@ export function slotVariants(slot: RecipeSlot): readonly string[] {
   return Array.isArray(slot) ? slot : [slot];
 }
 
-/** Ошибки игрока по строчным буквам раскладки из `stats.keyErrors`. */
-function errorCharWeights(layout: Layout, map: Keymap, stats?: TypingStats): Map<string, number> {
+/** Ошибки игрока по строчным буквам раскладки из `stats.keyErrors` плюс слабые клавиши формы `weak`. */
+function charWeights(layout: Layout, map: Keymap, stats?: TypingStats, weak = ''): Map<string, number> {
   const out = new Map<string, number>();
+  for (const ch of weak.toLowerCase()) {
+    if (ch.trim() !== '') out.set(ch, (out.get(ch) ?? 0) + 1);
+  }
   if (!stats) return out;
   for (const [code, count] of Object.entries(stats.keyErrors)) {
     if (!count || count <= 0) continue;
     const ch = map.byCode.get(code)?.chars?.[layout]?.[0]?.toLowerCase();
-    if (ch) out.set(ch, (out.get(ch) ?? 0) + count);
+    if (ch) out.set(ch, (out.get(ch) ?? 0) + count * 3);
   }
   return out;
 }
 
-/** Оценка строки по суммарному весу ошибочных букв игрока. */
+/** Оценка строки по суммарному весу проблемных и слабых букв игрока. */
 function errorScore(line: string, errChars: ReadonlyMap<string, number>): number {
   let score = 0;
   for (const ch of line) score += errChars.get(ch.toLowerCase()) ?? 0;
@@ -39,8 +42,8 @@ function errorScore(line: string, errChars: ReadonlyMap<string, number>): number
 
 /**
  * Выбор одного варианта из слота рецепта:
- * - `attempt === 0` и нет ошибок — всегда канон `[0]`;
- * - есть ошибки — приоритет вариантам с наибольшим покрытием проблемных клавиш + детерминированный сдвиг от `errHash`;
+ * - `attempt === 0` и нет ошибок/слабых клавиш — всегда канон `[0]`;
+ * - есть ошибки или слабые клавиши — приоритет вариантам с наибольшим покрытием + детерминированный сдвиг от `errHash`;
  * - при `attempt > 0` (переигровка) — детерминированный выбор из пула от `seed + attempt`.
  */
 export function pickSlot(
@@ -71,14 +74,28 @@ export function pickSlot(
   return pool[randomInt(rnd, pool.length)]!;
 }
 
+/** Разворачивает блок слотов с учётом паттерна (`'AABBC'`, `'ABABC'`, ...): сначала выбор дублёра в слоте, затем парность по паттерну. */
+function pickBlock(
+  block: readonly RecipeSlot[],
+  pattern: string | undefined,
+  seed: number,
+  attempt: number,
+  baseIndex: number,
+  weights: ReadonlyMap<string, number>,
+): string[] {
+  const picked = block.map((slot, si) => pickSlot(slot, seed, attempt, baseIndex + si, weights));
+  if (pattern === undefined) return picked;
+  return Array.from(pattern, (ch) => picked[ch.charCodeAt(0) - 65] ?? picked[0] ?? '');
+}
+
 /** Разминка по рецепту урока (если рецепт есть); `null` — рецепта нет, работать по генератору. */
 export function recipeWarmup(lesson: CourseLesson, seed: number, map: Keymap, stats?: TypingStats): string[][] | null {
   if (!lesson.recipe) return null;
   if (lesson.warmup <= 0) return [];
   const attempt = lesson.attempt ?? 0;
-  const errChars = errorCharWeights(lesson.layout, map, stats);
+  const weights = charWeights(lesson.layout, map, stats, lesson.cupWeak);
   return lesson.recipe.warmup.map((block, bi) =>
-    block.map((slot, si) => pickSlot(slot, seed ^ SALT_WARMUP, attempt, bi * 16 + si, errChars)),
+    block.map((slot, si) => pickSlot(slot, seed ^ SALT_WARMUP, attempt, bi * 16 + si, weights)),
   );
 }
 
@@ -92,100 +109,22 @@ export function recipeHalf(
 ): string[][] | null {
   if (!lesson.recipe) return null;
   const attempt = lesson.attempt ?? 0;
-  const errChars = errorCharWeights(lesson.layout, map, stats);
+  const weights = charWeights(lesson.layout, map, stats, lesson.cupWeak);
   const blocks = second ? lesson.recipe.half2 : lesson.recipe.half1;
+  const pats = second ? lesson.recipe.patterns?.half2 : lesson.recipe.patterns?.half1;
   const halfSeed = second ? seed + SALT_SECOND : seed;
-  return blocks.map((block, bi) =>
-    block.map((slot, si) => pickSlot(slot, halfSeed, attempt, bi * 16 + si, errChars)),
-  );
+  return blocks.map((block, bi) => pickBlock(block, pats?.[bi], halfSeed, attempt, bi * 16, weights));
 }
 
 /** Доп. время по рецепту урока (точный массив строк атаки). */
 export function recipeExtra(lesson: CourseLesson, seed: number, map: Keymap, stats?: TypingStats): string[] | null {
   if (!lesson.recipe) return null;
   const attempt = lesson.attempt ?? 0;
-  const errChars = errorCharWeights(lesson.layout, map, stats);
-  return lesson.recipe.extra.map((slot, si) => pickSlot(slot, seed + SALT_EXTRA, attempt, si, errChars));
+  const weights = charWeights(lesson.layout, map, stats, lesson.cupWeak);
+  return pickBlock(lesson.recipe.extra, lesson.recipe.patterns?.extra, seed + SALT_EXTRA, attempt, 0, weights);
 }
 
-/** Собирает уникальные слоты из рецептов всех пройденных уроков до якоря для добора строк Кубка. */
-function collectPassedSlots(course: readonly CourseLesson[], anchor: number): RecipeSlot[] {
-  const seen = new Set<string>();
-  const out: RecipeSlot[] = [];
-  for (const l of course) {
-    if (l.n > anchor || !l.recipe) continue;
-    const blocks = [...l.recipe.half1, ...l.recipe.half2, l.recipe.extra];
-    for (const block of blocks) {
-      for (const slot of block) {
-        const key = slotVariants(slot)[0] ?? '';
-        if (key && !seen.has(key)) {
-          seen.add(key);
-          out.push(slot);
-        }
-      }
-    }
-  }
-  return out;
-}
-
-/** Выбирает лучший слот из пула пройденных уроков под целевую длину `need` и слабые клавиши `weakChars`. */
-function bestExtraSlot(
-  pool: readonly RecipeSlot[],
-  need: number,
-  weakChars: string,
-  used: ReadonlySet<string>,
-  offset: number,
-): RecipeSlot {
-  let best = pool[offset % pool.length]!;
-  let bestRank = -Infinity;
-  for (let i = 0; i < pool.length; i++) {
-    const slot = pool[(i + offset) % pool.length]!;
-    const head = slotVariants(slot)[0] ?? '';
-    const lenDiff = Math.abs(head.length - need);
-    let weakHits = 0;
-    for (const ch of head) if (weakChars.includes(ch)) weakHits++;
-    const freshBonus = used.has(head) ? -8 : 4;
-    const rank = freshBonus + weakHits * 1.5 - lenDiff * 1.2;
-    if (rank > bestRank) {
-      bestRank = rank;
-      best = slot;
-    }
-  }
-  return best;
-}
-
-/**
- * Рецепт матча Кубка (`×1,225` по рецептам без `distinctWord`/`pseudoWord`, 073 Т1):
- * берёт строки якоря и добирает по 1 вычитанной строке из пройденных уроков с упором на слабые пальцы.
- */
-export function cupRecipe(
-  base: CourseLesson,
-  course: readonly CourseLesson[],
-  weakChars: string,
-  targetAttacks: readonly number[],
-): PackLessonRecipe | undefined {
-  if (!base.recipe) return undefined;
-  const pool = collectPassedSlots(course, base.n);
-  if (pool.length === 0) return base.recipe;
-
-  const used = new Set<string>();
-  const boostBlock = (block: readonly RecipeSlot[], target: number, salt: number): RecipeSlot[] => {
-    const baseLen = block.map((s) => slotVariants(s)[0] ?? '').join(' ').length;
-    const need = Math.max(8, Math.min(base.rowWidth, target - baseLen - 1));
-    const added = bestExtraSlot(pool, need, weakChars, used, salt);
-    used.add(slotVariants(added)[0] ?? '');
-    return [...block, added];
-  };
-
-  const half1 = base.recipe.half1.map((b, i) => boostBlock(b, targetAttacks[i] ?? base.attacks[i] ?? 29, i * 3 + 1));
-  const half2 = base.recipe.half2.map((b, i) => boostBlock(b, targetAttacks[i] ?? base.attacks[i] ?? 29, i * 3 + 17));
-  const extraTarget = targetAttacks.at(-1) ?? base.attacks.at(-1) ?? 29;
-  const extra = boostBlock(base.recipe.extra, extraTarget, 41);
-  return {
-    rows: base.recipe.rows + 1,
-    warmup: base.recipe.warmup,
-    half1,
-    half2,
-    extra,
-  };
+/** Авторский сценарий матча Кубка для урока-якоря (`ru.yard.cup-<N>`, Методика v2.5, 074 Т1а). */
+export function cupRecipe(base: CourseLesson): PackLessonRecipe | undefined {
+  return base.cupRecipe;
 }

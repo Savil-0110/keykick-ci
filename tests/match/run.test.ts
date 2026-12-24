@@ -61,16 +61,22 @@ describe('К13 (071-Т65-Р2): старт обычного матча с пер�
     expect(buildStart(lesson, 7, dictionary, { goalMax: 3, concedeMin: 1 }).rules).toEqual({ goalMax: 3, concedeMin: 4, breakMs: 5000 });
   });
 
-  it('К13 обычная подготовка матча: без custom берёт методические пороги урока g/c, с custom — ручные 1/4, при переигровке убирает разминку', () => {
-    // Ловит: удаление чтения match/course из prepareLessonRun, игнор methodSettings(lesson) или незачищенную разминку на переигровке.
+  it('К13 обычная подготовка матча: без custom берёт методические пороги урока g/c и потолок ★★★, с custom — ручные 1/4, при переигровке убирает разминку', () => {
+    // Ловит: удаление чтения match/course из prepareLessonRun, игнор presetRules(lesson) или незачищенную разминку на переигровке.
     const multiRow = courseLessons.find((l) => l.rows === 3)!;
     const byMethod = prepareLessonRun(multiRow, 7, {});
-    expect(typing(byMethod).rules).toEqual({ goalMax: multiRow.g, concedeMin: multiRow.c, breakMs: 5000 });
+    expect(typing(byMethod).rules).toEqual({ goalMax: multiRow.g, concedeMin: multiRow.c, breakMs: 5000, maxErrors: 4, twoStarPermille: 970 });
     expect(typing(byMethod).plan.some((a) => a.phase === 'warmup')).toBe(true);
 
     const sections = { match: { data: { goalMax: 1, concedeMin: 4, custom: true } } };
     const run = prepareLessonRun(lesson, 7, sections);
-    expect(typing(run).rules).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000 });
+    expect(typing(run).rules).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000, maxErrors: 2, twoStarPermille: 970 });
+
+    const softRun = prepareLessonRun(multiRow, 7, { match: { data: { goalMax: 0, concedeMin: 3, custom: false, preset: 'soft' } } });
+    expect(typing(softRun).rules).toEqual({ goalMax: 2, concedeMin: 6, breakMs: 5000, maxErrors: null, twoStarPermille: 0, threeStarPermille: 975 });
+
+    const strictRun = prepareLessonRun(multiRow, 7, { match: { data: { goalMax: 0, concedeMin: 3, custom: false, preset: 'strict' } } });
+    expect(typing(strictRun).rules).toEqual({ goalMax: 1, concedeMin: 4, breakMs: 5000, maxErrors: 2, twoStarPermille: 970 });
 
     const replaySections = { 'course:ru': { data: { current: multiRow.id, lessons: { [multiRow.id]: { stars: 1, best: 100, tries: 2 } }, archive: {}, leaguesDone: {} } } };
     const replayRun = prepareLessonRun(multiRow, 7, replaySections);

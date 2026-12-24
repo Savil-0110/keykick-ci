@@ -49,7 +49,14 @@ export type Finished = { kind: 'none' } | { kind: 'repeat' } | { kind: 'done'; v
 export function finishRun(run: Run, ctx: FinishCtx, deps: FinishDeps): Finished {
   if (!isWhistle(run) || run.state.result === null) return { kind: 'none' };
   const before = deps.read();
-  const done = finishMatch(before, run.state.result, ctx);
+  const r = run.state.rules;
+  const fullCtx: FinishCtx = {
+    ...ctx,
+    ...(ctx.maxErrors === undefined && r.maxErrors !== undefined ? { maxErrors: r.maxErrors } : {}),
+    ...(ctx.twoStarPermille === undefined && r.twoStarPermille !== undefined ? { twoStarPermille: r.twoStarPermille } : {}),
+    ...(ctx.threeStarPermille === undefined && r.threeStarPermille !== undefined ? { threeStarPermille: r.threeStarPermille } : {}),
+  };
+  const done = finishMatch(before, run.state.result, fullCtx);
   if (done.view === null) return { kind: 'repeat' };
   // строка тренера и итог дня (068 Т8): день и ступень урока известны — решаем здесь, отметка показанной строки пишется вместе со свистком;
   // в «Застрял» (помощь «с запасом» и «с тренером») карточка строки не покажет — не считаем и не помечаем (068-Р64)

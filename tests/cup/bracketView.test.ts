@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { cupView } from '../../src/engine/cup/view';
 import { emptyCup, recordKo } from '../../src/engine/cup/section';
 import type { Cup } from '../../src/engine/cup/types';
-import { bracketScreen, flightOf, hoverPop, motionRound, wonKoCount } from '../../src/app/cup/bracketView';
+import { bracketScreen, defaultCupTab, flightOf, hoverPop, motionRound, wonKoCount } from '../../src/app/cup/bracketView';
+import { isMotionKoRound, setPendingCupMotion, takePendingCupMotion } from '../../src/app/cup/exit';
+import { cupKeeperPose, cupKeeperSprite } from '../../src/app/cup/resultScene';
 import { cupGeo } from '../../src/components/cup/cupGeo';
 import { ru } from '../../src/i18n/ru';
 import { fill } from '../../src/app/home/texts';
@@ -145,5 +147,49 @@ describe('071-М1.1: широкая сцена Кубка (4.20/4.22)', () => {
       expect(g.x).toBeCloseTo(g.off + base.x, 3);
       expect(g.x + g.w).toBeLessThanOrEqual(g.off + g.W);
     }
+  });
+});
+
+describe('К2 (074-Р3): М.М3 одноразовая передача, вкладка плей-офф и позы вратаря Кубка', () => {
+  it('К2: setPendingCupMotion/takePendingCupMotion отдаёт раунд ровно 1 раз для 1/8, 1/4, 1/2 и игнорирует финал/чужой pid', () => {
+    // Ловит: повторный перелёт М.М3 после F5/повторного входа, перелёт после финала или утечку между игроками.
+    expect(isMotionKoRound('r16')).toBe(true);
+    expect(isMotionKoRound('qf')).toBe(true);
+    expect(isMotionKoRound('sf')).toBe(true);
+    expect(isMotionKoRound('f')).toBe(false);
+    expect(isMotionKoRound('g3')).toBe(false);
+
+    setPendingCupMotion('p1', 'r16');
+    expect(takePendingCupMotion('p2')).toBeNull();
+    expect(takePendingCupMotion('p1')).toBe('r16');
+    expect(takePendingCupMotion('p1')).toBeNull();
+
+    setPendingCupMotion('p1', 'f');
+    expect(takePendingCupMotion('p1')).toBeNull();
+  });
+
+  it('К2: defaultCupTab открывает bracket при played === 3, если query.tab не задан явно', () => {
+    // Ловит: возврат на вкладку Группы в плей-офф или игнорирование явного ?tab=group.
+    expect(defaultCupTab(undefined, 0)).toBe('group');
+    expect(defaultCupTab(undefined, 2)).toBe('group');
+    expect(defaultCupTab(undefined, 3)).toBe('bracket');
+    expect(defaultCupTab('group', 3)).toBe('group');
+    expect(defaultCupTab('bracket', 1)).toBe('bracket');
+  });
+
+  it('К2: cupKeeperPose и cupKeeperSprite покрывают все позы вратаря Кубка и статичный режим стенда', () => {
+    // Ловит: потерю позы dive/jump/ball/sad/joy или анимацию вратаря на статичном кадре стенда.
+    expect(cupKeeperPose(null, false)).toBe('ready');
+    expect(cupKeeperPose('warm', false)).toBe('ready');
+    expect(cupKeeperPose('goal', false)).toBe('dive');
+    expect(cupKeeperPose('goal', true)).toBe('sad');
+    expect(cupKeeperPose('save', false, false, false)).toBe('dive');
+    expect(cupKeeperPose('save', false, false, true)).toBe('jump');
+    expect(cupKeeperPose('save', true)).toBe('ball');
+    expect(cupKeeperPose('concede', false)).toBe('joy');
+    expect(cupKeeperPose('goal', false, true)).toBe('ready');
+    expect(cupKeeperPose('save', true, true)).toBe('ready');
+    expect(cupKeeperSprite('jump').art).toBe('cupKeeperJump');
+    expect(cupKeeperSprite('ball').art).toBe('cupKeeperBall');
   });
 });

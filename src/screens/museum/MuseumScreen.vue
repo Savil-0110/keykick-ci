@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Музей клуба (067 Т11, 068 Т11; ТЗ-5.10; Э2К.26–30, .39/.40): белый павильон изнутри — стенд газет 2×4 (`MuseumPapers`), кубок на тумбе (`MuseumCup`), стенд «Стадион
- * «Коробка»» с Двором целиком, «Кубки лиг» и на скамье телевизор «Видео · N из 4». Места — по картинке сцены 1920×1072 через `geometry` Дома.
- * Выпуск с полки открывает окно архива (`NewsWindow`, Э6.11): Esc или Enter возвращают в Музей, флаг «показан» не трогаем. Телевизор после титула
- * проигрывает ролик Двора. Esc или «Дом · Esc» — домой. Данные — разделы `story`, `cup`, `stadium` через вход Дома (`app/museum/provide.ts`).
+ * Музей клуба (067 Т11, 068 Т11, 074 Т5; ТЗ-5.10; Э2К.26–30, .39/.40): белый павильон изнутри — стенд газет 2×4 (`MuseumPapers`), полка комиксов (`MuseumComics`), кубок на тумбе (`MuseumCup`), стенд «Стадион
+ * «Коробка»» с Двором целиком, «Кубки лиг» и на скамье телевизор «Видео · N из 5». Места — по картинке сцены 1920×1072 через `geometry` Дома.
+ * Выпуск с полки открывает окно архива (`NewsWindow`, Э6.11): Esc или Enter возвращают в Музей, флаг «показан» не трогаем. Телевизор и капсула открываются
+ * сразу с `shelves.videos > 0` (переключатель кассет `1–5`). Esc или «Дом · Esc» — домой. Данные — разделы `story`, `cup`, `stadium` через вход Дома (`app/museum/provide.ts`).
  */
 import { computed, inject, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -13,17 +13,20 @@ import { useHomeInput } from '../../app/home/useHomeInput';
 import { cupText, fill } from '../../app/home/texts';
 import { sceneOf } from '../../app/home/scene';
 import { cupWonOf, museumDataOf } from '../../app/museum/provide';
+import { useComicView } from '../../app/story/useComicView';
 import { useNewsView, useNewsViews } from '../../app/story/useNewsView';
 import { K, sceneLeftOf, sxOf, syOf } from '../../components/home/geometry';
 import { useStageWidth } from '../../components/home/useStageWidth';
 import { stageInsetOf } from '../../components/shell/stageScale';
 import ScreenHead from '../../components/league/ScreenHead.vue';
 import SceneFill from '../../components/home/SceneFill.vue';
+import ComicWindow from '../../components/story/ComicWindow.vue';
 import NewsWindow from '../../components/story/NewsWindow.vue';
 import { emptyCup, type Cup } from '../../engine/cup';
 import { paperFreshMark, paperMarkOnHome } from '../../engine/home';
 import { museumView, papersShelf } from '../../engine/museum';
-import { emptyStory, releasedPapers, type Story } from '../../engine/story';
+import { emptyStory, openVideos, releasedPapers, type ComicId, type Story } from '../../engine/story';
+import MuseumComics from './MuseumComics.vue';
 import MuseumCup from './MuseumCup.vue';
 import MuseumPapers from './MuseumPapers.vue';
 import MuseumVideo from './MuseumVideo.vue';
@@ -40,6 +43,7 @@ const view = computed(() => headData.value?.view ?? null);
 const story = computed(() => data<Story>('story', emptyStory()));
 const cup = computed(() => data<Cup>('cup', emptyCup()));
 const cupWon = computed(() => cupWonOf(cup.value));
+const openVideoIds = computed(() => openVideos(input.value?.cur ?? 0, cupWon.value));
 const shelves = computed(() => museumView(stand?.bought ?? input.value?.bought ?? [], museumDataOf(cup.value, input.value?.cur ?? 0)));
 const videoLabel = computed(() => fill(t.video, { n: String(shelves.value.videos), of: String(shelves.value.videosOf) }));
 const released = computed(() => releasedPapers(story.value));
@@ -49,6 +53,8 @@ const papers = computed(() => papersShelf(released.value, fresh.value));
 const minis = useNewsViews(() => released.value);
 const openN = ref<number | null>(null);
 const news = useNewsView(() => (openN.value === null ? null : { n: openN.value, archive: true }));
+const openComic = ref<ComicId | null>(null);
+const comic = useComicView(() => openComic.value);
 const videoOn = ref(false);
 const base = import.meta.env.BASE_URL;
 /** Двор для стенда: тот же кадр ступени, что на Доме; врезка — стадион (593…1479 × 418…928 px кадра, как в макете). */
@@ -78,13 +84,14 @@ const tv = computed(() => {
   return { left: `${sx(1600) - w / 2}px`, top: `${syOf(792) - (w * TV.h) / TV.w}px`, width: `${w}px`, aspectRatio: `${TV.w} / ${TV.h}` };
 });
 const screenBox = { left: `${TV.screen[0]}%`, top: `${TV.screen[1]}%`, width: `${TV.screen[2]}%`, height: `${TV.screen[3]}%` };
-const caption = computed(() => ({ left: `${sx(1600)}px`, top: `${syOf(838)}px` }));
+const caption = computed(() => ({ left: `${sx(1600)}px`, top: `${syOf(814)}px` }));
+const comicsBox = computed(() => ({ left: `${sx(150)}px`, top: `${syOf(912)}px`, width: `${sx(780) - sx(150)}px` }));
 const sceneInset = computed(() => stageInsetOf(width.value));
 const sceneBox = computed(() => ({ left: `${sceneLeftOf(width.value)}px`, width: `${1920 * K}px` }));
 const sceneSrc = computed(() => artUrl(cupWon.value ? 'albumMuseumGold' : 'albumMuseumIn'));
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && openN.value === null && !videoOn.value) void router.push('/home');
+  if (e.key === 'Escape' && openN.value === null && openComic.value === null && !videoOn.value) void router.push('/home');
 }
 onMounted(() => globalThis.addEventListener('keydown', onKey));
 onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
@@ -192,13 +199,20 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         </div>
       </section>
 
+      <MuseumComics
+        class="comics"
+        :style="comicsBox"
+        :comics="story.comics"
+        @open="openComic = $event"
+      />
+
       <button
         type="button"
         :aria-label="videoLabel"
         class="tv"
         :class="{ off: shelves.videos === 0 }"
         :style="tv"
-        :disabled="!cupWon"
+        :disabled="shelves.videos === 0"
         @click="videoOn = true"
       >
         <img
@@ -210,12 +224,15 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
           :style="shelves.videos > 0 ? { ...screenBox, backgroundImage: `url('${yardImg}')` } : screenBox"
         ><i /></span>
       </button>
-      <div
+      <button
+        type="button"
         class="cap"
         :style="caption"
+        :disabled="shelves.videos === 0"
+        @click="videoOn = true"
       >
         <b>{{ videoLabel }}</b>
-      </div>
+      </button>
     </template>
     <NewsWindow
       v-if="news"
@@ -225,32 +242,26 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       archive
       @close="openN = null"
     />
+    <ComicWindow
+      v-if="openComic !== null && comic"
+      :view="comic.view"
+      :coach="comic.coach"
+      @close="openComic = null"
+    />
     <MuseumVideo
       v-if="videoOn"
+      :open-ids="openVideoIds"
+      :static-motion="stand !== null"
       @close="videoOn = false"
     />
   </main>
 </template>
 
 <style scoped>
-/* числа — единицы макета Э2К (collection-e.css, collection-e-museum.css); золота рядом с синим нет: рамки досок нейтральные */
-.museum {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.stagebox {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  overflow: hidden;
-}
-.scene {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  object-fit: cover;
-}
+/* числа — единицы макета Э2К (collection-e.css, collection-e-museum.css); золота рядом с синим нет */
+.museum { position: absolute; inset: 0; overflow: hidden; }
+.stagebox { position: absolute; top: 0; bottom: 0; overflow: hidden; }
+.scene { position: absolute; top: 0; height: 100%; object-fit: cover; }
 .scrim {
   position: absolute;
   inset: 0 0 auto;
@@ -280,23 +291,9 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   column-gap: 12px;
   min-height: 18px;
 }
-.bh b {
-  font-size: 13px;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-.bh span {
-  font-size: 12px;
-  color: #6b6652;
-  white-space: nowrap;
-}
-.rope {
-  position: absolute;
-  z-index: 3;
-  width: 2px;
-  background: #d9d2c2;
-  box-shadow: 0 0 2px #0008;
-}
+.bh b { font-size: 13px; line-height: 1.1; white-space: nowrap; }
+.bh span { font-size: 12px; color: #6b6652; white-space: nowrap; }
+.rope { position: absolute; z-index: 3; width: 2px; background: #d9d2c2; box-shadow: 0 0 2px #0008; }
 .rope::before {
   content: '';
   position: absolute;
@@ -316,11 +313,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   background-repeat: no-repeat;
   box-shadow: 0 0 0 1px #cfc6ad;
 }
-.lg {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
+.lg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .lc {
   position: relative;
   display: flex;
@@ -330,49 +323,13 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   padding: 3px 0;
   border-radius: 6px;
 }
-.lc img {
-  display: block;
-  height: 36px;
-  width: auto;
-  filter: brightness(0) opacity(0.42);
-}
-.lc i {
-  font-size: 12px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  white-space: nowrap;
-  color: #262a66;
-}
+.lc img { display: block; height: 36px; width: auto; filter: brightness(0) opacity(0.42); }
+.lc i { font-size: 12px; font-style: normal; font-weight: 700; letter-spacing: -0.3px; white-space: nowrap; color: #262a66; }
 /* взятый кубок — на светлой плашке с зелёной подсветкой (не жёлтое вплотную к синему) */
-.lc.gold {
-  background: #fffdf4;
-  box-shadow: 0 0 0 2px #3c8a5c, 0 0 12px 2px #9fe3b8aa;
-}
-.lc.gold img {
-  filter: drop-shadow(0 1px 2px #0005);
-}
-.tv {
-  position: absolute;
-  z-index: 5;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: default;
-}
-.tv:not(:disabled) {
-  cursor: pointer;
-}
-.tv:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.tv > img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 1px 1px #0006);
-}
+.lc.gold { background: #fffdf4; box-shadow: 0 0 0 2px #3c8a5c, 0 0 12px 2px #9fe3b8aa; }
+.lc.gold img { filter: drop-shadow(0 1px 2px #0005); }
+.tv { position: absolute; z-index: 5; padding: 0; border: 0; background: none; cursor: default; }
+.tv > img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px #0006); }
 .tvs {
   position: absolute;
   display: flex;
@@ -403,21 +360,26 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   background: currentColor;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-.tv.off .tvs i {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px #ffffff55;
-  color: #ffffff70;
-}
+.tv.off .tvs i { background: transparent; box-shadow: inset 0 0 0 2px #ffffff55; color: #ffffff70; }
+.comics { position: absolute; z-index: 4; }
 .cap {
   position: absolute;
   z-index: 5;
-  padding: 3px 9px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
+  box-shadow: 0 2px 8px #0006;
+  color: var(--text);
+  font: inherit;
   transform: translateX(-50%);
   white-space: nowrap;
+  cursor: default;
 }
-.cap b {
-  font-size: 12px;
-}
+.tv:not(:disabled),
+.cap:not(:disabled) { cursor: pointer; }
+.cap:not(:disabled):hover { background: var(--surface-2, var(--surface)); border-color: #ffffff80; }
+.tv:focus-visible,
+.cap:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.cap b { font-size: 12px; }
 </style>

@@ -65,6 +65,9 @@ export const match = {
     goal: 'Без ошибок — гол',
     save: 'ошибки — вратарь отбил',
     concede: 'и больше — гол соперника',
+    threeStarErrors: '★★★ — до {n} ош.',
+    threeStarSoft: '★★★ — от 97,5 %',
+    threeStarCustom: '★★★ — от 98 %',
   },
   intro: {
     lesson: 'Урок',

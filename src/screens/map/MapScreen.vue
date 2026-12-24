@@ -14,6 +14,7 @@ import { fill } from '../../app/home/texts';
 import { useHead } from '../../app/head/useHead';
 import { windowOf, type HeadWindow } from '../../app/head/windows';
 import { useNav } from '../../app/nav/useNav';
+import { preloadMatch } from '../../app/preload/browser';
 import { stageScale } from '../../components/shell/stageScale';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
@@ -23,7 +24,7 @@ import GoCard from '../../components/panel/GoCard.vue';
 import PickCard from '../../components/panel/PickCard.vue';
 import { easeRideBack, enterLesson, mapView, navigate, pickLesson, pickYard, rideMs, STAND_SHARE, travelKey, travelOf, type MapKey, type MapSel, type TravelPhase, type TravelPress } from '../../engine/map';
 import { ru } from '../../i18n/ru';
-import { yardAt } from './geometry';
+import { pickCardBox, yardAt } from './geometry';
 import { offOf as yardOffOf } from '../../components/home/yardGeometry';
 import MapBoard from './MapBoard.vue';
 import YardLegend from './YardLegend.vue';
@@ -127,8 +128,12 @@ const rows = computed<PickRow[]>(() => {
 const pick = computed(() => {
   const v = view.value;
   if (!v || !opened.value) return null;
-  const at = yardAt(W.value, v.sel.stage);
-  return { style: { left: `${at[0] - 160}px`, bottom: `${640 - at[1] + 34}px`, width: '320px' }, street: v.nodes[v.sel.stage - 1]!.street, stage: v.sel.stage };
+  const box = pickCardBox(W.value, sceneInset.value, yardAt(W.value, v.sel.stage));
+  return {
+    style: { left: `${box.left}px`, bottom: `${box.bottom}px`, width: `${box.width}px`, '--tail-x': `${box.tailX}px` },
+    street: v.nodes[v.sel.stage - 1]!.street,
+    stage: v.sel.stage,
+  };
 });
 const goLead = computed(() => (view.value ? fill(t.lead, { n: view.value.selLesson.n, where: view.value.selLesson.away ? t.away : t.home }) : ''));
 const goRival = computed(() => (view.value ? fill(t.rival, { street: view.value.nodes[view.value.sel.stage - 1]!.street }) : ''));
@@ -183,12 +188,16 @@ function press(k: TravelPress): void {
     return;
   }
   going.value = true;
-  void router.push({ path: '/match', query: { lesson: id } });
+  void preloadMatch({ immediate: true });
+  void router.push({ path: '/match', query: { lesson: id } }).catch(() => {
+    going.value = false;
+  });
 }
 const go = (): void => press('enter');
 // таймер езды: со входа «На матч» (`?travel=1`) идёт, когда Карта собрана; на стенде кадра езда стоит
 watch([phase, view], ([p, v]) => {
   if (p !== 'ride' || !v || stand?.travel === true || rideTimer !== undefined) return;
+  void preloadMatch({ immediate: true });
   rideT.value = 0;
   rideTick(globalThis.performance.now());
   rideTimer = globalThis.setTimeout(() => {
@@ -223,6 +232,7 @@ function key(e: KeyboardEvent): void {
 onMounted(() => {
   globalThis.addEventListener('keydown', key);
   globalThis.addEventListener('resize', onResize);
+  if (!stand) void preloadMatch();
 });
 onUnmounted(() => {
   rideStop();
@@ -269,6 +279,7 @@ onUnmounted(() => {
       :rows="rows"
       :hint="t.pickHint"
       :sum="pickSum"
+      :loading="going"
       @close="opened = false"
       @pick="onPickLesson"
       @play="go"
@@ -302,9 +313,10 @@ onUnmounted(() => {
           primary
           md
           :sub="ru.kit.enter"
+          :loading="going"
           @click="go"
         >
-          {{ t.travelGo }}
+          {{ going ? ru.kit.going : t.travelGo }}
         </KeyButton>
       </template>
     </EventPlate>
@@ -318,6 +330,7 @@ onUnmounted(() => {
       :no-action="home.festive === true"
       :chip-kind="view.selLesson.control ? '' : 'nt'"
       :where="goCup"
+      :loading="going"
       cup
       @go="go"
     />
