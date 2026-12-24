@@ -66,7 +66,7 @@ const MATCH_G7 = [
   { code: 'Э1.06', id: 'match.goal', text: ru.match.shout.goal },
   { code: 'Э1.07', id: 'match.saved', text: ru.match.shout.save },
   { code: 'Э1.08', id: 'match.conceded', text: ru.match.shout.concede },
-  { code: 'Э1.09', id: 'match.decisive', text: 'Атака 4 из 4' },
+  { code: 'Э1.09', id: 'match.decisive', text: 'Атака 3 из 3' },
   { code: 'Э1.10', id: 'match.extra', text: ru.match.phase.extra },
   { code: 'Э1.11', id: 'match.coach', text: 'лддллдллддлддллддллд' },
   { code: 'Э1.12', id: 'match.pause', text: ru.match.phase.half1 },

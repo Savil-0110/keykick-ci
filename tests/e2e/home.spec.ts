@@ -18,7 +18,7 @@ async function bootsOnDisk(page: Page): Promise<unknown> {
 
 /** Раздел «Проверка» родителя: урок `n` (Бутсы — 30) с вещами Двора (обе пары Лавки) и чемпионский Кубок (кубковая пара) → Дом. */
 async function homeAtLesson(page: Page, n: number): Promise<void> {
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   const lessons = page.locator('[data-probe=lesson]')
   await expect(lessons.locator('option')).not.toHaveCount(0)
@@ -176,14 +176,14 @@ for (const frame of lockerFrames) {
     const cards = scope.locator('.g7 > li.kc')
     await expect(cards).toHaveCount(14)
     await expect(cards.nth(13)).toContainText(ru.album.locker.clubName)
-    const wear = scope.getByRole('button', { name: `${ru.album.pack.wear} Enter`, exact: true })
-    const view = scope.getByRole('button', { name: ru.album.locker.view, exact: true })
+    const wear = scope.getByRole('button', { name: ru.album.locker.wearAria, exact: true })
+    const view = scope.getByRole('button', { name: frame.worn ? ru.album.locker.viewShort : ru.album.locker.view, exact: true })
     const picked = cards.filter({ has: page.getByText(frame.id === 'locker.wear-0' ? 'Изумруд' : 'Клубника', { exact: true }) })
     if (frame.picked) {
       await expect(picked).toHaveClass(/focus/)
       await expect(view).toHaveCount(1)
       await expect(wear).toHaveCount(frame.worn ? 0 : 1)
-      if (frame.worn) await expect(picked).toContainText(ru.album.locker.worn)
+      if (frame.worn) await expect(picked).toContainText(ru.album.locker.viewShort)
     } else {
       await expect(scope.locator('li.kc.focus')).toHaveCount(0)
       await expect(view).toHaveCount(0)
@@ -223,7 +223,7 @@ test('Ловит: @click.stop на KeyButton получает undefined — «Р
   await magpies.locator('.set').click()
   await magpies.getByRole('button', { name: /Надеть/ }).click()
   await expect(magpies).toHaveClass(/focus/)
-  await expect(magpies).toContainText(ru.album.locker.worn)
+  await expect(magpies).toContainText(ru.album.locker.viewShort)
   await expect(neighbour).not.toHaveClass(/focus/)
   await expect(neighbour).not.toContainText(ru.album.locker.worn)
   await expect(page.getByRole('img', { name: ru.album.locker.hangerAlt.replace('{name}', 'Сороки') })).toBeVisible()

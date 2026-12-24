@@ -31,7 +31,7 @@ const homeMapChip = (page: Page) => page.locator('.homerow').getByRole('button',
 async function reloadHomeFixture(page: Page, id: string, viewport: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(viewport)
   await firstRun(page)
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   await expect(page.locator('[data-probe=lesson] option')).not.toHaveCount(0)
   await page.locator('[data-probe=code]').fill(id)
@@ -261,7 +261,7 @@ test('4.12: повтор пройденного текущего 13-го — и�
   // Ловит исходную находку Д1.6: current застрял на уже пройденном 13-м — итог обещал 13-й, пак называл 12-й.
   await page.setViewportSize({ width: 1024, height: 640 })
   await firstRun(page)
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   const lessons = page.locator('[data-probe=lesson]')
   await expect(lessons.locator('option')).not.toHaveCount(0)

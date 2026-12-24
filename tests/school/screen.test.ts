@@ -178,6 +178,17 @@ describe('К2 Школа: экран журнала и сеанс тура (067 
     expect(school.tours).toHaveLength(0);
     expect(planOrNull(school, [], 4, 7)).toBeNull();
   });
+
+  it('К2: openRun с tour.i > 0 готовит пустой ввод для текущей задачи tasks[tour.i], а не tasks[0]', () => {
+    const a = tourPlan(emptySchool(), bank(8), 4, 7);
+    const exprTask: Task = {
+      ...(a.tasks[1] as Task),
+      id: 't-openrun-expr3',
+      answer: { kind: 'expr', parts: [null, '×', '(', null, '+ 2', ')', '=', null], values: [4, 4, 24] },
+    };
+    const mid = { ...a, i: 1, firsts: [true], tasks: [a.tasks[0] as Task, exprTask, ...a.tasks.slice(2)] };
+    expect(openRun(mid).input).toEqual({ kind: 'expr', value: ['', '', ''] });
+  });
 });
 describe('К2 Школа: «Реванш» и запись промахов (067-Р88)', () => {
   const run3 = (school: School, ok: boolean[], seed = 7) => {

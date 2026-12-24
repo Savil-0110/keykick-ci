@@ -391,7 +391,8 @@ test('4.19: у выбранной собранной формы нижняя к�
     }, point)
     expect(hitWear, `${viewport.width}: нижняя кромка принадлежит «Надеть»`).toBe(true)
     await page.mouse.click(point.x, point.y)
-    await expect(card).toContainText(ru.album.locker.worn)
+    await expect(card).toContainText(ru.album.locker.viewShort)
+    await expect(page.getByRole('img', { name: ru.album.locker.hangerAlt.replace('{name}', 'Сороки') })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   }
 })

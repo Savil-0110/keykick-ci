@@ -34,7 +34,7 @@ test('родитель ставит урок 30 и Кубок «финал» →
   await expect(page).toHaveURL(/#\/home/)
 
   // страница родителя — по набранному адресу; блок «Проверка» ждёт порядок уроков (сеть)
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   const lessons = page.locator('[data-probe=lesson]')
   await expect(lessons.locator('option')).not.toHaveCount(0)
@@ -86,7 +86,7 @@ test('К7 «Как на кадре»: код Э5.43 → «В игру» → Ку
   const club = await clubOnDisk(page)
   expect(club).not.toBeNull()
 
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   await expect(page.locator('[data-probe=lesson] option')).not.toHaveCount(0)
 
@@ -133,7 +133,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
   const club = await clubOnDisk(page) as { name: string }
 
   // Первый Мини: чистая штатная постановка без рекордов, матч дня уже сыгран.
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.getByRole('heading', { name: probe.title })).toBeVisible()
   const lessons = page.locator('[data-probe=lesson]')
   await expect(lessons.locator('option')).not.toHaveCount(0)
@@ -157,7 +157,7 @@ test('К5 Т26 · Ловит: base.s27 — пять повторных стар�
   expect(foe).toBeLessThan(freshText.indexOf(ru.base.keepy.best))
 
   // Штрафной открываем штатным Кубком; отдельная DEV-кнопка сохраняет его при постановке разделов base.s27.
-  await page.goto('./#/parent')
+  await page.goto('./#/parent?tab=probe')
   await expect(page.locator('[data-probe=lesson] option')).not.toHaveCount(0)
   await page.locator('[data-probe=cup]').selectOption({ label: probe.cupOpt.sf })
   await page.getByRole('button', { name: probe.set, exact: true }).click()
