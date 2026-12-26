@@ -16,7 +16,7 @@ import { lettersLearned, lettersOk } from '../../src/engine/school/level';
 import { emptySchool } from '../../src/engine/school/section';
 import { tourPlan } from '../../src/engine/school/tour';
 import yardLessonsJson from '../../src/content/packs/ru.yard/lessons.json';
-import { FIELD_OF, FINGER_COLORS, clientToLocal, columnWidth, digitIndex, dragExceeded, dragPath, dropMatch, figSrc, hitMatchRow, isComponentField, isOverSourceCol, linkMatch, matchPick, menuStep, pairColor, pendingFor, svgSrc, toggleIndex, unlinkMatch } from '../../src/components/paper/paper';
+import { FIELD_OF, FINGER_COLORS, clientToLocal, columnWidth, digitIndex, dragExceeded, dragPath, dropMatch, figSrc, hitMatchRow, isComponentField, isOverSourceCol, linkMatch, matchDragColor, matchPick, menuStep, pairColor, pendingFor, selectRoomPx, svgSrc, toggleIndex, unlinkMatch } from '../../src/components/paper/paper';
 
 describe('К3: четыре новых вида ответа', () => {
   const sel = { kind: 'select', row: ['6', ['+', '×'], '4', '=', ['10', '24']], correct: [1, 1] } as const;
@@ -369,6 +369,53 @@ describe('К3: четыре новых вида ответа', () => {
     expect(isOverSourceCol('r', 189, 120, 198)).toBe(false);
     expect(dropMatch([2, 0, null], 'l', 0, null, true)).toBeNull();
     expect(dropMatch([2, 0, null], 'r', 0, null, true)).toBeNull();
+  });
+
+  it('К2 (075 Т2): SelectField в пенальти — floating даёт 0 px скачка высоты и overflow: visible в TaskPaper, сохраняя room() для Э3.34', () => {
+    const row = ['14', ['+', '−', '×'], '6', '=', ['8', '20']];
+    expect(selectRoomPx(row, null, false)).toBe(0);
+    expect(selectRoomPx(row, 0, false)).toBe(3 * 34 + 8);
+    expect(selectRoomPx(row, 1, false)).toBe(2 * 34 + 8);
+    expect(selectRoomPx(row, null, true)).toBe(0);
+    expect(selectRoomPx(row, 0, true)).toBe(0);
+    expect(selectRoomPx(row, 1, true)).toBe(0);
+    const taskPaper = readFileSync('src/components/paper/TaskPaper.vue', 'utf8');
+    const answerField = readFileSync('src/components/paper/AnswerField.vue', 'utf8');
+    const selectField = readFileSync('src/components/paper/SelectField.vue', 'utf8');
+    const taskAnswer = readFileSync('src/components/school/TaskAnswer.vue', 'utf8');
+    expect(taskPaper).toContain('floating');
+    expect(taskPaper).toContain('overflow: visible');
+    expect(answerField).toContain('floating');
+    expect(selectField).toContain('z-index: 20');
+    expect(taskAnswer).not.toContain('floating');
+  });
+
+  it('К2 (075 Т2): соединялка MatchField — hit-зона +16 px, спокойная 4-цветная палитра, var(--paper-focus) справа налево и единая S-кривая Безье', () => {
+    // Hit-зона +16 px наружу поверх соединительных кружков левого (0..120) и правого (200..340) столбцов
+    expect(hitMatchRow(136, 15, 0, 120, 3, 36, 30)).toBe(0);
+    expect(hitMatchRow(137, 15, 0, 120, 3, 36, 30)).toBeNull();
+    expect(hitMatchRow(184, 15, 200, 140, 3, 36, 30)).toBe(0);
+    expect(hitMatchRow(183, 15, 200, 140, 3, 36, 30)).toBeNull();
+    // При ведении справа налево — единый спокойный var(--paper-focus) без «светофора»
+    expect(matchDragColor('l', 0)).toBe(FINGER_COLORS[0]);
+    expect(matchDragColor('l', 2)).toBe(FINGER_COLORS[2]);
+    expect(matchDragColor('r', 0)).toBe('var(--paper-focus)');
+    expect(matchDragColor('r', 3)).toBe('var(--paper-focus)');
+    // Спокойная различимая 4-цветная палитра без сигнальных красного/зелёного и без открытого жёлтого/золота
+    expect(FINGER_COLORS).toHaveLength(4);
+    expect(new Set(FINGER_COLORS).size).toBe(4);
+    expect(FINGER_COLORS).not.toContain('#ef4b4b');
+    expect(FINGER_COLORS).not.toContain('#3cb85c');
+    for (const hex of FINGER_COLORS) expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+    const answerCss = readFileSync('src/styles/kit/answer.css', 'utf8');
+    const matchSrc = readFileSync('src/components/paper/MatchField.vue', 'utf8');
+    expect(answerCss).toContain('.pill.left::after');
+    expect(answerCss).toContain('.pill.right::after');
+    expect(answerCss).toContain('right: -16px');
+    expect(answerCss).toContain('left: -16px');
+    expect(matchSrc).toContain('pf-match');
+    expect(matchSrc).not.toContain('function route(');
+    expect(matchSrc.match(/stroke-width="3"/g)?.length).toBe(3); // 2 кривые (paths + liveLine) и 1 ореол halo
   });
 });
 

@@ -9,6 +9,15 @@
   align-items: flex-end;
   gap: 8px;
 }
+/* Нижняя полоса под контентом экрана (База #/base, 075-Р3 Момент 11): в потоке без абсолютного наезда на карточки */
+.kb-coach.kb-coach-bar {
+  position: static;
+  align-self: flex-start;
+  margin-top: auto;
+}
+.kb-coach.kb-coach-bar .kb-bub {
+  padding: 5px 12px 6px;
+}
 .kb-coach .ava {
   flex: none;
   width: 48px;

@@ -33,17 +33,24 @@ const lines = computed(() => endLines(props.end, props.name, props.goldTime));
         <template v-if="end.goldRepeat">
           <small>{{ t.record }}</small><b class="rec">{{ mmss(end.best) }}</b>
         </template>
-        <template v-else>
+        <template v-else-if="end.coins > 0">
           <b>+{{ end.coins }} {{ plural(end.coins, ru.result.purse.coins) }}</b><CoinIcon
             v-for="i in end.coins"
             :key="i"
           /><small>{{ t.perGame }}</small>
+        </template>
+        <template v-else>
+          <b class="same">{{ t.sameTier }}</b>
         </template>
       </div>
       <span
         v-if="end.goldRepeat"
         class="zero"
       >{{ t.zero }}</span>
+      <span
+        v-else-if="end.coins === 0"
+        class="zero"
+      >{{ t.zeroRepeat }}</span>
     </div>
     <img
       class="ref"
@@ -63,6 +70,7 @@ const lines = computed(() => endLines(props.end, props.name, props.goldTime));
 .pay { display: inline-flex; align-items: center; gap: 8px; --award-pad: 8px; }
 .pay b { font-size: 24px; font-weight: 800; white-space: nowrap; }
 .pay b.rec { font-size: 30px; color: #3a2a00; }
+.pay b.same { font-size: 19px; color: #3a2a00; }
 .pay small { font-size: 13px; font-weight: 600; color: #5a5668; white-space: nowrap; }
 .zero { margin-top: -6px; font-size: 15px; line-height: 1.25; color: var(--text-muted); }
 .ref { position: absolute; right: 16px; bottom: 8px; height: 180px; width: auto; }

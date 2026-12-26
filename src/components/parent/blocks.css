@@ -40,13 +40,17 @@
 .pa-chs { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .pa-chs button { padding: 0 14px; font-size: 14px; }
 .pa-chs button.on { border: 2px solid var(--paper-focus); background: #fff; font-weight: 700; }
-/* Копии и игроки */
+/* Копии и игроки (075-Р5: одноколоночные копии 1046 px, правая группа кнопок в 1 строку без переноса на 1920 и 1024) */
+.pa-copy-sub { margin-left: 8px; font-size: 13px !important; font-weight: 400; color: var(--paper-muted); }
 .pa-grps { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .pa-grp h4 { margin: 0 0 4px; font-size: 14px; }
 .pa-grp ul { margin: 0; padding: 0; list-style: none; }
-.pa-grp li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 0; border-top: 1px solid var(--paper-border); font-size: 13px; }
-.pa-grp li em { flex: 1 1 160px; font-style: normal; color: #555; }
-.pa-grp li .pa-flow { flex-basis: 100%; }
+.pa-grp li { display: block; padding: 6px 0; border-top: 1px solid var(--paper-border); font-size: 13px; }
+.pa-copy-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; width: 100%; }
+.pa-copy-slot { flex-shrink: 0; font-weight: 700; white-space: nowrap; }
+.pa-copy-row em { flex: 1 1 0; min-width: 0; font-style: normal; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pa-copy-acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; flex-shrink: 0; white-space: nowrap; }
+.pa-copy-acts .key-btn { flex-shrink: 0; white-space: nowrap; }
 .pa-rowf { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 8px; }
 .pa-rowf .pa-fld { margin-top: 0; }
 .pa-manage { margin-bottom: 6px; }

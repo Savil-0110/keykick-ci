@@ -11,7 +11,7 @@ import { finishKicks } from '../../engine/school/finish';
 import { kicksPlan } from '../../engine/school/kicks';
 import type { School } from '../../engine/school/section';
 import type { Task } from '../../engine/school/tasks';
-import { fallbackGeneratedTask } from './tasks';
+import { fallbackGeneratedTask } from './tasksBank';
 import { openRun, type TourRun } from './tour';
 
 /** Зерно «штрафных» этого матча дня: тот же матч — те же задачи. */

@@ -91,6 +91,8 @@ export interface Store {
    * Копия не легла (`quota`/`denied`) — корзина не тронута, ничего не потеряно.
    */
   trashToCopy(pid: string): Done<BinErr | CopyErr>;
+  /** Стирает одну запись корзины (`trash.<pid>`) и её хвосты, никогда не удаляя живого игрока `player.<pid>` (075-Р5). */
+  dropTrash(pid: string): Done<BinErr>;
   /** Стирает корзину и хвосты её игроков (копии, карантин). Возвращает число стёртых конвертов. */
   emptyTrash(): Got<number, 'denied'>;
   trashed(): Got<string[], 'denied'>;

@@ -10,6 +10,7 @@ import { useRouter } from 'vue-router';
 import { comebackLesson, dictionaryOf, buildStart, feed, isWhistle, prepareLessonRun, lessonsOf, sync, ui, type Run, type UiAction } from '../../app/match/run';
 import { createMatchKeyHandler } from '../../app/match/keys';
 import { useMatchPenalty } from '../../app/match/useMatchPenalty';
+import { loadTasks, peekTasks } from '../../app/school/tasksBank';
 import { quiet, shownOf, type Shown } from '../../app/match/effects';
 import { frameRun, type FrameMatch } from '../../app/match/frame';
 import { finishRun, matchRead } from '../../app/match/finish';
@@ -101,10 +102,18 @@ const finished = ref(false);
 /** Возврат после паузы (ТЗ-2.11): в игре — по дню последнего матча, в кадре стенда — из фикстуры. */
 const comeback = ref(false);
 let timer: ReturnType<typeof globalThis.setInterval> | undefined;
+let frameTasksWait = false;
+let alive = true;
 
-function begin(): void {
+async function begin(): Promise<void> {
   const p = pack.pack.value;
-  if (!p || !player.value || run.value) return;
+  if (!alive || !p || !player.value || run.value || frameTasksWait) return;
+  if (props.frame?.show?.task !== undefined && peekTasks().length === 0) {
+    frameTasksWait = true;
+    await loadTasks();
+    frameTasksWait = false;
+    if (!alive || !pack.pack.value || !player.value || run.value) return;
+  }
   const count = leagues.find((l) => l.id === 'yard')?.lessons ?? 32;
   const lessons = lessonsOf(p, 'yard', count);
   const cur = sec(ruCourseDef).current;
@@ -179,7 +188,7 @@ const penalty = useMatchPenalty({
   letters: () => (pack.pack.value === undefined ? undefined : lettersLearned(pack.pack.value.lessons.stages, stageOf(lessonNo.value))),
 });
 const { flow, answer: answerPenalty, skip: skipShot, after: afterPenalty, type: typeAnswer } = penalty;
-watch([pack.state, player], begin, { immediate: true });
+watch([pack.state, player], () => void begin(), { immediate: true });
 
 const state = computed<RunningMatch | null>(() => (run.value && run.value.state.phase !== 'idle' ? run.value.state : null));
 const sv = computed(() => (seriesUi.value === null || state.value === null ? null : seriesView(seriesUi.value, viewOf(state.value).score)));
@@ -305,9 +314,11 @@ function tick(): void {
 onMounted(() => {
   globalThis.addEventListener('resize', onResize);
   if (props.frame) return;
+  void loadTasks();
   timer = globalThis.setInterval(tick, 250);
 });
 onUnmounted(() => {
+  alive = false;
   globalThis.removeEventListener('resize', onResize);
   globalThis.clearInterval(timer);
   globalThis.clearTimeout(hide);

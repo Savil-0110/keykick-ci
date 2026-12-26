@@ -8,7 +8,7 @@ import type { Hint } from '../../engine/typing/typing';
 import { ru } from '../../i18n/ru';
 
 /** Текущая зона атаки по числу ошибок и правилам `rules`. */
-export type AttackZone = 'goal' | 'save' | 'danger' | 'concede';
+export type AttackZone = 'goal' | 'goalLast' | 'save' | 'danger' | 'concede';
 
 export interface AttackStatusView {
   /** Слой 1 — «голевые мячи» (`goalMax + 1` шт.): `true` — погашен ошибкой. */
@@ -32,7 +32,9 @@ export function attackStatusOf(errors: number, rules: Pick<MatchRules, 'goalMax'
   const saveBalls = Array.from({ length: saveCount }, (_, i) => i < Math.max(0, errs - goalCount));
   const zone: AttackZone =
     errs <= goalMax
-      ? 'goal'
+      ? goalMax > 0 && errs === goalMax
+        ? 'goalLast'
+        : 'goal'
       : errs >= concedeMin
         ? 'concede'
         : errs === concedeMin - 1
@@ -44,6 +46,29 @@ export function attackStatusOf(errors: number, rules: Pick<MatchRules, 'goalMax'
     zone,
     label: ru.match.status.zone[zone],
   };
+}
+
+/** Понятный тултип над двухслойными шариками запаса (`⚽⚽ | ●●●`): интервалы ошибок и остаток запаса (075 Т1). */
+export function reserveTooltipOf(status: Pick<AttackStatusView, 'goalBalls' | 'saveBalls'>): string {
+  const gAll = Math.max(1, status.goalBalls.length);
+  const gMax = Math.max(0, gAll - 1);
+  const gLeft = status.goalBalls.filter((off) => !off).length;
+  const sAll = status.saveBalls.length;
+  const sLeft = status.saveBalls.filter((off) => !off).length;
+  const cMin = gAll + sAll;
+  const tp = ru.match.status.tooltip;
+  const goalPart = (gMax === 0 ? tp.goalZero : tp.goalRange.replace('{gMax}', String(gMax)))
+    .replace('{gLeft}', String(gLeft))
+    .replace('{gAll}', String(gAll));
+  const parts = [goalPart];
+  if (sAll > 0) {
+    const from = gMax + 1;
+    const to = cMin - 1;
+    const sRange = from === to ? String(from) : `${from}–${to}`;
+    parts.push(tp.saves.replace('{sRange}', sRange).replace('{sLeft}', String(sLeft)).replace('{sAll}', String(sAll)));
+  }
+  parts.push(tp.concede.replace('{cMin}', String(cMin)));
+  return parts.join(' · ');
 }
 
 /** Текст предупреждения в строке статуса: раскладка, Caps Lock или Numpad. */

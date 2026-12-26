@@ -13,8 +13,8 @@ import type { FoeAttack, MiniShot } from '../../engine/base/games/mini';
 import { pieceRim } from '../../engine/club/paint';
 import { RIVAL_TRIM } from '../../engine/club/rival';
 import { ru } from '../../i18n/ru';
-import { ballAt, blockerOnLane, buildArrow, layoutOf, LEFT_GK, LEFT_GOAL, PIECE_SCALE, RIGHT_GK, RIGHT_GOAL, VIEW, ZONE } from './miniGeo';
-import MiniTurf from './MiniTurf.vue';
+import { ballAt, blockerOnLane, buildArrow, layoutOf, LEFT_GK, LEFT_GOAL, PIECE_SCALE, RIGHT_GK, RIGHT_GOAL, VIEW, ZONE } from '../../components/mini/miniGeo';
+import MiniTurf from '../../components/mini/MiniTurf.vue';
 
 const props = defineProps<{
   built: number;

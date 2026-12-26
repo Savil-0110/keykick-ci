@@ -3,6 +3,7 @@
  * Чистые функции: числа и состояние приходят из `LearnFlow`, часы — снаружи. Тексты — в `ru.learn` (экран подставляет).
  */
 import cfg from '../../content/learn.json';
+import { CUM_MEDAL_SHARE } from '../../engine/learn/finish';
 import type { FormsGame, FormsTask } from '../../engine/learn/forms';
 import { isFormsGame } from '../../engine/learn/forms';
 import { GAMES, gameOf, type LearnCtx } from '../../engine/learn/queue';
@@ -55,11 +56,13 @@ export function gameName(id: string): string {
   return (ru.learn.games as unknown as Record<string, { name: string } | undefined>)[id]?.name ?? '';
 }
 
-/** Ставка игры в целых монетах сейчас (ТЗ-3.3): остаток копилки уже учтён, как в `finishLearn`; игра на золоте — 0 (на рекорд монет нет, 057-Р9). */
+/** Остаток призового банка игры до Золота в целых монетах (075-Р3): на золоте — 0, при step < 3 — минимум 1 ●. */
 export function stakeOf(ctx: Pick<LearnCtx, 'speeds'>, learn: Learn, game: string): number {
   const def = GAMES.find((g) => g.id === game);
-  if (def === undefined || gameOf(learn, game).step === 3) return 0;
-  return Math.floor(((learn.rest ?? 0) + rateHundredths(ctx.speeds, def.norm)) / 100);
+  const prevStep = gameOf(learn, game).step as Step;
+  if (def === undefined || prevStep >= 3) return 0;
+  const added = Math.round(rateHundredths(ctx.speeds, def.norm) * (CUM_MEDAL_SHARE[3] - CUM_MEDAL_SHARE[prevStep]));
+  return Math.max(1, Math.floor(((learn.rest ?? 0) + added) / 100));
 }
 
 /** Главная кнопка итога: в перерыве — к «Второму тайму», на Базе — «Ещё раз» (матч с Базы не начинается). */
@@ -193,7 +196,10 @@ export const schoolKind = (game: string): string => (SCHOOL_KIND[game] === undef
 export function leadOf(f: LearnFlow): { bold: string; rest: string } {
   const p = f.play;
   const g = ru.learn.games;
-  if (f.step === 'end') return { bold: '', rest: f.place === 'base' ? ru.learn.end.leadBase : ru.learn.end.leadBreak };
+  if (f.step === 'end') {
+    if (f.place !== 'base') return { bold: '', rest: ru.learn.end.leadBreak };
+    return { bold: '', rest: (f.view?.stepAll ?? 0) >= 3 ? ru.learn.end.leadBase : ru.learn.end.leadBaseMore };
+  }
   if (f.step === 'start' || p === null) return { bold: '', rest: (g as unknown as Record<string, { how: string } | undefined>)[f.game]?.how ?? '' };
   if (p.game === 'arrows') return { bold: g.arrows.taskBold.replace('{n}', String(p.s.defenders.length)), rest: g.arrows.taskRest };
   if (p.game === 'mouse') {

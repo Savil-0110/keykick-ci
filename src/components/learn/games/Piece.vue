@@ -10,7 +10,7 @@ import { pieceRim, shirtInk } from '../../../engine/club/paint';
 import { RIVAL_ORANGE, RIVAL_TRIM } from '../../../engine/club/rival';
 
 const props = withDefaults(
-  defineProps<{ x: number; y: number; s?: number; foe?: boolean; label?: string | number; ring?: '' | 'solid' | 'dash'; body?: string; trim?: string | undefined; rival?: string | undefined }>(),
+  defineProps<{ x: number; y: number; s?: number; foe?: boolean; label?: string | number; ring?: '' | 'solid' | 'dash' | 'target' | 'ready'; body?: string; trim?: string | undefined; rival?: string | undefined }>(),
   { s: 0.7, foe: false, label: '', ring: '', body: '#2f9a27', trim: undefined, rival: RIVAL_ORANGE },
 );
 const ink = computed(() => shirtInk(props.body).fill);
@@ -19,8 +19,46 @@ const rim = computed(() => pieceRim(props.body, props.trim));
 
 <template>
   <g :transform="`translate(${x} ${y}) scale(${s})`">
+    <template v-if="ring === 'target'">
+      <circle
+        r="35.5"
+        fill="none"
+        stroke="#15143a"
+        stroke-opacity=".55"
+        stroke-width="8"
+      />
+      <circle
+        r="33"
+        fill="none"
+        stroke="#fff"
+        stroke-width="2.5"
+      />
+      <circle
+        r="37.5"
+        fill="none"
+        stroke="#6ce39a"
+        stroke-width="3.5"
+        stroke-dasharray="8 5"
+        stroke-linecap="round"
+      />
+    </template>
+    <template v-else-if="ring === 'ready'">
+      <circle
+        r="40"
+        fill="#239b56"
+        fill-opacity=".34"
+        stroke="#6ce39a"
+        stroke-width="4"
+      />
+      <circle
+        r="34"
+        fill="none"
+        stroke="#fff"
+        stroke-width="4"
+      />
+    </template>
     <circle
-      v-if="ring"
+      v-else-if="ring"
       r="34"
       fill="none"
       stroke="#fff"

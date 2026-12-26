@@ -181,16 +181,15 @@ const field = computed(() => input.value?.cur ?? 1);
             @start="startMinute"
           />
         </div>
+        <!-- тренер в нижней полосе под .bot (075-Р3 Момент 11): 0 px пересечения с карточками и на 1920, и на 1024 -->
+        <CoachBubble
+          class="coach kb-coach-bar"
+          :text="coach ? t.coachFirst : ''"
+          :width="560"
+          @close="closeCoach"
+          @again="coach = true"
+        />
       </div>
-      <!-- свёрнутый тренер (одна голова, как на кадрах Э4.03–07): щелчок по ней — реплика снова -->
-      <CoachBubble
-        v-if="!board"
-        class="coach"
-        :text="coach ? t.coachFirst : ''"
-        :width="340"
-        @close="closeCoach"
-        @again="coach = true"
-      />
     </template>
     <LearnWindow
       v-if="base.entry.value"
@@ -227,11 +226,11 @@ const field = computed(() => input.value?.cur ?? 1);
 .bg { position: absolute; top: 0; bottom: 0; left: 0; right: 0; background: #1a1f2a v-bind("`url('${artUrl('baseBgBase')}')`") center bottom / auto 125% no-repeat; }
 /* строка экрана — интерфейс, а не сцена: под ней тёмная полоса на всю ширину окна, чтобы текст читался на любом фоне */
 .band { position: absolute; left: 0; right: 0; top: 0; height: 86px; pointer-events: none; background: linear-gradient(rgb(21 20 58 / 0.94) 0 80%, rgb(21 20 58 / 0)); }
-.body { position: absolute; left: calc(var(--stage-inset, 0px) + 16px); right: calc(var(--stage-inset, 0px) + 16px); top: 96px; bottom: 28px; display: flex; flex-direction: column; gap: 6px; }
-.hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.body { position: absolute; left: calc(var(--stage-inset, 0px) + 16px); right: calc(var(--stage-inset, 0px) + 16px); top: 86px; bottom: 8px; display: flex; flex-direction: column; gap: 5px; }
+/* зазор 17 px над .funs (gap 5 + margin 12): метка .fun .mark (top -14 px) не задевает заголовок и «Доску рекордов ›» */
+.hd { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .hd h2 { margin: 0; font-size: 20px; line-height: 1.2; text-shadow: 0 1px 5px rgb(8 8 24 / 0.85); }
 .end { margin-left: auto; }
 .bot { display: flex; align-items: flex-start; gap: 12px; min-height: 0; }
-.coach { bottom: 62px; }
-.fail { position: absolute; top: 608px; left: 50%; margin: 0 0 0 -450px; width: 900px; text-align: center; font-size: 17px; font-weight: 800; color: var(--text); }
+.fail { position: absolute; bottom: 8px; left: 50%; z-index: 12; box-sizing: border-box; transform: translateX(-50%); margin: 0; max-width: 900px; padding: 5px 16px; border-radius: 10px; background: rgb(21 20 58 / 0.96); box-shadow: inset 0 0 0 1.5px var(--border), 0 6px 16px rgb(0 0 0 / 0.45); text-align: center; font-size: 16px; font-weight: 800; color: var(--text); }
 </style>

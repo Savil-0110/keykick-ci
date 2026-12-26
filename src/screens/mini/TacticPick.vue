@@ -9,7 +9,7 @@ import { ru } from '../../i18n/ru';
 import CoachLine from '../../components/day/CoachLine.vue';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
-import TacticScheme from './TacticScheme.vue';
+import TacticScheme from '../../components/mini/TacticScheme.vue';
 
 const props = defineProps<{ open: readonly string[]; selected: string; built: number; gold: boolean; ours: string; trim?: string | undefined; rival: string }>();
 defineEmits<{ select: [id: string]; go: [] }>();

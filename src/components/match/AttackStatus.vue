@@ -5,7 +5,7 @@
  * и подсказка «Бей пальцем:» (включая разминку).
  */
 import { artUrl } from '../../art/assets';
-import type { AttackStatusView } from '../../app/match/statusView';
+import { reserveTooltipOf, type AttackStatusView } from '../../app/match/statusView';
 import { ru } from '../../i18n/ru';
 
 defineProps<{
@@ -20,12 +20,18 @@ const t = ru.match;
 </script>
 
 <template>
-  <div class="status">
+  <div
+    class="status"
+    :class="{ 'status-wide': !warm && status.zone !== 'goal' }"
+  >
     <span
       v-if="line"
       class="lines"
     >{{ t.status.line }} <b>{{ line.n }}</b> {{ t.status.of }} {{ line.of }}
-      <span class="segs"><i
+      <span
+        class="segs"
+        :class="{ 'segs-compact': line.of >= 4 }"
+      ><i
         v-for="i in line.of"
         :key="i"
         :class="{ on: i < line.n, now: i === line.n }"
@@ -35,6 +41,7 @@ const t = ru.match;
       v-else-if="!warm"
       class="reserve"
       :class="`zone-${status.zone}`"
+      :title="reserveTooltipOf(status)"
     >
       <span class="layer goal-layer"><img
         v-for="(off, i) in status.goalBalls"
@@ -94,6 +101,11 @@ const t = ru.match;
   color: var(--text-muted);
   white-space: nowrap;
 }
+.status.status-wide {
+  margin-left: -480px;
+  width: 960px;
+  gap: 8px;
+}
 .status b {
   color: var(--text);
 }
@@ -130,6 +142,12 @@ const t = ru.match;
 .segs i.now {
   background: none;
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+.status-wide .segs-compact {
+  gap: 3px;
+}
+.status-wide .segs-compact i {
+  width: 15px;
 }
 .reserve {
   min-width: 0;
@@ -180,6 +198,14 @@ const t = ru.match;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.status-wide .zone-label {
+  font-size: 13px;
+}
+.zone-label.goalLast {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 13px;
 }
 .zone-label.save {
   color: #b2f5ea;

@@ -156,8 +156,11 @@ export async function attachCdpMetrics(context, page, profile) {
   });
 
   const inflight = new Map();
+  let windowId = 0;
   let completed = [];
   let failed = [];
+  const windowPaths = new Map();
+  const pathWaiters = new Set();
   const consoleErrors = [];
   const pageErrors = [];
 
@@ -171,6 +174,8 @@ export async function attachCdpMetrics(context, page, profile) {
   client.on('Network.requestWillBeSent', (e) => {
     inflight.set(e.requestId, {
       url: e.request.url,
+      path: shortPath(e.request.url),
+      windowId,
       startTs: e.timestamp * 1000,
       fromCache: false,
       status: 0,
@@ -198,7 +203,7 @@ export async function attachCdpMetrics(context, page, profile) {
     inflight.delete(e.requestId);
     const endTs = e.timestamp * 1000;
     const transferBytes = rec.fromCache ? 0 : Math.max(0, e.encodedDataLength || 0);
-    completed.push({
+    const item = {
       url: rec.url,
       path: shortPath(rec.url),
       status: rec.status,
@@ -208,7 +213,13 @@ export async function attachCdpMetrics(context, page, profile) {
       startTs: rec.startTs,
       endTs: Math.max(rec.startTs, endTs),
       durationMs: Math.max(0, endTs - rec.startTs),
-    });
+    };
+    completed.push(item);
+    const donePerfMs = performance.now();
+    windowPaths.set(item.path, donePerfMs);
+    for (const w of [...pathWaiters]) {
+      if (w.pattern.test(item.path)) w.resolve(donePerfMs);
+    }
   });
 
   client.on('Network.loadingFailed', (e) => {
@@ -225,16 +236,55 @@ export async function attachCdpMetrics(context, page, profile) {
   return {
     client,
     resetWindow() {
+      windowId++;
       completed = [];
       failed = [];
+      windowPaths.clear();
+      for (const w of [...pathWaiters]) w.cancel();
+      pathWaiters.clear();
       consoleErrors.length = 0;
       pageErrors.length = 0;
+    },
+    waitResource(pattern, timeoutMs = 15_000) {
+      for (const [p, doneAt] of windowPaths.entries()) {
+        if (pattern.test(p)) return Promise.resolve(doneAt);
+      }
+      return new Promise((resolve) => {
+        const entry = {
+          pattern,
+          resolve: (doneAt) => {
+            clearTimeout(timer);
+            pathWaiters.delete(entry);
+            resolve(doneAt);
+          },
+          cancel: () => {
+            clearTimeout(timer);
+            pathWaiters.delete(entry);
+            resolve(null);
+          },
+        };
+        const timer = setTimeout(() => {
+          pathWaiters.delete(entry);
+          resolve(null);
+        }, timeoutMs);
+        pathWaiters.add(entry);
+      });
     },
     snapshotNetwork() {
       const netItems = completed.filter((r) => !r.fromCache && r.transferBytes > 0);
       const cachedItems = completed.filter((r) => r.fromCache || r.transferBytes === 0);
       const transferBytes = netItems.reduce((sum, r) => sum + r.transferBytes, 0);
       const netSpanMs = unionIntervalMs(netItems.map((r) => [r.startTs, r.endTs]));
+      const activeInflight = Array.from(inflight.values())
+        .filter((r) => r.windowId === windowId)
+        .map((r) => ({
+          url: r.url,
+          path: r.path,
+          status: r.status,
+          mime: r.mime,
+          fromCache: r.fromCache,
+          transferBytes: r.transferBytes,
+        }));
       return {
         transferBytes,
         requestCount: completed.length,
@@ -242,6 +292,7 @@ export async function attachCdpMetrics(context, page, profile) {
         cachedRequests: cachedItems.length,
         netSpanMs,
         resources: completed.slice(),
+        inflight: activeInflight,
         failed: failed.slice(),
         consoleErrors: consoleErrors.slice(),
         pageErrors: pageErrors.slice(),
@@ -324,8 +375,62 @@ export async function collectSample(page, cdp, sincePerfMs, wallMs) {
     decodedImages: probe.decodedImages,
     canvases: probe.canvases,
     resources: net.resources,
+    inflight: net.inflight,
     failed: net.failed,
     consoleErrors: net.consoleErrors,
     pageErrors: net.pageErrors,
+  };
+}
+
+/** Строит регулярное выражение пути для точного имени файла чанка в /assets/. */
+export function assetChunkPattern(fileName) {
+  const escaped = fileName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`/assets/${escaped}(\\?|$)`);
+}
+
+/**
+ * Проверяет отсутствие тяжёлого JSON-банка tasks-*.js и фоновой музыки *.ogg
+ * как среди завершённых (resources), так и среди стартовавших незавершённых (inflight) запросов холодного старта.
+ */
+export function checkColdHomeHygiene(sample, tasksChunkRe) {
+  const all = [...sample.resources, ...(sample.inflight ?? [])];
+  const tasksRes = all.filter((r) => tasksChunkRe.test(r.path));
+  const oggRes = all.filter((r) => /\.ogg(\?|$)/i.test(r.path));
+  return {
+    tasksCount: tasksRes.length,
+    tasksBytes: tasksRes.reduce((s, r) => s + (r.transferBytes || 0), 0),
+    tasksPaths: tasksRes.map((r) => r.path),
+    oggCount: oggRes.length,
+    oggBytes: oggRes.reduce((s, r) => s + (r.transferBytes || 0), 0),
+    oggPaths: oggRes.map((r) => r.path),
+  };
+}
+
+/** Собирает сводку консольных, страничных и сетевых ошибок по всем профилям прогона. */
+export function collectErrors(profiles) {
+  const consoleList = [];
+  const pageList = [];
+  const failedList = [];
+
+  for (const p of profiles) {
+    const samples = [
+      [`${p.short} / Холодная заставка`, p.coldSplash],
+      [`${p.short} / Холодный Дом`, p.coldHome],
+      [`${p.short} / Тёплый F5`, p.warmF5],
+      ...p.spa.map((s) => [`${p.short} / ${s.label}`, s.sample]),
+    ];
+    for (const [where, s] of samples) {
+      for (const e of s.consoleErrors) consoleList.push(`${where}: ${e}`);
+      for (const e of s.pageErrors) pageList.push(`${where}: ${e}`);
+      for (const f of s.failed) failedList.push(`${where}: ${f.url} (${f.errorText})`);
+    }
+  }
+  return {
+    console: consoleList.length,
+    page: pageList.length,
+    failed: failedList.length,
+    consoleList,
+    pageList,
+    failedList,
   };
 }

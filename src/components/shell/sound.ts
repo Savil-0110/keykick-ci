@@ -22,17 +22,51 @@ export function setSound(patch: SoundPatch): void {
 let background: ReturnType<typeof createBackground> | undefined;
 let backgroundOwner: object | undefined;
 
+/** Отложить подгрузку `.ogg` фоновой музыки до отрисовки и простоя нового экрана (075 Т4, Орг п. 4). */
+function deferAfterScreenStart(run: () => void): () => void {
+  let cancelled = false;
+  let rafId: number | undefined;
+  let idleId: number | undefined;
+  let timerId: ReturnType<typeof globalThis.setTimeout> | undefined;
+  const scheduleIdle = (): void => {
+    if (cancelled) return;
+    if (typeof globalThis.requestIdleCallback === 'function') {
+      idleId = globalThis.requestIdleCallback(() => {
+        if (!cancelled) run();
+      }, { timeout: 1200 });
+    } else {
+      timerId = globalThis.setTimeout(() => {
+        if (!cancelled) run();
+      }, 250);
+    }
+  };
+  if (typeof globalThis.requestAnimationFrame === 'function') {
+    rafId = globalThis.requestAnimationFrame(scheduleIdle);
+  } else {
+    scheduleIdle();
+  }
+  return () => {
+    cancelled = true;
+    if (rafId !== undefined && typeof globalThis.cancelAnimationFrame === 'function') globalThis.cancelAnimationFrame(rafId);
+    if (idleId !== undefined && typeof globalThis.cancelIdleCallback === 'function') globalThis.cancelIdleCallback(idleId);
+    if (timerId !== undefined) globalThis.clearTimeout(timerId);
+  };
+}
+
 /** Фон текущей шапки. Владелец не даёт старой шапке остановить звук новой при смене экрана. */
 export function useBackgroundSound(scene: Ref<BackgroundScene>): void {
   const self = {};
-  background ??= createBackground(() => useSoundPrefs().settings.value);
+  background ??= createBackground(() => useSoundPrefs().settings.value, undefined, undefined, deferAfterScreenStart);
   const player = background;
+  let mounted = false;
   const sync = (): void => {
     backgroundOwner = self;
     setStandsHooks({ typing: () => player.duckTyping(), surge: () => player.duckSurge() });
     player.sync(scene.value);
   };
-  watch(scene, sync, { immediate: true });
+  watch(scene, () => {
+    if (mounted) sync();
+  });
   watch(soundSettings, () => {
     refreshFileSounds();
     if (backgroundOwner === self) player.refresh();
@@ -48,11 +82,18 @@ export function useBackgroundSound(scene: Ref<BackgroundScene>): void {
   }
   function unlock(): void {
     bind(false);
+    if (player.unlocked) return;
+    backgroundOwner = self;
+    setStandsHooks({ typing: () => player.duckTyping(), surge: () => player.duckSurge() });
     player.unlock();
-    sync();
   }
-  onMounted(() => bind(true));
+  onMounted(() => {
+    mounted = true;
+    if (!player.unlocked) bind(true);
+    sync();
+  });
   onUnmounted(() => {
+    mounted = false;
     bind(false);
     if (backgroundOwner === self) {
       player.stop();

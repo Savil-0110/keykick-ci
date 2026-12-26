@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
- * Управление игроками (`?tab=level`, Э6.47, 071-Т65-Р7, 074-Р7 Момент 2):
- * переименование текущего игрока и добавление нового сразу с выбором класса `1–8`.
- * Сброс «Начать заново» вынесен в красную «Опасную зону» (`ParentDanger.vue`).
+ * Форма добавления нового игрока с выбором класса `1–8` в масштабе «Общие» (`#/parent`, 074-Р7, 075-Р5):
+ * работает и при `0` игроков на устройстве; переименование выбранного ребёнка живёт на личной вкладке `ParentLevelTab.vue`.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { MAX_PLAYERS } from '../../engine/players/entry';
 import { normalizePlayerName } from '../../engine/players/name';
 import { GRADES } from '../../engine/school/level';
@@ -12,18 +11,16 @@ import { ru } from '../../i18n/ru';
 import KeyButton from '../kit/KeyButton.vue';
 
 const props = withDefaults(
-  defineProps<{ name: string; count: number; busy?: boolean; note?: string }>(),
+  defineProps<{ count: number; busy?: boolean; note?: string }>(),
   { note: '' },
 );
-const emit = defineEmits<{ rename: [name: string]; add: [name: string, grade: number | null] }>();
+const emit = defineEmits<{ add: [name: string, grade: number | null] }>();
 
 const t = ru.parent.manage;
-const renameText = ref(props.name);
 const addText = ref('');
 const addGrade = ref<number | null>(null);
-watch(() => props.name, (n) => { renameText.value = n; });
+const addInput = ref<HTMLInputElement | null>(null);
 
-const canRename = computed(() => normalizePlayerName(renameText.value) !== null && normalizePlayerName(renameText.value) !== props.name);
 const canAdd = computed(() => props.count < MAX_PLAYERS && normalizePlayerName(addText.value) !== null);
 
 function add(): void {
@@ -32,36 +29,21 @@ function add(): void {
   addText.value = '';
   addGrade.value = null;
 }
+
+defineExpose({ focusAdd: (): void => addInput.value?.focus() });
 </script>
 
 <template>
   <div class="pa-manage">
     <div class="pa-rowf">
       <label class="pa-fld">
-        <span class="pa-hint">{{ t.renameLabel }}</span>
-        <input
-          v-model="renameText"
-          type="text"
-          autocomplete="off"
-          @keydown.enter="canRename && !busy && emit('rename', renameText)"
-        >
-      </label>
-      <KeyButton
-        md
-        quiet
-        :state="canRename && !busy ? undefined : 'off'"
-        @click="emit('rename', renameText)"
-      >
-        {{ t.rename }}
-      </KeyButton>
-    </div>
-    <div class="pa-rowf">
-      <label class="pa-fld">
         <span class="pa-hint">{{ t.addLabel }}</span>
         <input
+          ref="addInput"
           v-model="addText"
           type="text"
           autocomplete="off"
+          data-add-input
           :disabled="count >= MAX_PLAYERS"
           @keydown.enter="add"
         >

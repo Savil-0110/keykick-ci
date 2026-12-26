@@ -340,17 +340,21 @@ test('Момент 19 двусторонний футзал: обход блок
   await expect(field.locator('.defense-banner')).toHaveCount(0)
 })
 
-test('К4.2 Э6.107: битый Миша виден в «Опасной зоне», а во вкладках только Саша', async ({ page }) => {
+test('К4.2 Э6.107: битый Миша виден в шапке страницы, а во вкладках и «Опасной зоне» только Саша', async ({ page }) => {
   const frame = await openFrame(page, 'Э6.107', 'parent.broken', '#pa-danger')
+  const stuck = frame.locator('.pa-page > .pa-stuck')
+  await expect(stuck).toBeInViewport()
+  await expect(stuck.getByRole('status')).toHaveText('Миша — не открывается')
+  expect(await actions(stuck, 'button')).toEqual([
+    'Загрузить файл',
+    'Начать заново',
+  ])
   const danger = frame.locator('#pa-danger')
   await expect(danger).toBeInViewport()
   await expect(danger.locator('h2')).toHaveText('Опасная зона')
-  await expect(danger.getByRole('status')).toHaveText('Миша — не открывается')
   expect(await actions(danger, 'button')).toEqual([
     'Начать заново: Саша',
-    'Загрузить файл',
-    'Начать заново',
-    'Удалить игрока',
+    'Удалить игрока в корзину',
   ])
   const tabs = frame.locator('.pa-tabs [role="tab"]')
   await expect(tabs).toHaveCount(1)
@@ -442,7 +446,7 @@ test('К13 Э8.28: старт повтора на Базе сохраняет с
   const win = frame.locator('[role="dialog"]')
   await expect(win.locator('.best')).toHaveText('лучшая: серебро · 0:41')
   await expect(win.locator('.new')).toHaveCount(0)
-  await expect(win.locator('.stake')).toHaveText(/За игру — до \+3\s+\(по медали\), пока нет золота/u)
+  await expect(win.locator('.stake')).toHaveText(/За новые медали — до \+1/u)
   expect(await actions(win, '.foot button')).toEqual(['ИгратьEnter', 'На БазуEsc'])
   await expect(win.getByText(/Игру можно пропустить/u)).toHaveCount(0)
   await expectAssets(win, ['icon-pass-arrows.webp'])

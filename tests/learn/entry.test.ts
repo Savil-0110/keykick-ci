@@ -400,15 +400,15 @@ describe('К13 (072 Т57, Ц4.6b): Моменты 18 и 23 — Tab, монеты
     }
   });
 
-  it('К13 (Момент 18): finishLearn масштабирует выплату монет по медали забега (40 / 70 / 100 %, мин. 1 ●) и платит 0 на золоте', () => {
-    // Ловит: одинаковая выплата за Бронзу/Серебро/Золото или 0 монет за Бронзу при малой ставке.
+  it('К13 (Момент 8): finishLearn платит строго за новые ступени медали (20 / 50 / 100 %, мин. 1 ●) и платит 0 за повтор', () => {
+    // Ловит: одинаковая выплата за Бронзу/Серебро/Золото, фарм повторов или 0 монет за Бронзу при малой ставке.
     const makeRun = (misses: number, ms: number, seed: number) => {
       let r = startLearn('squad', { now: 1000 }, seed);
       for (let i = 0; i < misses; i++) r = stepLearn(r, { type: 'miss' });
       return stepLearn(r, { type: 'finish', at: 1000 + ms });
     };
     const save0 = (): LearnSave => ({ learn: learnDef.empty(), wallet: walletDef.empty(), school: schoolDef.empty(), stadium: stadiumDef.empty() });
-    // Ставка 6,00 (squad norm=1.2 при 125 зн/мин) → Бронза 2 ● (240 сотых), Серебро 4 ● (420), Золото 6 ● (600)
+    // Ставка 6,00 (squad norm=1.25 при 125 зн/мин) → с нуля Бронза 1 ● (120 сотых), Серебро 3 ● (300), Золото 6 ● (600)
     const hiCtx = { now: 1000, day: '2026-12-13', lesson: 30, tour: 20, speeds: [125, 125, 125], learned: ['ф', 'ы', 'в', 'а', 'о', 'л', 'д', 'ж'] };
     const bronze = finishLearn(save0(), makeRun(3, 90_000, 1), hiCtx);
     const silver = finishLearn(save0(), makeRun(1, 90_000, 2), hiCtx);
@@ -416,14 +416,15 @@ describe('К13 (072 Т57, Ц4.6b): Моменты 18 и 23 — Tab, монеты
     expect(bronze.view!.step).toBe(1);
     expect(silver.view!.step).toBe(2);
     expect(gold.view!.step).toBe(3);
-    expect(bronze.view!.coins).toBe(2);
-    expect(silver.view!.coins).toBe(4);
+    expect(bronze.view!.coins).toBe(1);
+    expect(silver.view!.coins).toBe(3);
     expect(gold.view!.coins).toBe(6);
-    // Малая ставка (2,00) на Бронзе (0,80 < 1) — минимум 1 ●
+    // Малая ставка (2,00) на Бронзе (0,40 < 1) — минимум 1 ●, повтор Бронзы — 0 ●
     const loCtx = { ...hiCtx, speeds: [] };
     const bronzeMin = finishLearn(save0(), makeRun(3, 90_000, 4), loCtx);
     expect(bronzeMin.view!.coins).toBe(1);
     expect(bronzeMin.save.learn.rest).toBe(0);
+    expect(finishLearn(bronzeMin.save, makeRun(3, 85_000, 6), loCtx).view!.coins).toBe(0);
     // Уже на золоте — 0 монет
     const afterGold = finishLearn(gold.save, makeRun(0, 18_000, 5), hiCtx);
     expect(afterGold.view!.coins).toBe(0);

@@ -6,7 +6,7 @@
 import { computed } from 'vue';
 import { pieceRim } from '../../engine/club/paint';
 import { RIVAL_TRIM } from '../../engine/club/rival';
-import ClassicBallSvg from '../../components/kit/ClassicBallSvg.vue';
+import ClassicBallSvg from '../kit/ClassicBallSvg.vue';
 import { at } from './miniGeo';
 import MiniTurf from './MiniTurf.vue';
 import { endOf, headOf, SCHEMES, TURF_VIEW } from './tacticGeo';

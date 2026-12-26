@@ -5,7 +5,7 @@
  * Украшения (герб, венок, розетка, отпечаток чемпиона, нашивка) — `news-decor.css`.
  */
 
-/* стол: область под строкой меню; стенд — картинка 2752 : 1536 по cover (599 базовых px по высоте), лист — прямоугольник в процентах стенда */
+/* стол: область под строкой меню; 3 контекста (075-Р6): деревянный стенд `stand-v3`, планшет Музея `museum-board` или размытый Двор (`yard`) */
 .nw {
   position: absolute;
   z-index: 11;
@@ -16,6 +16,21 @@
   overflow: hidden;
   background: #3d2314;
 }
+.nw.ctx-museum {
+  background: #a9784a;
+}
+.nw.ctx-yard {
+  background: rgb(11 14 34 / 0.62);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+.nw-yard-bg {
+  position: absolute;
+  inset: -14px;
+  background: var(--u-yard) center / cover no-repeat #15143a;
+  filter: blur(7px) brightness(0.48);
+  pointer-events: none;
+}
 .nw-stand {
   position: absolute;
   left: 50%;
@@ -24,6 +39,9 @@
   aspect-ratio: 2752 / 1536;
   transform: translate(-50%, -50%);
   background: var(--u-stand) 0 0 / 100% 100% no-repeat;
+}
+.nw.ctx-yard .nw-stand {
+  background: none;
 }
 /* полочка под листом: кнопки; высота — от низа листа до низа стенда (широкая сцена 64, узкая 77 базовых px) */
 .nw-shelf {
@@ -43,7 +61,7 @@
   height: 77px;
 }
 
-/* лист: поля текста — 34 px от края (рваный край и тень — в картинке стенда) */
+/* лист: сам бумажный лист `paper-sheet-1920.webp` на `.nw-sheet` с `isolation: isolate` (печать `multiply` не просвечивает подложку, а М16 разворачивает весь лист) */
 .nw-sheet {
   --ink: #15171c;
   position: absolute;
@@ -55,6 +73,10 @@
   display: flex;
   flex-direction: column;
   padding: 0 6px;
+  isolation: isolate;
+  border-radius: 2px;
+  background: var(--u-paper) 0 0 / 100% 100% no-repeat #f0e9d6;
+  box-shadow: 0 6px 20px rgb(16 10 4 / 0.45), 0 1px 3px rgb(16 10 4 / 0.28);
   color: var(--ink);
   font-family: var(--font);
 }

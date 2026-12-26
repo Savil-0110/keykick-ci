@@ -100,7 +100,7 @@ export interface FrameFixture {
    * клуба для кадра края (в сохранении имя ≤ 20 знаков). Окна газеты рисует стенд поверх экрана кадра без записи в сеанс.
    */
   story?: {
-    window?: { comic?: string; panel?: number; coachBoard?: boolean; paper?: number; silver?: boolean; archive?: boolean; stand?: boolean; board?: string; bubble?: string; foot?: string };
+    window?: { comic?: string; panel?: number; coachBoard?: boolean; paper?: number; silver?: boolean; archive?: boolean; context?: 'yard' | 'museum' | 'stand'; stand?: boolean; board?: string; bubble?: string; foot?: string };
     longName?: string;
     longCity?: string;
   };

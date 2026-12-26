@@ -11,11 +11,12 @@ import { artUrl } from '../../art/assets';
 import { useHead } from '../../app/head/useHead';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { cupText, fill } from '../../app/home/texts';
-import { sceneOf } from '../../app/home/scene';
-import { cupWonOf, museumDataOf } from '../../app/museum/provide';
+import { seedOf } from '../../app/home/scene';
+import { albumSceneOf, cupWonOf, museumClubLookOf, museumDataOf, museumEscAction } from '../../app/museum/provide';
 import { useComicView } from '../../app/story/useComicView';
 import { useNewsView, useNewsViews } from '../../app/story/useNewsView';
 import { K, sceneLeftOf, sxOf, syOf } from '../../components/home/geometry';
+import HomeScene from '../../components/home/HomeScene.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
 import { stageInsetOf } from '../../components/shell/stageScale';
 import ScreenHead from '../../components/league/ScreenHead.vue';
@@ -26,25 +27,31 @@ import { emptyCup, type Cup } from '../../engine/cup';
 import { paperFreshMark, paperMarkOnHome } from '../../engine/home';
 import { museumView, papersShelf } from '../../engine/museum';
 import { emptyStory, openVideos, releasedPapers, type ComicId, type Story } from '../../engine/story';
+import MuseumAlbumModal from './MuseumAlbumModal.vue';
 import MuseumComics from './MuseumComics.vue';
 import MuseumCup from './MuseumCup.vue';
 import MuseumPapers from './MuseumPapers.vue';
+import MuseumStadium from './MuseumStadium.vue';
 import MuseumVideo from './MuseumVideo.vue';
 import { ru } from '../../i18n/ru';
 
 const t = ru.museum;
 const router = useRouter();
+const noop = (): void => {};
 /** Стенд кадров: покупки кадра; в игре — null. */
 const stand = inject<(() => { bought?: string[] }) | null>('kk-museum-stand', null)?.() ?? null;
-const { input, data } = useHomeInput();
+const { player, input, data } = useHomeInput();
 const width = useStageWidth();
 const headData = useHead(input);
 const view = computed(() => headData.value?.view ?? null);
+const clubLook = computed(() => museumClubLookOf(data, view.value?.stars.n ?? 0));
+const seed = computed(() => seedOf(player.value?.pid));
 const story = computed(() => data<Story>('story', emptyStory()));
 const cup = computed(() => data<Cup>('cup', emptyCup()));
 const cupWon = computed(() => cupWonOf(cup.value));
 const openVideoIds = computed(() => openVideos(input.value?.cur ?? 0, cupWon.value));
-const shelves = computed(() => museumView(stand?.bought ?? input.value?.bought ?? [], museumDataOf(cup.value, input.value?.cur ?? 0)));
+const museumInput = computed(() => (input.value ? (stand?.bought ? { ...input.value, bought: stand.bought } : input.value) : null));
+const shelves = computed(() => museumView(museumInput.value?.bought ?? [], museumDataOf(cup.value, input.value?.cur ?? 0)));
 const videoLabel = computed(() => fill(t.video, { n: String(shelves.value.videos), of: String(shelves.value.videosOf) }));
 const released = computed(() => releasedPapers(story.value));
 /** Свежий — последний вышедший выпуск, пока он день выхода и до урока 31 (с 31 — метка на Стенгазете Дома, 049-Р37). */
@@ -56,10 +63,9 @@ const news = useNewsView(() => (openN.value === null ? null : { n: openN.value, 
 const openComic = ref<ComicId | null>(null);
 const comic = useComicView(() => openComic.value);
 const videoOn = ref(false);
-const base = import.meta.env.BASE_URL;
-/** Двор для стенда: тот же кадр ступени, что на Доме; врезка — стадион (593…1479 × 418…928 px кадра, как в макете). */
-const yardImg = computed(() => (input.value && view.value ? `${base}${sceneOf(input.value, view.value, 1).base}` : ''));
-const CROP = 'background-size:216.704% auto;background-position:57.350% 74.222%';
+const albumOn = ref(false);
+/** Живой снимок текущего Двора с `decorOf(kit)` и без призраков (`showSoon = false`) для витрины стены и экрана телевизора `.tvs`. */
+const liveScene = computed(() => (museumInput.value && view.value ? albumSceneOf(view.value.stadium.built, museumInput.value, clubLook.value.kit, true, seed.value) : null));
 
 const sx = (x: number): number => sxOf(width.value, x);
 /** Низ балки над точкой x (px сцены): задняя перемычка — 288, косые балки по краям выше (измерено по кадру макета). */
@@ -72,6 +78,8 @@ function board(x0: number, y0: number, x1: number): { box: Record<string, string
   };
 }
 const stadium = computed(() => board(1106, 316, 1522));
+/** Внутренняя ширина фото-врезки витрины стадиона (доска минус поля `2×9` и рамка `2×2`). */
+const stadiumYardW = computed(() => sx(1522) - sx(1106) - 22);
 const paperBoard = computed(() => board(150, 316, 780));
 /** Ширина миниатюры: доска минус поля 2×9, рамка 2×2 и три зазора по 4 — на четыре колонки. */
 const cell = computed(() => (sx(780) - sx(150) - 18 - 4 - 12) / 4);
@@ -83,6 +91,7 @@ const tv = computed(() => {
   const w = 150 * K;
   return { left: `${sx(1600) - w / 2}px`, top: `${syOf(792) - (w * TV.h) / TV.w}px`, width: `${w}px`, aspectRatio: `${TV.w} / ${TV.h}` };
 });
+const tvScreenSize = { w: 150 * K * (TV.screen[2] / 100), h: ((150 * K * TV.h) / TV.w) * (TV.screen[3] / 100) };
 const screenBox = { left: `${TV.screen[0]}%`, top: `${TV.screen[1]}%`, width: `${TV.screen[2]}%`, height: `${TV.screen[3]}%` };
 const caption = computed(() => ({ left: `${sx(1600)}px`, top: `${syOf(814)}px` }));
 const comicsBox = computed(() => ({ left: `${sx(150)}px`, top: `${syOf(912)}px`, width: `${sx(780) - sx(150)}px` }));
@@ -91,7 +100,14 @@ const sceneBox = computed(() => ({ left: `${sceneLeftOf(width.value)}px`, width:
 const sceneSrc = computed(() => artUrl(cupWon.value ? 'albumMuseumGold' : 'albumMuseumIn'));
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key === 'Escape' && openN.value === null && openComic.value === null && !videoOn.value) void router.push('/home');
+  if (
+    e.key === 'Escape' &&
+    !e.repeat &&
+    !albumOn.value &&
+    museumEscAction({ paperOpen: openN.value !== null, comicOpen: openComic.value !== null, videoOpen: videoOn.value, albumOpen: albumOn.value }) === 'home'
+  ) {
+    void router.push('/home');
+  }
 }
 onMounted(() => globalThis.addEventListener('keydown', onKey));
 onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
@@ -158,18 +174,22 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         class="rope"
         :style="r"
       />
-      <section
-        class="board stadium"
-        :style="stadium.box"
-      >
-        <div class="bh">
-          <b>{{ ru.home.stadium }}</b><span>{{ fill(t.bought, { n: String(shelves.bought), of: String(shelves.boughtOf) }) }}</span>
-        </div>
-        <div
-          class="yard"
-          :style="`background-image:url('${yardImg}');${CROP}`"
-        />
-      </section>
+      <MuseumStadium
+        v-if="museumInput && view && liveScene"
+        class="board"
+        :box="stadium.box"
+        :yard-width="stadiumYardW"
+        :bought="shelves.bought"
+        :bought-of="shelves.boughtOf"
+        :view="view"
+        :input="museumInput"
+        :scene="liveScene"
+        :kit="clubLook.kit"
+        :team-kit="clubLook.teamKit"
+        :club-city="clubLook.city"
+        :club-name="clubLook.name"
+        @open="albumOn = true"
+      />
 
       <i
         v-for="(r, i) in leagues.ropes"
@@ -221,8 +241,25 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         >
         <span
           class="tvs"
-          :style="shelves.videos > 0 ? { ...screenBox, backgroundImage: `url('${yardImg}')` } : screenBox"
-        ><i /></span>
+          :style="screenBox"
+        >
+          <HomeScene
+            v-if="shelves.videos > 0 && museumInput && view && liveScene"
+            photo
+            :view="view"
+            :input="museumInput"
+            :scene="liveScene"
+            :width="tvScreenSize.w"
+            :photo-height="tvScreenSize.h"
+            :kit="clubLook.kit"
+            :team-kit="clubLook.teamKit"
+            :club-city="clubLook.city"
+            :club-name="clubLook.name"
+            @update:peek="noop"
+            @grown="noop"
+          />
+          <i />
+        </span>
       </button>
       <button
         type="button"
@@ -234,11 +271,24 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
         <b>{{ videoLabel }}</b>
       </button>
     </template>
+    <MuseumAlbumModal
+      v-if="albumOn && museumInput && view"
+      :input="museumInput"
+      :built="view.stadium.built"
+      :bought-of="shelves.boughtOf"
+      :seed="seed"
+      :kit="clubLook.kit"
+      :team-kit="clubLook.teamKit"
+      :club-city="clubLook.city"
+      :club-name="clubLook.name"
+      @close="albumOn = false"
+    />
     <NewsWindow
       v-if="news"
       :view="news.view"
       :color="news.color"
       back="museum"
+      context="museum"
       archive
       @close="openN = null"
     />
@@ -305,14 +355,6 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
   background: #d9d2c2;
   box-shadow: 0 0 2px #0008;
 }
-.yard {
-  display: block;
-  width: 100%;
-  aspect-ratio: 886 / 509;
-  border-radius: 2px;
-  background-repeat: no-repeat;
-  box-shadow: 0 0 0 1px #cfc6ad;
-}
 .lg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .lc {
   position: relative;
@@ -342,6 +384,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 }
 .tvs i {
   position: relative;
+  z-index: 2;
   width: 38%;
   aspect-ratio: 1;
   border-radius: 50%;

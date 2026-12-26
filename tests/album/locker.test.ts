@@ -162,17 +162,44 @@ describe('Моменты 1, 2, 13: крупный просмотр, 4 слота
     expect(hanger).toContain("emit('view')");
   });
 
-  it('К3 (074 Т3, Моушн М15): победный росчерк + блик комплекта 3/3 в PackScreen и качок + блик вешалки в LockerHanger с учётом --motion-k и staticMotion', () => {
-    // Ловит: потерю анимации М15 (~700ms), отсутствие отключения при prefers-reduced-motion или запуск на стенде кадров.
+  it('К4 (075 Т4, Моушн М.М14 R25): C∞-дуга 2,4 с без остановок в CrestShield / TourResult и чистота статического кадра при staticMotion', () => {
+    // Ловит: старый 1,4-с отскок вместо принятой C∞-дуги (m14-px/m14-py 1700ms + посадка), утечку живых слоёв в staticMotion или переход тактики мимо #/base/mini.
+    const crest = readFileSync(new URL('../../src/components/school/CrestShield.vue', import.meta.url), 'utf8');
+    const result = readFileSync(new URL('../../src/screens/school/TourResult.vue', import.meta.url), 'utf8');
+    const tour = readFileSync(new URL('../../src/screens/school/TourScreen.vue', import.meta.url), 'utf8');
+    expect(crest).toContain('m14-px');
+    expect(crest).toContain('m14-py');
+    expect(crest).toContain('1700ms');
+    expect(crest).toContain('m14-sheen');
+    expect(crest).toContain('var(--motion-k, 1)');
+    expect(result).toContain('m14-spot');
+    expect(result).toContain('v-if="!staticMotion"');
+    expect(tour).toContain("router.push('/base/mini')");
+  });
+
+  it('К4 (075 Т4, Моушн М.М14 R25): CrestShield держит базовый opacity: 0 на .m14-rim и скрывает .m14-rim/.m14-slot/.m14-sp при prefers-reduced-motion: reduce', () => {
+    // Ловит: залипание белой рамки 2.4px (.m14-rim) и пунктирного слота (.m14-slot) поверх новой доли щита при prefers-reduced-motion: reduce.
+    const crest = readFileSync(new URL('../../src/components/school/CrestShield.vue', import.meta.url), 'utf8');
+    expect(crest).toMatch(/\.m14-rim\s*\{[^}]*opacity:\s*0;/);
+    expect(crest).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\.m14-rim,\s*\.m14-slot,\s*\.m14-sp\s*\{\s*display:\s*none;\s*\}/);
+  });
+
+  it('К4 (075 Т4, Моушн М.М15 R25): росчерк + блик по SVG-маске ткани без .st::after в PackScreen и раздельный маятник вешалки в LockerHanger', () => {
+    // Ловит: мигающий прямоугольник .st::after вместо SVG-маски ткани, вращение штанг/бутс вместо раздельного маятника вешалки, потерю --motion-k или staticMotion.
     const pack = readFileSync(new URL('../../src/screens/album/PackScreen.vue', import.meta.url), 'utf8');
     const hanger = readFileSync(new URL('../../src/screens/album/LockerHanger.vue', import.meta.url), 'utf8');
     expect(pack).toContain("'m15-full': view.kind === 'full' && stand === null");
-    expect(pack).toContain('m15-frame 700ms');
-    expect(pack).toContain('m15-sheen 700ms');
+    expect(pack).not.toContain('.st::after');
+    expect(pack).toContain('m15-frame 640ms');
+    expect(pack).toContain('m15-sheen 640ms');
+    expect(pack).toContain('m15-press 340ms');
+    expect(pack).toContain('mask-type="alpha"');
     expect(pack).toContain('var(--motion-k, 1)');
     expect(pack).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(hanger).toContain('kit-swing-a 700ms');
-    expect(hanger).toContain('kit-sheen-a 700ms');
+    expect(hanger).toContain('kit-swing-a 1000ms');
+    expect(hanger).toContain('kit-sheen-a 840ms');
+    expect(hanger).toContain('transform-origin: 80px 9.5px');
+    expect(hanger).toContain('mask-type="alpha"');
     expect(hanger).toContain('v-if="!staticMotion"');
   });
 

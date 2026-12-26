@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import yard from '../../content/home-yard.json';
-import { bannerText, homeSpriteKind, type Piece, type Scene } from '../../app/home/scene';
+import { bannerText, homeSpriteKind, photoTransformOf, type Piece, type Scene } from '../../app/home/scene';
 import { tabloLine } from '../../app/home/texts';
 import { crowdHue, kitTint, tintKey } from '../../engine/club/crowd';
 import { decorOf, lookKey, needsRepaint } from '../../engine/club/decor';
@@ -23,9 +23,9 @@ const props = defineProps<{
   input: HomeInput;
   scene: Scene;
   width: number;
-  grow: boolean;
-  prevBase: string;
-  peek: boolean;
+  grow?: boolean;
+  prevBase?: string;
+  peek?: boolean;
   /** Форма клуба: трибуны, щит «Школы» и убранство. */
   kit: ClubKit | null;
   /** Надетая форма из Раздевалки (`wornLook.kit`): вратарь и полевые на газоне; не передана — как `kit`. */
@@ -35,6 +35,10 @@ const props = defineProps<{
   clubName?: string | undefined;
   /** М13 «Стадион засиял!» (074 Т3): новые золотые ступени — волна-блик по золотым накладкам один раз за вход. */
   shine?: boolean;
+  /** Чистый снимок для витрины, ТВ и фотоальбома Музея (075-Р6): скейл в контейнер + центровка обоих ворот по `x = 960` без призрака и виньетки. */
+  photo?: boolean;
+  /** Высота фото-рамки в базовых px (не задана — по пропорции `1120 : 644` от `width`). */
+  photoHeight?: number | undefined;
 }>();
 const emit = defineEmits<{ 'update:peek': [v: boolean]; grown: [] }>();
 const t = ru.home;
@@ -88,12 +92,17 @@ const withSrc = (list: Piece[]): { p: Piece; src: string }[] => list.flatMap((p)
 const under = computed(() => withSrc(props.scene.under));
 const crowd = computed(() => withSrc([...props.scene.people, ...props.scene.over, ...props.scene.team]));
 /** Золотые накладки ступеней (`gold*`) под волну М13: блик идёт по маске самой накладки — не по всему двору. */
-const goldShine = computed(() => (props.shine ? [...under.value, ...crowd.value].filter(({ p }) => p.key.startsWith('gold')) : []));
+const goldShine = computed(() => (props.shine && !props.photo ? [...under.value, ...crowd.value].filter(({ p }) => p.key.startsWith('gold')) : []));
 const maskOf = (src: string): Record<string, string> => ({ maskImage: `url("${src}")`, WebkitMaskImage: `url("${src}")` });
 
 const sceneLeft = computed(() => sceneLeftOf(props.width));
 /** Боковой отступ единой рабочей колонны 16:9: на широком окне сцена 1920×1072 обрезается до STAGE_WIDE_MAX, не сдвигая внутренние координаты. */
 const inset = computed(() => stageInsetOf(props.width));
+const sceneStyle = computed(() => {
+  if (!props.photo) return { left: `${sceneLeft.value}px`, transform: `scale(${K})` };
+  const box = photoTransformOf(props.width, props.photoHeight);
+  return { left: `${box.left}px`, top: `${box.top}px`, transform: `scale(${box.k})` };
+});
 const tabloAt = yard.text.tablo;
 const hits = computed(() => stepHitsOf(props.view.stadium.built));
 const tabloShown = computed(() => props.view.stadium.tablo.kind !== 'none' || props.input.cur >= 33);
@@ -126,35 +135,39 @@ function onCamEnd(e: AnimationEvent): void {
 </script>
 
 <template>
-  <div class="cam">
+  <div
+    class="cam"
+    :class="{ photo }"
+  >
     <SceneFill
+      v-if="!photo"
       :active="inset > 0"
       :src="`${base}${scene.base}`"
     />
     <div
       class="stagebox"
-      :class="{ 'scene-soft-edge': inset > 0 }"
-      :style="{ left: `${inset}px`, right: `${inset}px` }"
+      :class="{ 'scene-soft-edge': !photo && inset > 0 }"
+      :style="photo ? undefined : { left: `${inset}px`, right: `${inset}px` }"
     >
       <div
         class="cam-zoom"
-        :class="{ grow }"
+        :class="{ grow: Boolean(grow) && !photo }"
         @animationend.self="onCamEnd"
       >
         <div
           class="scene"
-          :class="{ grow, wide: inset > 0 }"
-          :style="{ left: `${sceneLeft}px`, transform: `scale(${K})` }"
+          :class="{ grow: Boolean(grow) && !photo, wide: !photo && inset > 0 }"
+          :style="sceneStyle"
         >
           <img
-            v-if="grow"
+            v-if="grow && !photo"
             class="layer"
-            :src="`${prevBase}`"
+            :src="`${prevBase ?? ''}`"
             alt=""
           >
           <img
             class="layer base"
-            :class="{ reveal: grow }"
+            :class="{ reveal: Boolean(grow) && !photo }"
             :src="`${base}${scene.base}`"
             alt=""
           >
@@ -167,9 +180,9 @@ function onCamEnd(e: AnimationEvent): void {
             alt=""
           >
           <img
-            v-if="scene.ghost"
+            v-if="!photo && scene.ghost"
             class="piece ghost"
-            :class="{ hover: peek }"
+            :class="{ hover: Boolean(peek) }"
             :src="`${base}${scene.ghost}`"
             style="left: 0; top: 0; width: 1920px; height: 1072px"
             alt=""
@@ -189,7 +202,7 @@ function onCamEnd(e: AnimationEvent): void {
             aria-hidden="true"
             :style="{ ...pieceStyle(p), ...maskOf(src) }"
           />
-          <template v-if="scene.ghost && hits.length">
+          <template v-if="!photo && scene.ghost && hits.length">
             <div
               v-for="(hit, idx) in hits"
               :key="idx"
@@ -213,7 +226,7 @@ function onCamEnd(e: AnimationEvent): void {
           >
             {{ tabloText }}
           </div>
-          <template v-if="grow">
+          <template v-if="grow && !photo">
             <span
               v-for="sp in SPARKS"
               :key="sp.i"
@@ -224,7 +237,7 @@ function onCamEnd(e: AnimationEvent): void {
             />
           </template>
           <div
-            v-if="view.stars.n >= view.stars.of"
+            v-if="view.stars.n >= view.stars.of && view.stadium.built >= 5"
             class="plaque"
             :style="{ left: `${(yard.text.plaque[0]! + yard.text.plaque[2]!) / 2}px`, top: `${yard.text.plaque[1]! - 3}px` }"
           >
@@ -234,7 +247,10 @@ function onCamEnd(e: AnimationEvent): void {
       </div>
     </div>
   </div>
-  <div class="shade" />
+  <div
+    v-if="!photo"
+    class="shade"
+  />
 </template>
 
 <style scoped>
@@ -243,6 +259,8 @@ function onCamEnd(e: AnimationEvent): void {
   inset: 0;
   overflow: hidden;
 }
+.cam.photo { pointer-events: none; }
+.cam.photo .stagebox { inset: 0; }
 .stagebox {
   position: absolute;
   top: 0;

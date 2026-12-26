@@ -40,6 +40,7 @@ import ComicWindow from '../../components/story/ComicWindow.vue';
 import NewsWindow from '../../components/story/NewsWindow.vue';
 import StandCard from '../../components/story/StandCard.vue';
 import TitleVideo from '../../components/story/TitleVideo.vue';
+import { homeNewsContext } from '../../components/story/news';
 import { albumDef, type Album } from '../../engine/album/section';
 import { coachDef, type CoachKeys } from '../../engine/coach/section';
 import { dayDef, emptyDay, type Day } from '../../engine/day/section';
@@ -296,6 +297,7 @@ onUnmounted(() => {
       :view="news.view"
       :color="news.color"
       back="home"
+      :context="homeNewsContext(input.cur)"
       :static-motion="stand !== null"
       @close="paperN = null"
     />

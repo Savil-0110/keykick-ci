@@ -17,7 +17,8 @@ import { emptySchool, schoolDef, type School } from '../../engine/school/section
 import { ru } from '../../i18n/ru';
 
 const p = ru.parent;
-export type Area = 'lesson' | 'grade' | 'rule' | 'rest' | 'copies' | 'copiesAll' | 'players';
+export type Area = 'lesson' | 'grade' | 'rule' | 'rest' | 'copies' | 'copiesAll' | 'rename' | 'add' | 'restart';
+const PLAYER_AREAS: readonly Area[] = ['lesson', 'grade', 'rule', 'copies', 'rename', 'restart'];
 const day = (): string => new Date().toLocaleDateString('sv-SE');
 const origin = (): string => globalThis.location.origin + globalThis.location.pathname;
 
@@ -30,8 +31,22 @@ function refusal(res: Exclude<SetResult, { ok: true }>): string {
 }
 
 export function useParentOps(session: Session, refresh: () => void) {
-  const notes = reactive<Record<Area, string>>({ lesson: '', grade: '', rule: '', rest: '', copies: '', copiesAll: '', players: '' });
+  const notes = reactive<Record<Area, string>>({
+    lesson: '',
+    grade: '',
+    rule: '',
+    rest: '',
+    copies: '',
+    copiesAll: '',
+    rename: '',
+    add: '',
+    restart: '',
+  });
   const working = ref(false);
+
+  function clearPlayerNotes(): void {
+    for (const a of PLAYER_AREAS) notes[a] = '';
+  }
 
   /** Одна операция за раз: второй клик, пока первая пишет, ничего не делает. */
   async function run(area: Area, job: () => Promise<string> | string): Promise<void> {
@@ -50,6 +65,7 @@ export function useParentOps(session: Session, refresh: () => void) {
   return {
     notes,
     working,
+    clearPlayerNotes,
     /** «Поставить урок»: вперёд или назад по курсу (`setLesson`); монеты, клуб, формы, рекорды и время не меняются. */
     lesson: (pid: string, courseKey: string, course: CourseProgress, target: string, order: readonly string[]) =>
       run('lesson', async () => {
@@ -64,13 +80,13 @@ export function useParentOps(session: Session, refresh: () => void) {
         }
         return settle(await session.transfer.updateSections(pid, patch), p.lesson.done);
       }),
-    rule: (pid: string, next: MatchSettings) => run('rule', async () => settle(await session.transfer.updateSections(pid, { match: next }), '')),
+    rule: (pid: string, next: MatchSettings) => run('rule', async () => settle(await session.transfer.updateSections(pid, { match: next }, { backup: false }), '')),
     grade: (pid: string, next: number) =>
       run('grade', async () => {
         const raw = session.transfer.here().players.find((e) => e.pid === pid)?.sections.school?.data;
         const cur: School = schoolDef.check(raw).length === 0 ? (raw as School) : emptySchool();
         const updated = setGrade(cur, next);
-        return settle(await session.transfer.updateSections(pid, { school: updated }), ru.school.grade.saved);
+        return settle(await session.transfer.updateSections(pid, { school: updated }, { backup: false }), ru.school.grade.saved);
       }),
     rest: (next: BreakSettings) => run('rest', () => (session.setBreakSettings(next).ok ? '' : p.rest.fail)),
     copyFile: (pid: string, slot: 1 | 2 | 3) =>
@@ -100,13 +116,13 @@ export function useParentOps(session: Session, refresh: () => void) {
       run(pid === undefined ? 'copiesAll' : 'copies', () =>
         session.status.value === 'readonly' ? p.players.readonly : session.transfer.clearCopies(pid).ok ? p.copies.cleared : p.copies.clearFail,
       ),
-    rename: (pid: string, name: string) => run('players', async () => settle(await session.transfer.rename(pid, name), p.manage.renamed)),
+    rename: (pid: string, name: string) => run('rename', async () => settle(await session.transfer.rename(pid, name, { backup: false }), p.manage.renamed)),
     add: (name: string, grade?: number | null) =>
-      run('players', async () => {
+      run('add', async () => {
         const done = await session.add({ name });
         if (done.ok) {
           if (typeof grade === 'number' && Number.isInteger(grade) && grade >= 1 && grade <= 8) {
-            await session.transfer.updateSections(done.pid, { school: setGrade(emptySchool(), grade) });
+            await session.transfer.updateSections(done.pid, { school: setGrade(emptySchool(), grade) }, { backup: false });
           }
           return p.manage.added;
         }
@@ -114,6 +130,6 @@ export function useParentOps(session: Session, refresh: () => void) {
       }),
     /** Здоровый игрок «начат заново»: те же pid и имя, прежнее — в копиях; первый запуск клуба покажет сама игра. */
     restart: (pid: string, name: string) =>
-      run('players', async () => settle(await session.transfer.setSections(pid, {}), `${name} ${p.players.stuck.restarted}`)),
+      run('restart', async () => settle(await session.transfer.setSections(pid, {}), `${name} ${p.players.stuck.restarted}`)),
   };
 }

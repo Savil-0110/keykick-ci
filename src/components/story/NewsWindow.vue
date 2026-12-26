@@ -15,9 +15,21 @@ import { isNarrowStage } from '../shell/stageScale';
 import KeyButton from '../kit/KeyButton.vue';
 import NewsSheet from './NewsSheet.vue';
 import { useLayerKeys } from '../panel/useLayerKeys';
-import { newsFoot, newsKey } from './news';
+import { newsFoot, newsKey, newsPinsShown, newsStandArt, type NewsContext } from './news';
 
-const props = defineProps<{ view: PaperView; back: 'home' | 'museum'; color: string; archive?: boolean; foot?: 'close' | 'home'; moreLabel?: string; /** Стенд кадров: без разворота М16 и звука. */ staticMotion?: boolean }>();
+const props = defineProps<{
+  view: PaperView;
+  back: 'home' | 'museum';
+  context: NewsContext;
+  color: string;
+  archive?: boolean;
+  foot?: 'close' | 'home';
+  moreLabel?: string;
+  /** Приглушённая основа Двора `baseOf(built)` для контекста `'yard'` на экране итога матча (вместо табло итога). */
+  yardBg?: string | undefined;
+  /** Стенд кадров: без разворота М16 и звука. */
+  staticMotion?: boolean;
+}>();
 const emit = defineEmits<{ close: []; more: [] }>();
 /** Свежий выпуск (не архив и не стенд кадров): разворот газеты из сгиба М16 (~0,4 с) + шелест `sfx-paper`. */
 const unfold = computed(() => props.archive !== true && props.staticMotion !== true);
@@ -28,6 +40,11 @@ onMounted(() => {
 const width = useStageWidth();
 const wide = computed(() => !isNarrowStage(width.value));
 const sheet = computed<PaperView>(() => (props.archive === true ? { ...props.view, next: ru.story.paper.next.archive } : props.view));
+const standStyle = computed(() => {
+  const key = newsStandArt(props.context);
+  return key === null ? undefined : { '--u-stand': `url(${storyArtUrl(key)})` };
+});
+const pinsShown = computed(() => newsPinsShown(props.context, sheet.value.deco));
 const btns = computed(() => {
   const f = newsFoot(props.foot ?? 'close', props.back);
   return f.more !== null && props.moreLabel !== undefined ? { ...f, more: props.moreLabel } : f;
@@ -49,20 +66,26 @@ useLayerKeys(onKey);
 <template>
   <div
     class="nw"
-    :class="wide ? 'wide' : 'narrow'"
+    :class="[wide ? 'wide' : 'narrow', `ctx-${context}`]"
     role="dialog"
     aria-modal="true"
     :aria-label="view.head"
   >
     <div
+      v-if="context === 'yard' && yardBg"
+      class="nw-yard-bg"
+      :style="{ '--u-yard': `url(${yardBg})` }"
+    />
+    <div
       class="nw-stand"
-      :style="{ '--u-stand': `url(${storyArtUrl('storyPaperStandV21920')})` }"
+      :style="standStyle"
     >
       <NewsSheet
         :class="{ 'nw-unfold': unfold }"
         :view="sheet"
         :wide="wide"
         :color="color"
+        :pins="pinsShown"
       />
     </div>
     <div class="nw-shelf">

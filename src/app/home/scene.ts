@@ -144,8 +144,21 @@ export function bannerText(city?: string, name?: string, short = false): string 
 /** Слой золота ступеней, где на флагах нарисована звезда: у красных и бордовых палитр звёзд нет (ТАБУ: красное со звездой — нет). */
 const FLAG_STAR_GOLD = 8;
 
-/** Слои сцены по виду Дома; `look` — вид убранства по форме клуба (`decorOf`), нет — как нарисовано. */
-export function sceneOf(i: HomeInput, v: HomeView, seed: number, look: DecorLook | null = null): Scene {
+/** Симметричное кадрирование обоих ворот вокруг оси поля `x = 960` в сцене `1920×1072` (витрина, ТВ и фотоальбом Музея, 075-Р6). */
+export const PHOTO_CROP = { x: 400, y: 308, w: 1120, h: 644, cx: 960, cy: 630 } as const;
+
+/** Вписывание сцены `1920×1072` в фото-рамку `width × height` с центровкой обоих ворот вокруг `x = 960` без пустых полей. */
+export function photoTransformOf(width: number, height = (width * PHOTO_CROP.h) / PHOTO_CROP.w): { left: number; top: number; k: number } {
+  const w = Math.max(1, width);
+  const h = Math.max(1, height);
+  const k = Math.max(w / PHOTO_CROP.w, h / 1072);
+  const left = Math.min(0, Math.max(w - 1920 * k, w / 2 - PHOTO_CROP.cx * k));
+  const top = Math.min(0, Math.max(h - 1072 * k, h / 2 - PHOTO_CROP.cy * k));
+  return { left, top, k };
+}
+
+/** Слои сцены по виду Дома; `look` — вид убранства по форме клуба (`decorOf`), `showSoon = false` убирает призрак ступени и контуры будущих игроков (фото Музея). */
+export function sceneOf(i: HomeInput, v: HomeView, seed: number, look: DecorLook | null = null, showSoon = true): Scene {
   const built = v.stadium.built;
   const under: Piece[] = [];
   const over: Piece[] = [];
@@ -202,8 +215,8 @@ export function sceneOf(i: HomeInput, v: HomeView, seed: number, look: DecorLook
     if (star) people.push(...crowd(seatsOf(yard.seats.sector.rows, yard.fanGap).filter((p) => s0 <= p[0] && p[0] <= s1), 99, art.sprites.stars, rnd, 's', false));
   }
   const base = baseOf(built);
-  const ghost = v.stadium.ghost ? (art.ghosts.find((g) => g.n === built)?.file ?? null) : null;
-  return { base, ghost, under, people, over, team: teamOf(i.cur, i.bought, built, true, i.boots) };
+  const ghost = showSoon && v.stadium.ghost ? (art.ghosts.find((g) => g.n === built)?.file ?? null) : null;
+  return { base, ghost, under, people, over, team: teamOf(i.cur, i.bought, built, showSoon, i.boots) };
 }
 
 /** Ступень выросла после прошлого показа Дома (моушн М4): `prev` — сколько ступеней видели; не видели — не играем. */

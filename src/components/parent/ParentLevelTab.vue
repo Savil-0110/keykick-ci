@@ -1,23 +1,22 @@
 <script setup lang="ts">
 /**
- * Под-вкладка «Уровень и режим» (`?tab=level`, 074-Р7, Моменты 2 и 24 ч. 3):
- * «Поставить урок», «Класс 1–8», «Правило атаки» (4 пресета строгости), «Перерыв по таймеру»,
- * «Переименовать» и «Добавить игрока» сразу с выбором класса `1–8`.
+ * Личная под-вкладка «Уровень и профиль» (`?tab=level`, 074-Р7, 075-Р5):
+ * только настройки выбранного ребёнка: «Поставить урок», «Класс 1–8», «Правило атаки» (4 пресета строгости)
+ * и переименование игрока (общие «Перерыв по таймеру» и «Добавить игрока» вынесены в масштаб «Общие»).
  */
-import type { BreakSettings } from '../../engine/break/model';
+import { computed, ref, watch } from 'vue';
 import type { MatchSettings, StrictPreset } from '../../engine/match/section';
+import { normalizePlayerName } from '../../engine/players/name';
 import { GRADES } from '../../engine/school/level';
 import { ru } from '../../i18n/ru';
+import KeyButton from '../kit/KeyButton.vue';
 import ParentAttack from './ParentAttack.vue';
-import ParentBreak from './ParentBreak.vue';
 import ParentLesson from './ParentLesson.vue';
-import ParentPlayers from './ParentPlayers.vue';
 import type { AttackSteps, LessonItem } from './types';
 
-defineProps<{
+const props = defineProps<{
   playerPid: string;
   playerName: string;
-  playersCount: number;
   choices: readonly LessonItem[];
   lessonId: string;
   grade: number | null;
@@ -25,9 +24,8 @@ defineProps<{
   attackSteps: AttackSteps;
   methodLesson: { no: number; g: number; c: number; rows: number } | null;
   methodOn: boolean;
-  restSettings: BreakSettings;
   busy: boolean;
-  notes: { lesson: string; grade: string; rule: string; rest: string; players: string };
+  notes: { lesson: string; grade: string; rule: string; rename: string };
 }>();
 
 const emit = defineEmits<{
@@ -36,12 +34,15 @@ const emit = defineEmits<{
   setPreset: [preset: StrictPreset];
   stepRule: [field: 'goalMax' | 'concedeMin', delta: 1 | -1];
   methodRule: [];
-  setRest: [settings: BreakSettings];
   rename: [name: string];
-  addPlayer: [name: string, grade: number | null];
 }>();
 
 const p = ru.parent;
+const renameText = ref(props.playerName);
+watch(() => props.playerName, (n) => {
+  renameText.value = n;
+});
+const canRename = computed(() => normalizePlayerName(renameText.value) !== null && normalizePlayerName(renameText.value) !== props.playerName);
 </script>
 
 <template>
@@ -98,6 +99,44 @@ const p = ru.parent;
           </p>
         </div>
       </section>
+      <section
+        v-if="playerPid"
+        id="pa-profile"
+        class="pa-blk"
+      >
+        <h2>{{ p.manage.profileTitle }} {{ playerName }}</h2>
+        <div class="pa-manage">
+          <div class="pa-rowf">
+            <label class="pa-fld">
+              <span class="pa-hint">{{ p.manage.renameLabel }}</span>
+              <input
+                v-model="renameText"
+                type="text"
+                autocomplete="off"
+                @keydown.enter="canRename && !busy && emit('rename', renameText)"
+              >
+            </label>
+            <KeyButton
+              md
+              quiet
+              :state="canRename && !busy ? undefined : 'off'"
+              @click="emit('rename', renameText)"
+            >
+              {{ p.manage.rename }}
+            </KeyButton>
+          </div>
+          <p
+            v-if="notes.rename"
+            class="pa-note"
+            role="status"
+          >
+            {{ notes.rename }}
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <div>
       <ParentAttack
         v-if="playerPid"
         :rule="rule"
@@ -117,37 +156,6 @@ const p = ru.parent;
       >
         {{ notes.rule }}
       </p>
-    </div>
-
-    <div>
-      <ParentBreak
-        :settings="restSettings"
-        :busy="busy"
-        @change="(s) => emit('setRest', s)"
-      />
-      <p
-        v-if="notes.rest"
-        class="pa-note"
-        role="status"
-      >
-        {{ notes.rest }}
-      </p>
-      <section
-        v-if="playerPid"
-        id="pa-players"
-        class="pa-blk"
-      >
-        <h2>{{ p.players.title }}</h2>
-        <ParentPlayers
-          :key="playerPid"
-          :name="playerName"
-          :count="playersCount"
-          :busy="busy"
-          :note="notes.players"
-          @rename="(n) => emit('rename', n)"
-          @add="(n, g) => emit('addPlayer', n, g)"
-        />
-      </section>
     </div>
   </div>
 </template>

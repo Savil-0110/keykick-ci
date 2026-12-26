@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBin } from '../../src/app/save/bin';
 import { newDevice, type Store } from '../../src/app/save/store';
-import { binEntries, canDelete, clearConfirmed, clearPhrase, halfDeleted, restoreCheck, trashName } from '../../src/engine/save/bin';
-import { deviceProblems, resolveLastPlayer, withBinCleared, withLastPlayer, withPlayer, withoutPlayer, type Device } from '../../src/engine/save/device';
+import { binEntries, canDelete, clearConfirmed, clearPhrase, halfDeleted, restoreCheck, trashMeta, trashName } from '../../src/engine/save/bin';
+import { deviceProblems, resolveLastPlayer, withBinCleared, withLastPlayer, withoutBinDay, withPlayer, withoutPlayer, type Device } from '../../src/engine/save/device';
 import { MAX_PLAYERS } from '../../src/engine/save/import';
 import { createPlayer } from '../../src/engine/save/envelope';
 import type { LocksApi } from '../../src/app/save/locks';
@@ -495,5 +495,105 @@ describe('072 Т1 (ТЗ-3.1): последний игрок устройства
     expect(gone.lastPid).toBeUndefined();
     expect('lastPid' in gone).toBe(false);
     expect(withoutPlayer(mem, 'p3', '2026-12-05').lastPid).toBe('p1');
+  });
+});
+
+describe('К5 (075 Т5): поштучное удаление одной записи корзины dropOne / dropTrash', () => {
+  it('К5 bin.dropOne и store.dropTrash: удаляет ровно одну запись по точному имени, оставляя остальных в корзине и никогда не трогая живого player.<pid> и его копии', async () => {
+    // Ловит: поштучное удаление стирает всю корзину, принимает чужое имя, оставляет дату в device.bin или задевает живого игрока и его копии при дубле.
+    const { store, mem } = setup();
+    club(store, ['p1', 'p2', 'p3']);
+    const bin = createBin({ store });
+    expect(await bin.dropOne('p2', 'Миша')).toEqual({ ok: false, why: 'empty' });
+    await bin.remove('p2', '2026-11-18');
+    await bin.remove('p3', '2026-11-19');
+
+    // Неверное имя, имя соседа по корзине и живой игрок p1 — отказ без потерь
+    expect(await bin.dropOne('p2', '')).toEqual({ ok: false, why: 'phrase' });
+    expect(await bin.dropOne('p2', 'Аня')).toEqual({ ok: false, why: 'phrase' });
+    expect(await bin.dropOne('p2', 'Миша Аня')).toEqual({ ok: false, why: 'phrase' });
+    expect(await bin.dropOne('p1', 'Саша')).toEqual({ ok: false, why: 'absent' });
+    expect(store.loadPlayer('p1')).toMatchObject({ kind: 'ok', env: { name: 'Саша' } });
+
+    // Поштучное удаление p2 (регистр и пробелы не важны по 063-Р66): p2 стёрт вместе со своими хвостами, p3 остался в корзине
+    expect(store.putCopy('p2', createPlayer({ pid: 'p2', name: 'Миша' }, defs))).toEqual({ ok: true });
+    expect(await bin.dropOne('p2', '  мИшА  ')).toEqual({ ok: true, count: 1 });
+    expect(mem.map.has(`${P}trash.p2`)).toBe(false);
+    expect(mem.map.has(`${P}player.p2.c1`)).toBe(false);
+    expect(mem.map.has(`${P}trash.p3`)).toBe(true);
+    const d1 = store.loadDevice();
+    expect(d1.kind === 'ok' ? d1.device.bin : null).toEqual({ p3: '2026-11-19' });
+
+    // Край безопасности: дубль (p3 снова создан как живой игрок с копией c1, а старый trash.p3 ещё лежит в корзине)
+    expect(store.savePlayer('p3', createPlayer({ pid: 'p3', name: 'Аня живая' }, defs), null)).toEqual({ ok: true });
+    expect(store.putCopy('p3', createPlayer({ pid: 'p3', name: 'Аня копия' }, defs))).toEqual({ ok: true });
+    expect(await bin.dropOne('p3', 'Аня')).toEqual({ ok: true, count: 1 });
+    expect(mem.map.has(`${P}trash.p3`)).toBe(false);
+    expect(store.loadPlayer('p3')).toMatchObject({ kind: 'ok', env: { name: 'Аня живая' } });
+    expect(mem.map.has(`${P}player.p3.c1`)).toBe(true);
+    const d2 = store.loadDevice();
+    expect(d2.kind === 'ok' ? d2.device.bin : 'ошибка').toBeUndefined();
+
+    // Чистые функции withoutBinDay и trashMeta (подпись клуба и урока для строки корзины)
+    expect(withoutBinDay(newDevice(), 'p1')).toEqual(newDevice());
+    const rawWithClub = JSON.stringify({
+      name: 'Миша',
+      course: 'ru',
+      sections: { club: { v: 1, data: { name: 'Двор-7' } }, 'course:ru': { v: 1, data: { current: 'ru.yard.yd' } } },
+    });
+    expect(trashMeta(rawWithClub)).toEqual({ name: 'Миша', club: 'Двор-7', lesson: 'ru.yard.yd' });
+    expect(binEntries(['p2'], { p2: rawWithClub }, { bin: { p2: '2026-11-18' } }, '2026-11-20')[0]).toMatchObject({
+      pid: 'p2',
+      name: 'Миша',
+      club: 'Двор-7',
+      lesson: 'ru.yard.yd',
+      days: 2,
+    });
+  });
+
+  it('К7 К5 гонка 2 вкладок, readonly и отказ доступа в dropOne / dropTrash: busy, newer → readonly и честный denied без подмены на absent', async () => {
+    // Ловит: удаление из корзины без замка hold(pid), стирание корзины при устройстве newer (M05), игнорирование busy в dropTrash и подмену denied на absent.
+    const locks = fakeLocks();
+    const first = setup({ locks });
+    club(first.store, ['p1', 'p2', 'p3']);
+    const bin = createBin({ store: first.store });
+    await bin.remove('p2', '2026-11-18');
+    await bin.remove('p3', '2026-11-18');
+    const other = first.open(defs, locks);
+    const held = await other.hold('p2');
+    expect(held.kind).toBe('held');
+    expect(await bin.dropOne('p2', 'Миша')).toEqual({ ok: false, why: 'busy', name: 'Миша' });
+    expect(first.store.dropTrash('p2')).toEqual({ ok: false, err: 'busy' });
+    expect(first.mem.map.has(`${P}trash.p2`)).toBe(true);
+    if (held.kind === 'held') held.release();
+    await new Promise((r) => setTimeout(r, 0));
+
+    // Отказ доступа (SecurityError) при чтении ключа корзины: dropTrash и dropOne возвращают denied, а не absent
+    const get = first.mem.getItem.bind(first.mem);
+    let denyTrash = true;
+    first.mem.getItem = (k) => {
+      if (denyTrash && k === `${P}trash.p2`) throw Object.assign(new Error('blocked'), { name: 'SecurityError' });
+      return get(k);
+    };
+    expect(await bin.dropOne('p2', 'p2')).toEqual({ ok: false, why: 'denied' });
+    expect(first.store.dropTrash('p2')).toEqual({ ok: false, err: 'denied' });
+    expect(first.mem.map.has(`${P}trash.p2`)).toBe(true);
+    denyTrash = false;
+    const newer: Store = { ...first.store, loadDevice: () => ({ kind: 'newer', raw: 'x' }) };
+    expect(await createBin({ store: newer }).dropOne('p2', 'Миша')).toEqual({ ok: false, why: 'readonly' });
+    expect(first.mem.map.has(`${P}trash.p2`)).toBe(true);
+    // Перечитывание после замка: в момент запроса замка другая вкладка вернула p2 из корзины — dropOne видит absent и не трогает живого p2
+    let restoredOnLock = false;
+    const racing = first.open(defs, {
+      request(name, options, cb) {
+        if (!restoredOnLock) { restoredOnLock = true; expect(createBin({ store: other }).restore('p2')).toEqual({ ok: true }); }
+        return locks.request(name, options, cb);
+      },
+    });
+    expect(await createBin({ store: racing }).dropOne('p2', 'Миша')).toEqual({ ok: false, why: 'absent' });
+    expect(first.store.loadPlayer('p2')).toMatchObject({ kind: 'ok', env: { name: 'Миша' } });
+    await bin.remove('p2', '2026-11-19');
+    expect(await createBin({ store: first.store, own: (id) => id === 'p2' }).dropOne('p2', 'Миша')).toEqual({ ok: true, count: 1 });
+    expect(first.mem.map.has(`${P}trash.p2`)).toBe(false);
   });
 });

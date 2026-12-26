@@ -16,8 +16,9 @@ import { numbersOf, paperFacts, type PaperIn } from '../../src/app/story/paperFa
 import { paperView } from '../../src/app/story/paperView';
 import { emptyCup } from '../../src/engine/cup';
 import { bestSpeedOf, paperInOf } from '../../src/app/story/paperIn';
-import { headWithoutClub, isLongClub, newsFoot, newsKey, nbText, photoKey } from '../../src/components/story/news';
+import { headWithoutClub, homeNewsContext, isLongClub, newsContextOf, newsFoot, newsKey, newsPinsShown, newsStandArt, nbText, photoKey, standNewsUsesYardBg } from '../../src/components/story/news';
 import { ENTER_DELAY } from '../../src/components/panel/focusCycle';
+import { readFileSync } from 'node:fs';
 import { emptyDay } from '../../src/engine/day/section';
 import { rivalName } from '../../src/app/home/texts';
 
@@ -270,6 +271,60 @@ describe('лист газеты и окно выпуска (068 Т7)', () => {
     expect(newsFoot('home', 'home')).toEqual({ more: 'Ещё матч', main: 'В Дом', sub: 'Enter' });
     expect(newsFoot('close', 'home')).toEqual({ more: null, main: 'Дом · Esc', sub: null });
     expect(newsFoot('close', 'museum')).toEqual({ more: null, main: 'Музей · Esc', sub: null });
+  });
+
+  it('К13 / К6 (075 Т6): 3 контекста чтения газеты (yard / museum / stand) — порог ур. 31, подложка и кнопки nw-pin', () => {
+    // Ловит: доски ещё не построенной Стенгазеты или кнопки в воздухе до ур. 31, кнопки на планшете Музея и пропажу кнопок на стенде 31+.
+    expect(homeNewsContext(6)).toBe('yard');
+    expect(homeNewsContext(30)).toBe('yard');
+    expect(homeNewsContext(31)).toBe('stand');
+    expect(homeNewsContext(33)).toBe('stand');
+    expect(newsContextOf('museum', 6)).toBe('museum');
+    expect(newsContextOf('museum', 33)).toBe('museum');
+    expect(newsContextOf('home', 19)).toBe('yard');
+    expect(newsContextOf('home', 31)).toBe('stand');
+    expect(newsStandArt('yard')).toBeNull();
+    expect(newsStandArt('museum')).toBe('storyPaperMuseum1920');
+    expect(newsStandArt('stand')).toBe('storyPaperStandV31920');
+    expect(newsPinsShown('yard')).toBe(false);
+    expect(newsPinsShown('museum')).toBe(false);
+    expect(newsPinsShown('stand')).toBe(true);
+    expect(newsPinsShown('stand', 'silver')).toBe(true);
+    expect(newsPinsShown('stand', 'champ')).toBe(false);
+    expect(newsPinsShown('yard', 'champ')).toBe(false);
+    expect(newsPinsShown('museum', 'champ')).toBe(false);
+  });
+
+  it('К13 / К6 (075 Т6): лист paper-sheet-1920 на .nw-sheet с isolation: isolate и проп context во всех 4 хостах NewsWindow', () => {
+    // Ловит: просвечивание mix-blend-mode: multiply на двор/планшет без isolation: isolate и забытый проп context в одном из 4 хостов.
+    const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+    const css = src('src/components/story/news.css');
+    const sheetBlock = css.match(/\.nw-sheet\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(sheetBlock).toContain('isolation: isolate');
+    expect(sheetBlock).toContain('var(--u-paper)');
+    expect(src('src/components/story/NewsSheet.vue')).toContain('storyPaperSheet1920');
+    expect(src('src/screens/home/HomeScreen.vue')).toContain(':context="homeNewsContext(input.cur)"');
+    expect(src('src/screens/museum/MuseumScreen.vue')).toContain('context="museum"');
+    const res = src('src/screens/result/ResultScreen.vue');
+    expect(res).toContain(':context="newsContext"');
+    expect(res).toContain(':yard-bg="newsYardBg"');
+    expect(res).toContain('baseOf(headData.value?.view.stadium.built');
+    expect(src('src/screens/dev/StandNews.vue')).toContain(':context="context"');
+  });
+
+  it('К13 / К6 (075 Т6): StandNews вычисляет yardBg по маршруту фикстуры (route=result или foot=home), а не по браузерному useRoute', () => {
+    // Ловит: мёртвое условие useRoute().path === '/result' на адресах стенда #/f/… и #/dev/frame/…
+    expect(standNewsUsesYardBg('yard', 'result')).toBe(true);
+    expect(standNewsUsesYardBg('yard', 'home', 'home')).toBe(true);
+    expect(standNewsUsesYardBg('yard', 'home', 'close')).toBe(false);
+    expect(standNewsUsesYardBg('yard')).toBe(false);
+    expect(standNewsUsesYardBg('stand', 'result', 'home')).toBe(false);
+    expect(standNewsUsesYardBg('museum', 'result', 'home')).toBe(false);
+    const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+    const standNews = src('src/screens/dev/StandNews.vue');
+    expect(standNews).toContain('standNewsUsesYardBg(');
+    expect(standNews).not.toContain('useRoute');
+    expect(src('src/screens/frame/FrameStand.vue')).toContain(':route="shellRoute"');
   });
 
   it('К10 длинное имя: клуб длиннее 20 знаков — шапка в две строки, заголовок без повтора имени; 20 знаков — обычная шапка', () => {

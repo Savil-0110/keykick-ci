@@ -393,19 +393,19 @@ export function createSession(deps: SessionDeps): Session {
       else readDevice();
       return done;
     },
-    async setSections(pid, sections, keep) {
-      const done = await moved.setSections(pid, sections, keep);
+    async setSections(pid, sections, keep, opts) {
+      const done = await moved.setSections(pid, sections, keep, opts);
       // Записан один игрок: вкладка, что им играет (или никем — просмотр), перечитывается; чужого игрока сеанс не трогает.
       if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
       return done;
     },
-    async updateSections(pid, sections) {
-      const done = await moved.updateSections(pid, sections);
+    async updateSections(pid, sections, opts) {
+      const done = await moved.updateSections(pid, sections, opts);
       if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
       return done;
     },
-    async rename(pid, name) {
-      const done = await moved.rename(pid, name);
+    async rename(pid, name, opts) {
+      const done = await moved.rename(pid, name, opts);
       if (done.ok && (player.value.kind === 'none' || player.value.pid === pid)) await reload();
       return done;
     },
@@ -436,6 +436,7 @@ export function createSession(deps: SessionDeps): Session {
       return done;
     },
     restore: (pid) => synced(binApi.restore(pid)),
+    dropOne: async (pid, typed) => synced(await binApi.dropOne(pid, typed)),
     empty: (typed) => synced(binApi.empty(typed)),
     async restart(pid, fallbackName) {
       const done = await binApi.restart(pid, fallbackName);

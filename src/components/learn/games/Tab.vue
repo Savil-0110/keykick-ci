@@ -165,7 +165,7 @@ const K = 562 / 1160;
         :label="p.n"
         :body="body"
         :trim="trim"
-        :ring="i === s.focus ? 'solid' : ''"
+        :ring="i === s.focus && i === s.target ? 'ready' : i === s.focus ? 'solid' : i === s.target ? 'target' : ''"
       />
     </g>
   </svg>

@@ -18,7 +18,7 @@ import SelectField from './SelectField.vue';
 const FIELD_COMPONENT: Record<ComponentField, Component> = { select: SelectField, match: MatchField, expr: ExprField };
 
 /** digits — выбор одного и галочки с цифрами-клавишами (Школа, 067-Р7); без него — буквы А, Б, В (пенальти, не трогаем). */
-const props = defineProps<{ answer: TaskAnswer; modelValue: AnswerInput; locked?: boolean; reveal?: boolean; digits?: boolean; autofocus?: boolean }>();
+const props = defineProps<{ answer: TaskAnswer; modelValue: AnswerInput; locked?: boolean | undefined; reveal?: boolean | undefined; digits?: boolean | undefined; autofocus?: boolean | undefined; floating?: boolean | undefined }>();
 const emit = defineEmits<{ 'update:modelValue': [AnswerInput] }>();
 const t = ru.paper;
 const root = ref<HTMLElement | null>(null);
@@ -173,6 +173,7 @@ const setWord = (e: Event): void => {
       :model-value="modelValue"
       :locked="locked"
       :reveal="reveal"
+      :floating="field === 'select' ? floating : undefined"
       @update:model-value="emit('update:modelValue', $event)"
     />
 

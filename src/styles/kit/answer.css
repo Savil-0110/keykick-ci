@@ -137,3 +137,22 @@
 .pf-opt.miss {
   border-style: dashed;
 }
+
+/* соединялка: расширение зоны захвата/наведения на +16 px наружу поверх соединительного кружка и его ореола (075-Р2) */
+.pf-match .pill.left::after,
+.pf-match .pill.right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 16px;
+}
+.pf-match .pill.left::after {
+  right: -16px;
+}
+.pf-match .pill.right::after {
+  left: -16px;
+}
+.pf-match .pill:disabled::after {
+  display: none;
+}

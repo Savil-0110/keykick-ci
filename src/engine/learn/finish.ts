@@ -36,25 +36,21 @@ export interface LearnView {
   rights: RightsCard | null;
 }
 
-/** Доля ставки по взятой медали забега (Момент 18, 13.12): Бронза ~40 %, Серебро ~70 %, Золото 100 %. */
-export const MEDAL_SHARE: Readonly<Record<Step, number>> = { 0: 0, 1: 0.4, 2: 0.7, 3: 1 };
-
-/** Сотые монеты с учётом медали забега. */
-export function medalRateHundredths(baseHundredths: number, step: Step): number {
-  return Math.round(baseHundredths * MEDAL_SHARE[step]);
-}
+/** Накопленная доля банка игры по ступени медали (075-Р3, Момент 8): Бронза 20 %, Серебро 50 %, Золото 100 %. */
+export const CUM_MEDAL_SHARE: Readonly<Record<Step, number>> = { 0: 0, 1: 0.2, 2: 0.5, 3: 1 };
 
 export function finishLearn(save: LearnSave, run: LearnRun, ctx: LearnCtx, moment: Moment = 'break'): { save: LearnSave; view: LearnView | null } {
   const step = stepOf(run);
   const def = GAMES.find((g) => g.id === run.game);
   if (step === null || def === undefined || run.ms === null || isPaid(save.wallet, run.id)) return { save, view: null };
   const prev = gameOf(save.learn, run.game);
-  const stepAll = Math.max(prev.step, step) as Step;
+  const prevStep = prev.step as Step;
+  const stepAll = Math.max(prevStep, step) as Step;
   const best = prev.best === null ? run.ms : Math.min(prev.best, run.ms);
 
-  // монеты: на «золоте» — 0; иначе ставка масштабируется по медали забега (40/70/100 %, минимум 1 ●), остаток копится в сотых
-  const paying = prev.step < 3;
-  const added = paying ? medalRateHundredths(rateHundredths(ctx.speeds, def.norm), step) : 0;
+  // монеты: строго за новые ступени медали (stepAll > prevStep) с доплатой разницы, накоплением rest и мин. 1 ●; повтор — 0 ●
+  const paying = stepAll > prevStep;
+  const added = paying ? Math.round(rateHundredths(ctx.speeds, def.norm) * (CUM_MEDAL_SHARE[stepAll] - CUM_MEDAL_SHARE[prevStep])) : 0;
   const total = (save.learn.rest ?? 0) + added;
   const rawCoins = paying ? Math.floor(total / 100) : 0;
   const coins = paying ? Math.max(1, rawCoins) : 0;

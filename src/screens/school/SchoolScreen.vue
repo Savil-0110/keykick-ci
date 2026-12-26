@@ -9,7 +9,7 @@ import { useRouter } from 'vue-router';
 import { fill } from '../../app/home/texts';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { blockText, matchPlayed, tourGate } from '../../app/school/gate';
-import { journalView, needsGrade } from '../../app/school/journal';
+import { journalScrollOf, journalView, needsGrade } from '../../app/school/journal';
 import KeyButton from '../../components/kit/KeyButton.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
 import { useStageWidth } from '../../components/home/useStageWidth';
@@ -18,7 +18,6 @@ import ScreenHead from '../../components/league/ScreenHead.vue';
 import MedalMark from '../../components/school/MedalMark.vue';
 import { emptyDay, type Day } from '../../engine/day/section';
 import { systemOpen } from '../../engine/home';
-import { plural } from '../../i18n/plural';
 import { ru } from '../../i18n/ru';
 import { emptySchool, type School } from '../../engine/school/section';
 import { setGrade } from '../../engine/school/level';
@@ -47,10 +46,8 @@ const ask = computed(() => needsGrade(school.value));
 const blocked = computed(() => blockText(session.status.value));
 /** Тур открывается после первого матча дня (ТЗ-6.1, Ш-З4) и только при записи сеанса — тем же путём, что и экран тура (`tourGate` по разделу `day`). */
 const open = computed(() => tourGate(session.status.value, matchPlayed(data<Day>('day', emptyDay()), today())).kind === 'open');
-/** Пустой журнал (Э3.13): десять строк и «ещё 2 тура ниже»; дальше — как есть, после сыгранных туров журнал листается. */
+/** С первого входа (`tours.length === 0`, Э3.13) таблица листается по всем 18 основным турам (075-Р2). */
 const shown = computed(() => view.value.rows.slice(0, view.value.shown));
-const below = computed(() => view.value.below);
-const belowText = computed(() => fill(t.below, { n: String(below.value), tours: plural(below.value, t.knower.tours) }));
 const kindName = (k: string): string => (k === 'repeat' ? t.repeat.row : (t.kinds[k] ?? k));
 const medalWord = (m: number): string => t.medal[m] ?? '';
 const medalColor = ['#566170', '#8a4a22', '#566170', '#8a6410'];
@@ -72,7 +69,6 @@ const showFoot = computed(() => view.value.due || blocked.value !== null || (sch
 const more = computed(() => view.value.done);
 const mainText = computed(() => (narrow.value ? (more.value ? t.mainNarrow : fill(t.pop.tour, { n: String(view.value.nowN) })) : fill(more.value ? t.mainMore : t.main, { n: String(view.value.nowN), kind: kindName(view.value.nowKind) })));
 const mainSub = computed(() => (!open.value ? ru.home.afterMatch : narrow.value ? `${kindName(view.value.nowKind)} · ${ru.kit.enter}` : ru.kit.enter));
-const aheadText = computed(() => fill(t.ahead, { n: String(view.value.ahead), kinds: plural(view.value.ahead, t.kindsWords) }));
 
 const scroller = ref<HTMLElement | null>(null);
 // кадр стенда (только в разработке): над какой строкой стоит карточка; в игре поставщика нет
@@ -99,9 +95,11 @@ const tail = ref(0);
 function toNow(): void {
   const e = scroller.value;
   if (e === null || (school.value?.tours.length ?? 0) === 0) return;
+  const nowIdx = shown.value.findIndex((r) => r.type === 'now');
+  if (nowIdx < 0) return;
   const max = e.scrollHeight - e.clientHeight - tail.value;
-  const target = Math.ceil(max / ROW_H) * ROW_H;
-  tail.value = Math.max(0, target - max);
+  const { target, tail: nextTail } = journalScrollOf(nowIdx, e.clientHeight, max, ROW_H);
+  tail.value = nextTail;
   void nextTick(() => {
     e.scrollTop = target;
     standPop(); // карточка стенда считает верх строки уже по докрученной таблице
@@ -236,16 +234,10 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
           </span>
         </div>
         <div
-          v-if="below > 0"
-          class="more first"
-        >
-          {{ belowText }}
-        </div>
-        <div
-          v-else-if="view.ahead > 0"
+          v-if="view.ahead > 0"
           class="more"
         >
-          {{ aheadText }}
+          {{ t.ahead }}
         </div>
       </div>
     </div>
@@ -306,7 +298,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       :open="view.tactics.open"
       :can-go-base="canGoBase"
       @close="showTactics = false"
-      @go-base="showTactics = false; router.push('/base')"
+      @go-base="showTactics = false; router.push('/base/mini')"
     />
   </main>
 </template>
@@ -339,7 +331,6 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
 .end .tac-chip { padding: 2px 8px; border: 1px solid var(--paper-border); border-radius: 999px; background: #fff; font: inherit; font-size: 11px; font-weight: 800; color: #2b4c8c; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
 .end .tac-chip:hover { background: #eef4ff; border-color: #2b4c8c; }
 .end .tac-chip:focus-visible { outline: 2px solid var(--paper-focus); outline-offset: 1px; }
-.more.first { height: 24px; line-height: 24px; }
 .more { height: 30px; line-height: 30px; padding-left: 56px; color: #6b6b76; font-size: 14px; }
 .pop-l { right: calc(var(--stage-inset, 0px) + 16px); width: 217px; box-sizing: border-box; }
 .pop-l.tail::after { left: -10px; top: 40px; bottom: auto; margin-left: 0; border: 10px solid transparent; border-left: 0; border-right-color: rgb(31 33 82); }

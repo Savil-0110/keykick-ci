@@ -5,7 +5,7 @@ import { clockAt, finishMini, freezeClock, freshClock, GOAL_PAUSE_MS, holdRatio,
 import { blockedTargets, guardKey, openTargets, shotChance, startMini, stepMini, teamSize, type MiniState } from '../../src/engine/base/games/mini';
 import { baseDef, type Base } from '../../src/engine/base/section';
 import { schoolDef, type Tour } from '../../src/engine/school/section';
-import { at, layoutOf, LEFT_GK, RIGHT_GK, SPOTS, WING_SPOTS, ZONE } from '../../src/screens/mini/miniGeo';
+import { at, layoutOf, LEFT_GK, RIGHT_GK, SPOTS, WING_SPOTS, ZONE } from '../../src/components/mini/miniGeo';
 
 describe('Т21 · Мини-футбол на экране (app/base/mini)', () => {
   const state = (o: Partial<MiniState> = {}): MiniState => ({ ...startMini({ keys: ['а', 'о', 'л'], cur: 6 }, 3), ...o });

@@ -2,18 +2,22 @@
  * Журнал «Школы» (067 Т14, кадры Э3.08–14): чистые функции без Vue — строки журнала, часть эмблемы, «Знаток», вопрос класса.
  * Экран только показывает; что в какой строке и когда спрашивать класс — решает этот файл (тест — tests/school/tour.test.ts).
  */
+import { TACTIC_IDS, tacticTour } from '../../engine/base/games/mini';
+import { rivalBodyOf } from '../../engine/club/rival';
+import { rivalOf } from '../../engine/cup/teams';
 import type { Day } from '../../engine/day/section';
+import type { HomeInput } from '../../engine/home';
+import { stadiumView } from '../../engine/home/stadium';
 import { tacticForTour } from '../../engine/school/finish';
 import { EMBLEM_FULL, EXPERT_AT, emblemN, medalTours, partOf } from '../../engine/school/medal';
 import { KINDS, REPEAT_KIND, kindOf, lastNumbered, repeatDue, repeatStep, waitingKind } from '../../engine/school/order';
 import type { School, Tour } from '../../engine/school/section';
+import { wornOf } from '../base/play';
 
 /** Туры, за которые даётся тактика мини-футбола (ТЗ-6.6). */
 export const TACTIC_TOURS: readonly number[] = [4, 8, 12, 16];
-/** Журнал показывает не меньше стольких строк (кадры Э3.08, Э3.09: до тура 12). */
-const MIN_ROWS = 12;
-/** Пустой журнал (Э3.13) показывает столько строк, остальные — «ещё N» (067-Р176). */
-const SHOWN_FIRST = 10;
+/** Журнал сразу показывает все 18 основных туров (9 видов × 2 тура, 075-Р2). */
+const MIN_ROWS = 18;
 
 export interface JournalRow {
   type: 'tour' | 'repeat' | 'now' | 'next';
@@ -41,9 +45,9 @@ export interface JournalView {
   emblem: number;
   /** Эмблема собрана (067-Р177): «Ещё тур» вместо «Тур N», заголовок «Эмблема собрана». */
   done: boolean;
-  /** Сколько строк `rows` показано сверху; пустой журнал — 10 из 12 (067-Р176). */
+  /** Сколько строк `rows` показано (все строки без обрезки пустого журнала, 075-Р2). */
   shown: number;
-  /** «Ещё N» ниже показанных строк (067-Р178). */
+  /** Скрытых строк ниже нет (`0`, 075-Р2). */
   below: number;
   parts: { kind: string; on: boolean }[];
   tactics: { n: number; of: number; open: string[] };
@@ -84,6 +88,46 @@ export const schoolExtras = (school: School, day: Pick<Day, 'today' | 'todayN'>,
   emblemN: emblemN(school.emblem),
   tourWaits: tourWaits(school, day, today, done),
 });
+
+/** Прокрутка журнала к строке «сейчас» (Э3.09–14, 075-Р2): активный тур и две строки за ним в окне, верх окна — на границе строки. */
+export function journalScrollOf(nowIdx: number, clientH: number, maxScroll: number, rowH: number): { target: number; tail: number } {
+  if (nowIdx <= 0 || clientH <= 0 || rowH <= 0) return { target: 0, tail: 0 };
+  const need = Math.max(0, (nowIdx + 3) * rowH - clientH);
+  const target = Math.ceil(need / rowH) * rowH;
+  return { target, tail: Math.max(0, target - Math.max(0, maxScroll)) };
+}
+
+/** Данные окна всех 4 тактик мини-футбола в «Школе» (адаптация Э4.50, 075-Р2): поле ступени ребёнка, цвета формы клуба и соперника, статусы туров 4/8/12/16. */
+export interface TacticModalCard {
+  id: string;
+  tour: number;
+  open: boolean;
+}
+export interface TacticModalView {
+  built: number;
+  gold: boolean;
+  ours: string;
+  trim: string | undefined;
+  rival: string;
+  cards: TacticModalCard[];
+}
+export function tacticModalView(
+  open: readonly string[],
+  sections: Parameters<typeof wornOf>[0],
+  input: HomeInput | null,
+): TacticModalView {
+  const stadium = input ? stadiumView(input) : null;
+  const worn = wornOf(sections);
+  const rival = rivalBodyOf(rivalOf(input?.cur ?? 1), worn.kit);
+  return {
+    built: stadium?.built ?? 0,
+    gold: stadium?.golds.includes(1) ?? false,
+    ours: worn.kit.body,
+    trim: worn.kit.trim,
+    rival,
+    cards: TACTIC_IDS.map((id) => ({ id, tour: tacticTour(id), open: open.includes(id) })),
+  };
+}
 
 export function journalView(school: School): JournalView {
   const numbered = school.tours.filter((t) => t.kind !== REPEAT_KIND);
@@ -126,7 +170,6 @@ export function journalView(school: School): JournalView {
   for (let n = nowN + 1; n <= lastShown; n++) rows.push(blank('next', n));
   const medals = medalTours(school);
   const at = EXPERT_AT;
-  const shown = school.tours.length === 0 ? Math.min(SHOWN_FIRST, rows.length) : rows.length;
   const openTactics = numbered
     .filter((t) => t.medal >= 1)
     .map((t) => tacticForTour(t.n))
@@ -137,8 +180,8 @@ export function journalView(school: School): JournalView {
   return {
     rows,
     done: emblemN(school.emblem) >= EMBLEM_FULL,
-    shown,
-    below: rows.length - shown,
+    shown: rows.length,
+    below: 0,
     ahead: KINDS.filter((k) => k.from > lastShown).length,
     emblem: emblemN(school.emblem),
     parts: KINDS.map((k, i) => ({ kind: k.id, on: (school.emblem & (1 << i)) !== 0 })),

@@ -6,6 +6,7 @@
 import { currentLesson } from '../home/input';
 import { lessonOrder } from '../packs/usePack';
 import { useSession } from '../save/session';
+import { loadTasks } from '../school/tasksBank';
 import type { CourseProgress } from '../../engine/course/reconcile';
 import type { Shop } from '../../engine/shop/section';
 import { wornBootsOf } from '../../engine/album/locker';
@@ -78,18 +79,20 @@ async function ctxNow(): Promise<ArtCtx> {
 }
 
 /**
- * Прогрев чанка `MatchScreen.vue` и графики матча (Момент 20, 074 Т8):
- * в простое на `#/home`, `#/map`, `#/cup` при не-слабой сети (`!isWeak`), и немедленно (`immediate: true`) на старте автобуса.
+ * Прогрев чанка `MatchScreen.vue`, графики матча и (при `tasks: true`) ленивого банка `tasks-*.js` (074 Т8, 075 Т4):
+ * на холодном `#/home` `loadTasks()` не вызывается; на `PickCard`, в езде автобуса и при входе в матч — `tasks: true`.
  */
-export function preloadMatch(opts: { immediate?: boolean } = {}): Promise<void> {
+export function preloadMatch(opts: { immediate?: boolean; tasks?: boolean } = {}): Promise<void> {
   const immediate = opts.immediate === true;
+  const withTasks = opts.tasks === true;
   if (!immediate && env.weak()) return Promise.resolve();
   const run = async (): Promise<void> => {
     const chunk = warmMatchChunk();
+    const tasksReq = withTasks ? loadTasks() : null;
     const ctx = await ctxNow();
     const plan = planOf('match', ctx);
     if (!env.weak()) preloader.enter({ now: [], near: plan.now });
-    await chunk;
+    await Promise.all([chunk, tasksReq]);
   };
   if (immediate) return run();
   return new Promise((resolve) => {

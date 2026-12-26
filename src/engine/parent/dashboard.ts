@@ -21,14 +21,46 @@ import { progressFacts } from './progress';
 import { timeSummary } from './time';
 import { courseOf, minutesOf, totalMinutes } from './view';
 
+export const PARENT_SCOPES = ['player', 'shared'] as const;
+export type ParentScope = (typeof PARENT_SCOPES)[number] | 'probe';
+
 export const PARENT_TABS = ['stats', 'level', 'saves', 'danger'] as const;
-export type ParentTab = (typeof PARENT_TABS)[number] | 'probe';
+export type ParentPlayerTab = (typeof PARENT_TABS)[number];
+export type ParentTab = ParentPlayerTab | 'probe';
 
 /** Разбор под-вкладки `?tab=…`: по умолчанию `stats`, `probe` разрешена только вне релиза (`allowProbe`). */
 export function parseParentTab(raw: unknown, allowProbe = false): ParentTab {
   if (raw === 'level' || raw === 'saves' || raw === 'danger' || raw === 'stats') return raw;
   if (raw === 'probe' && allowProbe) return 'probe';
   return 'stats';
+}
+
+/**
+ * Разбор масштаба (`Игрок и его клуб` ↔ `Общие: все клубы и браузер` + `🛠 Стенд /next/`, 075-Р5):
+ * при `playersCount === 0` автоматически открывает `shared`; `?tab=probe` и `?scope=probe` под `allowProbe` открывают `probe`.
+ */
+export function resolveParentMode(input: {
+  scope?: unknown;
+  tab?: unknown;
+  playersCount: number;
+  allowProbe?: boolean;
+}): { scope: ParentScope; tab: ParentPlayerTab } {
+  const allowProbe = input.allowProbe ?? false;
+  const parsedTab = parseParentTab(input.tab, allowProbe);
+  if (allowProbe && (input.scope === 'probe' || parsedTab === 'probe')) {
+    return { scope: 'probe', tab: 'stats' };
+  }
+  const tab: ParentPlayerTab = parsedTab === 'probe' ? 'stats' : parsedTab;
+  if (input.playersCount <= 0) return { scope: 'shared', tab };
+  const scope: ParentScope = input.scope === 'shared' ? 'shared' : 'player';
+  return { scope, tab };
+}
+
+/** Выбирает активного здорового игрока в полосе карточек `#/parent`: битый или чужой `tabPid` не оставляет пустую вкладку. */
+export function resolveActivePid(players: readonly { pid: string }[], cur: string, tabPid: string | undefined): string {
+  if (players.some((e) => e.pid === cur)) return cur;
+  if (tabPid !== undefined && players.some((e) => e.pid === tabPid)) return tabPid;
+  return players[0]?.pid ?? '';
 }
 
 export interface LessonStatRow {

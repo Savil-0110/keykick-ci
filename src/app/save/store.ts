@@ -361,6 +361,21 @@ export function createStore(opts: StoreOptions): Store {
       return { ok: true };
     },
 
+    dropTrash(pid) {
+      if (!validPid(pid)) return { ok: false, err: 'absent' };
+      if (busy.has(pid)) return { ok: false, err: 'busy' };
+      const key = trashKey(pid);
+      const got = kv.read(key);
+      if (!got.ok) return got;
+      if (!kv.remove(key).ok) return { ok: false, err: 'denied' };
+      const live = kv.read(playerKey(pid));
+      if (!live.ok && live.err === 'absent') {
+        copies.drop(pid);
+        quar.drop(pid);
+      }
+      return { ok: true };
+    },
+
     emptyTrash() {
       const listed = kv.keys(`${p}trash.`);
       if (!listed.ok) return listed;

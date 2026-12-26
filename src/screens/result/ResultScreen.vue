@@ -9,6 +9,8 @@ import { useRouter } from 'vue-router';
 import { takeFinished, takeMeta, type FinishedMeta } from '../../app/match/handoff';
 import { rivalName } from '../../app/home/texts';
 import { setFestival } from '../../app/home/celebrate';
+import { useHead } from '../../app/head/useHead';
+import { baseOf } from '../../app/home/scene';
 import { useHomeInput } from '../../app/home/useHomeInput';
 import { cardOf, type ResultGo } from '../../app/result/card';
 import { chainNext, chainSave, READY_STEPS, schoolOpenOf, setChainTarget } from '../../app/result/chain';
@@ -18,6 +20,7 @@ import { useNewsView } from '../../app/story/useNewsView';
 import DayStrip from '../../components/day/DayStrip.vue';
 import Warmup from '../../components/day/Warmup.vue';
 import NewsWindow from '../../components/story/NewsWindow.vue';
+import { homeNewsContext } from '../../components/story/news';
 import { emptyStory, markVideosShown, storyDef, type Story } from '../../engine/story';
 import ResultCard from '../../components/result/ResultCard.vue';
 import CupAward from '../../components/cup/CupAward.vue';
@@ -92,6 +95,9 @@ const clubName = computed(() => club.value.name || ru.home.defaultClub);
 const starsAll = computed(() => Object.values(input.value?.stars ?? {}).reduce((a, b) => a + b, 0));
 const worn = computed(() => wornLook(data<Album>(albumDef.name, albumDef.empty()), club.value.kit, starsAll.value));
 const news = useNewsView(() => (day.paper.value === null ? null : { n: day.paper.value }));
+const headData = useHead(input);
+const newsContext = computed(() => homeNewsContext(input.value?.cur ?? 1));
+const newsYardBg = computed(() => (newsContext.value === 'yard' ? `${import.meta.env.BASE_URL}${baseOf(headData.value?.view.stadium.built ?? 0)}` : undefined));
 const baseCard = computed(() => (view === null ? null : cardOf(view, { half1: props.frame?.half1 })));
 /** Невскрытый пак ждёт после матча (Момент 9): главная кнопка итога явно зовёт «Открыть пак · Enter». */
 const hasPendingPack = computed(() => {
@@ -366,6 +372,8 @@ onUnmounted(() => {
       :view="news.view"
       :color="news.color"
       back="home"
+      :context="newsContext"
+      :yard-bg="newsYardBg"
       foot="home"
       :more-label="moreAct.label"
       :static-motion="frame !== undefined || cupFrame !== undefined"

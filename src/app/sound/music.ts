@@ -17,7 +17,14 @@ export const BACKGROUND_FILES = {
 } as const;
 
 type MakeAudio = (file: string) => AudioLike | undefined;
-const browserAudio: MakeAudio = (file) => new globalThis.Audio(`${import.meta.env.BASE_URL}art/music/${file}`);
+export type DeferAudio = (run: () => void) => () => void;
+
+const browserAudio: MakeAudio = (file) => {
+  const audio = new globalThis.Audio();
+  audio.preload = 'none';
+  audio.src = `${import.meta.env.BASE_URL}art/music/${file}`;
+  return audio;
+};
 
 interface Channel {
   file: string;
@@ -49,18 +56,26 @@ export function notifyStandsSurge(): void {
 
 const TICK_MS = 60;
 
-/** Фоновый проигрыватель на своих настройках, фабрике Audio и часах (тест подставляет все три). */
+/** Фоновый проигрыватель на своих настройках, фабрике Audio, часах и опциональной отсрочке `.ogg` после старта экрана. */
 export function createBackground(
   settings: () => SoundSettings,
   make: MakeAudio = browserAudio,
   now: () => number = () => Date.now(),
+  defer?: DeferAudio,
 ) {
   let unlocked = false;
+  let inUnlock = false;
   let scene: BackgroundScene = 'off';
   let music: Channel | undefined;
   let stands: Channel | undefined;
   let duck: DuckState = initialDuck();
   let timer: ReturnType<typeof globalThis.setInterval> | undefined;
+  let cancelDefer: (() => void) | undefined;
+
+  function clearDefer(): void {
+    cancelDefer?.();
+    cancelDefer = undefined;
+  }
 
   function stopTimer(): void {
     if (timer === undefined) return;
@@ -68,14 +83,21 @@ export function createBackground(
     timer = undefined;
   }
 
-  function applyChannel(current: Channel | undefined, file: string, vol: number, loop: boolean): Channel | undefined {
+  function applyChannel(
+    current: Channel | undefined,
+    file: string,
+    vol: number,
+    loop: boolean,
+    allowDefer: boolean,
+  ): { channel: Channel | undefined; needsDefer: boolean } {
     if (vol === 0 || !unlocked) {
       if (current?.playing) current.audio.pause();
       if (current) current.playing = false;
-      return current;
+      return { channel: current, needsDefer: false };
     }
     if (current?.file !== file) {
       if (current?.playing) current.audio.pause();
+      if (allowDefer) return { channel: undefined, needsDefer: true };
       try {
         const audio = make(file);
         current = audio === undefined ? undefined : { file, audio, playing: false };
@@ -83,7 +105,7 @@ export function createBackground(
         current = undefined;
       }
     }
-    if (!current) return undefined;
+    if (!current) return { channel: undefined, needsDefer: false };
     current.audio.volume = vol;
     current.audio.loop = loop;
     if (!current.playing) {
@@ -96,22 +118,32 @@ export function createBackground(
         current.playing = false;
       }
     }
-    return current;
+    return { channel: current, needsDefer: false };
   }
 
-  function apply(): void {
+  function apply(allowDefer: boolean = defer !== undefined && !inUnlock): void {
     const s = settings();
     const track = scene === 'menu' || scene === 'break' || scene === 'victory' ? BACKGROUND_FILES[scene] : '';
-    music = applyChannel(music, track, track === '' ? 0 : levelOf(s, 'music'), scene !== 'victory');
+    const mRes = applyChannel(music, track, track === '' ? 0 : levelOf(s, 'music'), scene !== 'victory', allowDefer);
+    music = mRes.channel;
     const standsVol = scene === 'match' ? standsVolume(s, duck.gain) : 0;
-    stands = applyChannel(stands, BACKGROUND_FILES.stands, standsVol, true);
+    const sRes = applyChannel(stands, BACKGROUND_FILES.stands, standsVol, true, allowDefer);
+    stands = sRes.channel;
     if (scene !== 'match' || standsVol === 0 || !unlocked) stopTimer();
+    if (mRes.needsDefer || sRes.needsDefer) {
+      cancelDefer ??= defer?.(() => {
+        cancelDefer = undefined;
+        apply(false);
+      });
+    } else {
+      clearDefer();
+    }
   }
 
   function tick(): void {
     const t = now();
     duck = stepDuck(duck, t);
-    apply();
+    apply(cancelDefer !== undefined);
     if (scene !== 'match' || !duckBusy(duck, t)) stopTimer();
   }
 
@@ -130,13 +162,24 @@ export function createBackground(
       scene = next;
       apply();
     },
+    /** Уже получен первый жест ребёнка (разрешение браузера на звук). */
+    get unlocked(): boolean {
+      return unlocked;
+    },
     /** Первый жест ребёнка: браузер разрешает запуск; вызывать прямо из обработчика pointerdown/keydown. */
     unlock(): void {
+      if (unlocked) return;
       unlocked = true;
-      apply();
+      clearDefer();
+      inUnlock = true;
+      try {
+        apply(false);
+      } finally {
+        inUnlock = false;
+      }
     },
     /** Перечитать настройки после действия меню или изменения другой вкладки. */
-    refresh: apply,
+    refresh: () => apply(),
     /** Сигнал активного набора строки: плавно уводит трибуны к ~12 %. */
     duckTyping(): void {
       if (scene !== 'match') return;
@@ -157,7 +200,8 @@ export function createBackground(
       scene = 'off';
       duck = initialDuck();
       stopTimer();
-      apply();
+      clearDefer();
+      apply(false);
     },
   };
 }

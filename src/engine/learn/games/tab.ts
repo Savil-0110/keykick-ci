@@ -24,23 +24,76 @@ export interface TabState extends Playing {
 
 export type TabInput = 'tab' | 'shiftTab' | 'enter' | 'click';
 
-/** Детерминированный план смещений для `total` пасов: ≥ 2 прямых (+1/+2) и ≥ 2 обратных (-1/-2) вперемешку. */
-function buildDeltas(total: number, rnd: () => number): number[] {
-  const short = (): number => 1 + randomInt(rnd, 2);
-  const plan: number[] = [short(), short(), -short(), -short()];
-  while (plan.length < total) plan.push((randomInt(rnd, 2) === 0 ? 1 : -1) * short());
-  return shuffle(rnd, plan.slice(0, total));
-}
+const STEPS = [1, 2, -1, -2] as const;
 
 function shiftIndex(n: number, focus: number, delta: number): number {
   return (((focus + delta) % n) + n) % n;
+}
+
+function isValidDeltas(plan: readonly number[], players: number): boolean {
+  const minDir = plan.length >= 4 ? 2 : 1;
+  let pos = 0;
+  let neg = 0;
+  let cur = 0;
+  const visited = new Set<number>([0]);
+  const targets = new Set<number>();
+  for (let i = 0; i < plan.length; i++) {
+    const d = plan[i]!;
+    if (i > 0 && d === -plan[i - 1]!) return false;
+    if (d > 0) pos++;
+    else neg++;
+    cur = shiftIndex(players, cur, d);
+    visited.add(cur);
+    targets.add(cur);
+  }
+  return pos >= minDir && neg >= minDir && visited.size >= Math.min(players, 5) && targets.size >= Math.min(plan.length, players - 1);
+}
+
+/** Детерминированный конструктивный фолбэк без пинг-понга с обходом ≥ 5 защитников и ≥ 2 Tab / Shift+Tab. */
+function constructDeltas(total: number, players: number, offset: number): number[] {
+  const minDir = total >= 4 ? 2 : 1;
+  const ordered = STEPS.map((_, i) => STEPS[(i + offset) % STEPS.length]!);
+  const path: number[] = [];
+  const dfs = (cur: number, pos: number, neg: number, targets: ReadonlySet<number>): boolean => {
+    if (path.length === total) return pos >= minDir && neg >= minDir;
+    const rem = total - path.length;
+    if (pos + rem < minDir || neg + rem < minDir) return false;
+    const prev = path.length > 0 ? path[path.length - 1]! : 0;
+    for (const d of ordered) {
+      if (d === -prev) continue;
+      const next = shiftIndex(players, cur, d);
+      if (targets.size < players - 1 && targets.has(next)) continue;
+      path.push(d);
+      const nextTargets = new Set(targets);
+      nextTargets.add(next);
+      if (dfs(next, pos + (d > 0 ? 1 : 0), neg + (d < 0 ? 1 : 0), nextTargets)) return true;
+      path.pop();
+    }
+    return false;
+  };
+  if (dfs(0, 0, 0, new Set())) return path;
+  return [2, -1, 2, 2, -1].slice(0, total);
+}
+
+/** Детерминированный план смещений для `total` пасов без пинг-понга: ≥ 2 Tab, ≥ 2 Shift+Tab и ≥ 5 разных защитников. */
+function buildDeltas(total: number, players: number, rnd: () => number): number[] {
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const plan: number[] = [];
+    for (let k = 0; k < total; k++) {
+      const prev = k > 0 ? plan[k - 1]! : 0;
+      const opts = STEPS.filter((d) => d !== -prev);
+      plan.push(opts[randomInt(rnd, opts.length)]!);
+    }
+    if (isValidDeltas(plan, players)) return plan;
+  }
+  return constructDeltas(total, players, randomInt(rnd, STEPS.length));
 }
 
 export function startTab(seed: number): TabState {
   const rnd = createRandom(seed);
   const { players, numberMax, passes: total } = cfg.play.tab;
   const numbers = shuffle(rnd, Array.from({ length: numberMax - 1 }, (_, i) => i + 2)).slice(0, players);
-  const deltas = buildDeltas(total, rnd);
+  const deltas = buildDeltas(total, players, rnd);
   return { numbers, focus: 0, target: shiftIndex(players, 0, deltas[0] ?? 1), deltas, passes: 0, seed, misses: 0, done: false };
 }
 

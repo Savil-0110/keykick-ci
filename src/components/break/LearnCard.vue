@@ -54,9 +54,13 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
       class="plus"
     >{{ ru.learn.end.record }} {{ mmss(end.best) }}</b>
     <b
-      v-else
+      v-else-if="end.coins > 0"
       class="plus"
     >{{ coinsWord }} <CoinIcon /></b>
+    <span
+      v-else
+      class="plus same"
+    >{{ ru.learn.end.sameTier }}</span>
   </div>
   <button
     v-else-if="card"
@@ -110,7 +114,7 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
           <b>{{ t.zero }}</b><span>{{ t.onlyRecord }}</span>
         </template>
         <template v-else>
-          <b>+{{ card.stake }} <CoinIcon /></b><span>{{ ru.learn.end.perGame }}</span>
+          <b>{{ ru.learn.end.upTo.replace('{n}', String(card.stake)) }} <CoinIcon /></b><span>{{ ru.learn.end.forMedals }}</span>
         </template>
       </span>
     </span>
@@ -141,4 +145,5 @@ const coinsWord = computed(() => `+${props.end?.coins ?? 0} ${plural(props.end?.
 .rtxt b { font-size: 19px; }
 .rtxt span { font-size: 14px; color: var(--text-muted); }
 .plus { display: inline-flex; align-items: center; gap: 6px; font-size: 21px; font-weight: 800; white-space: nowrap; }
+.plus.same { font-size: 16px; font-weight: 700; color: var(--text-muted); }
 </style>

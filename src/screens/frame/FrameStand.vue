@@ -206,6 +206,7 @@ watch(() => `${String(route.params.code ?? '')}|${String(route.params.id ?? '')}
     <StandNews
       v-if="newsOpen && view && storyStand"
       :story="storyStand"
+      :route="shellRoute"
     />
     <StandComic
       v-if="comicOpen && view && storyStand"

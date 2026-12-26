@@ -112,6 +112,8 @@ export function lastFile(exported: unknown, today: string): LastFile {
 export interface ChangeRow {
   pid: string;
   name: string;
+  /** Название клуба для различения тёзок в таблице «Что изменится» (`''` — новый клуб без названия); у уникальных имён `undefined`. */
+  club?: string;
   kind: 'new' | 'clash' | 'here';
   mine: Fact[] | null;
   theirs: Fact[];
@@ -119,16 +121,38 @@ export interface ChangeRow {
   binned?: true;
 }
 
+const foldedName = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
 export function changeRows(plan: ImportPlan, here: readonly Envelope[], order: readonly string[], binned: ReadonlySet<string> = new Set()): ChangeRow[] {
   if (plan.kind !== 'ok') return [];
-  const rows: ChangeRow[] = plan.clash.map((c) => {
+  const raw: { row: ChangeRow; club: string }[] = [];
+  for (const c of plan.clash) {
     const mine = here.find((e) => e.pid === c.pid);
-    return { pid: c.pid, name: c.file.name, kind: 'clash', mine: mine ? restoreFacts(mine, order) : null, theirs: restoreFacts(c.file, order) };
-  });
-  const added = plan.add.map((e): ChangeRow => ({ pid: e.pid, name: e.name, kind: 'new', mine: [], theirs: restoreFacts(e, order), ...(binned.has(e.pid) ? { binned: true as const } : {}) }));
+    raw.push({
+      row: { pid: c.pid, name: c.file.name, kind: 'clash', mine: mine ? restoreFacts(mine, order) : null, theirs: restoreFacts(c.file, order) },
+      club: playerSubtitle(mine ?? c.file, order).club,
+    });
+  }
+  for (const e of plan.add) {
+    raw.push({
+      row: { pid: e.pid, name: e.name, kind: 'new', mine: [], theirs: restoreFacts(e, order), ...(binned.has(e.pid) ? { binned: true as const } : {}) },
+      club: playerSubtitle(e, order).club,
+    });
+  }
   const inFile = new Set([...plan.clash.map((c) => c.pid), ...plan.add.map((e) => e.pid)]);
-  const only = here.filter((e) => !inFile.has(e.pid)).map((e): ChangeRow => ({ pid: e.pid, name: e.name, kind: 'here', mine: restoreFacts(e, order), theirs: [] }));
-  return [...rows, ...added, ...only];
+  for (const e of here) {
+    if (inFile.has(e.pid)) continue;
+    raw.push({
+      row: { pid: e.pid, name: e.name, kind: 'here', mine: restoreFacts(e, order), theirs: [] },
+      club: playerSubtitle(e, order).club,
+    });
+  }
+  const counts = new Map<string, number>();
+  for (const { row } of raw) {
+    const k = foldedName(row.name);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return raw.map(({ row, club }) => ((counts.get(foldedName(row.name)) ?? 0) > 1 ? { ...row, club } : row));
 }
 
 /** Выбор по умолчанию — «оставить на компьютере»: пока родитель не решил иное, ничего не перезаписывается (063-Р56). */

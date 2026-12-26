@@ -113,4 +113,20 @@ describe('догрузка и браузер', () => {
     expect(loadMatch).toHaveBeenCalledTimes(1);
     expect(idleSpy).not.toHaveBeenCalled();
   });
+
+  it('К4 (075 Т4): preloadMatch без tasks не тянет банк задач на холодном старте, а с tasks: true прогревает loadTasks()', async () => {
+    // Ловит: вызов loadTasks() из холодного preloadMatch() на Доме (возврат чанка tasks-*.js в старт #/home) или отсутствие прогрева на PickCard.
+    const loadTasksSpy = vi.fn(() => Promise.resolve([]));
+    vi.doMock('../../src/app/school/tasksBank', () => ({ loadTasks: loadTasksSpy }));
+    const { preloadMatch, registerMatchLoader } = await import('../../src/app/preload/browser');
+    registerMatchLoader(() => Promise.resolve({ default: {} }));
+
+    await preloadMatch();
+    await flush();
+    expect(loadTasksSpy).not.toHaveBeenCalled();
+
+    await preloadMatch({ immediate: true, tasks: true });
+    expect(loadTasksSpy).toHaveBeenCalledTimes(1);
+    vi.doUnmock('../../src/app/school/tasksBank');
+  });
 });

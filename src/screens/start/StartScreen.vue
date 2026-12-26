@@ -126,7 +126,7 @@ async function finish(): Promise<void> {
     const prevName = session.player.value.env.name;
     const nextName = playerNameOf(draft, prevName || ru.start.club.defaultPlayer);
     if (nextName !== prevName) {
-      const renamed = await session.transfer.rename(pid, nextName);
+      const renamed = await session.transfer.rename(pid, nextName, { backup: false });
       if (!renamed.ok) {
         error.value = ru.start.fail.other;
         busy.value = false;

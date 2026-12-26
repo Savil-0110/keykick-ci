@@ -33,6 +33,7 @@ const kindText = computed(() => {
   return a.kind === 'fraction' && a.mixed ? t.kind.mixed : t.kind[a.kind];
 });
 const locked = computed(() => props.verdict != null);
+const floatingSelect = computed(() => props.task.answer.kind === 'select');
 const textAutoFocus = computed(() => props.autofocus === true && !locked.value && (props.task.answer.kind === 'integer' || props.task.answer.kind === 'text' || props.task.answer.kind === 'fraction' || props.task.answer.kind === 'fields' || props.task.answer.kind === 'expr'));
 /** Строка клавиш под листом: по виду ответа — общая `keysOf`. */
 const keysText = computed(() => keysOf(props.task.answer.kind, props.digits === true));
@@ -42,6 +43,10 @@ const scroller = ref<HTMLElement | null>(null);
 const nextBtn = ref<HTMLButtonElement | null>(null);
 const more = ref(false);
 function measure(): void {
+  if (floatingSelect.value) {
+    more.value = false;
+    return;
+  }
   const e = scroller.value;
   more.value = e !== null && e.scrollHeight - e.clientHeight - e.scrollTop > 4;
 }
@@ -78,6 +83,7 @@ watch(() => props.verdict, (v) => {
       <div
         ref="scroller"
         class="body"
+        :class="{ floating: floatingSelect }"
         tabindex="-1"
         @scroll="measure"
       >
@@ -100,6 +106,7 @@ watch(() => props.verdict, (v) => {
           :reveal="locked"
           :digits="digits"
           :autofocus="textAutoFocus"
+          :floating="floatingSelect"
           @update:model-value="emit('update:input', $event)"
         />
       </div>
@@ -168,6 +175,7 @@ watch(() => props.verdict, (v) => {
 .paper { display: flex; flex-direction: column; left: 50%; margin-left: -380px; width: 760px; top: 136px; max-height: 476px; padding-bottom: 12px; }
 .scroll { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 6px; border-top: 1px solid #ecebf2; border-bottom: 1px solid #ecebf2; display: flex; }
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 6px 10px 0; scrollbar-width: thin; }
+.body.floating { overflow: visible; }
 .row { display: flex; gap: 22px; align-items: flex-start; }
 .q { flex: 1; margin: 0 0 8px; font-size: 18px; white-space: pre-line; }
 .fig { flex: none; width: 180px; height: 126px; object-fit: contain; }

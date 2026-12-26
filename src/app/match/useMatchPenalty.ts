@@ -4,7 +4,7 @@
 import { ref, type Ref, type ShallowRef } from 'vue';
 import type { AnswerInput } from '../../engine/school/answers';
 import { parseTasks, pickPenaltyTask, type Task } from '../../engine/school/tasks';
-import { fallbackGeneratedTask, tasks } from '../school/tasks';
+import { fallbackGeneratedTask, loadTasks, peekTasks } from '../school/tasksBank';
 import type { FrameMatch } from './frame';
 import { framePenalty, openPenalty, skipPenalty, submitPenalty, typeInto, type PenaltyFlow } from './penaltyFlow';
 import { feed, hold, isWhistle, release, type Run } from './run';
@@ -58,7 +58,7 @@ export function useMatchPenalty(deps: {
 
   function openFrame(show: NonNullable<FrameMatch['show']>): void {
     const raw = show.task;
-    const task: Task | undefined = typeof raw === 'string' ? tasks.find((x) => x.id === raw) : parseTasks([raw])[0];
+    const task: Task | undefined = typeof raw === 'string' ? peekTasks().find((x) => x.id === raw) : parseTasks([raw])[0];
     if (task === undefined) throw new Error(`frame: no task ${typeof raw === 'string' ? raw : 'inline'}`);
     flow.value = framePenalty(task, show);
   }
@@ -68,7 +68,9 @@ export function useMatchPenalty(deps: {
     scoredTaskId = undefined;
     const pid = deps.pid?.() ?? '';
     const letters = deps.letters?.();
-    const task = pickPenaltyTask(tasks, seed, deps.lessonNo.value, {
+    const bank = peekTasks();
+    if (bank.length === 0) void loadTasks();
+    const task = pickPenaltyTask(bank, seed, deps.lessonNo.value, {
       grade: deps.grade?.() ?? null,
       solved: deps.solved?.() ?? [],
       ...(letters === undefined ? {} : { letters }),

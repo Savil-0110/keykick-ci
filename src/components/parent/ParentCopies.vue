@@ -11,8 +11,14 @@ import type { CopyGroup } from './types';
 
 export type { CopyGroup };
 
-const props = defineProps<{ group: CopyGroup; busy?: boolean }>();
+const props = defineProps<{
+  group: CopyGroup;
+  busy?: boolean;
+  saveOneNote?: '' | 'saved' | 'fail';
+  copiesNote?: string;
+}>();
 const emit = defineEmits<{
+  saveOne: [];
   file: [pid: string, slot: 1 | 2 | 3];
   restore: [pid: string, slot: 1 | 2 | 3];
   drop: [pid: string, slot: 1 | 2 | 3];
@@ -50,13 +56,43 @@ function confirmClear(): void {
 </script>
 
 <template>
+  <section class="pa-blk">
+    <h2>{{ ru.parent.file.oneTitle }} {{ group.name }}</h2>
+    <p class="pa-hint">
+      {{ ru.parent.file.oneLead }}
+    </p>
+    <div class="pa-row">
+      <KeyButton
+        md
+        primary
+        data-file="save-one"
+        @click="emit('saveOne')"
+      >
+        {{ ru.parent.file.saveOne }} {{ group.name }}
+      </KeyButton>
+    </div>
+    <p
+      v-if="saveOneNote"
+      class="pa-note"
+      role="status"
+    >
+      {{ saveOneNote === 'saved' ? ru.system.again.saved : ru.parent.file.saveFail }}
+    </p>
+  </section>
+
   <section
     id="pa-copies"
     ref="root"
     class="pa-blk"
     @keydown.esc="asking = ''"
   >
-    <h2>{{ t.title }}: {{ group.name }}</h2>
+    <h2>
+      {{ t.title }}: {{ group.name }}
+      <small
+        v-if="group.sub"
+        class="pa-copy-sub"
+      >{{ group.sub }}</small>
+    </h2>
     <p class="pa-hint">
       {{ t.lead }}
     </p>
@@ -73,36 +109,42 @@ function confirmClear(): void {
             v-for="c in group.copies"
             :key="c.slot"
           >
-            <span>{{ t.slot }} {{ c.slot }}</span>
-            <em v-if="c.state === 'ok'">{{ c.name }} · {{ t.rev }} {{ c.rev }}<template v-if="c.app"> · {{ ru.start.lost.version }} {{ c.app }}</template></em>
-            <em v-else>{{ c.state === 'broken' ? ru.parent.players.stuck.tail : t.states[c.state] }}</em>
-            <template v-if="c.state === 'ok'">
-              <KeyButton
-                md
-                quiet
-                :state="busy ? 'off' : undefined"
-                @click="emit('file', group.pid, c.slot)"
-              >
-                {{ t.saveFile }}
-              </KeyButton>
-              <KeyButton
-                md
-                quiet
-                :state="busy ? 'off' : undefined"
-                @click="ask('restore', c.slot)"
-              >
-                {{ t.restore }}
-              </KeyButton>
-            </template>
-            <KeyButton
-              md
-              quiet
-              :state="busy ? 'off' : undefined"
-              :data-copy-drop="c.slot"
-              @click="ask('drop', c.slot)"
-            >
-              {{ ru.parent.players.confirm }}
-            </KeyButton>
+            <div class="pa-copy-row">
+              <span class="pa-copy-slot">{{ t.slot }} {{ c.slot }}</span>
+              <em v-if="c.state === 'ok'">
+                <template v-if="c.name && c.name !== group.name">{{ t.prevName }} {{ c.name }} · </template><template v-else-if="c.name">{{ c.name }} · </template>{{ t.rev }} {{ c.rev }}<template v-if="c.app"> · {{ ru.start.lost.version }} {{ c.app }}</template>
+              </em>
+              <em v-else>{{ c.state === 'broken' ? ru.parent.players.stuck.tail : t.states[c.state] }}</em>
+              <div class="pa-copy-acts">
+                <template v-if="c.state === 'ok'">
+                  <KeyButton
+                    md
+                    quiet
+                    :state="busy ? 'off' : undefined"
+                    @click="emit('file', group.pid, c.slot)"
+                  >
+                    {{ t.saveFile }}
+                  </KeyButton>
+                  <KeyButton
+                    md
+                    quiet
+                    :state="busy ? 'off' : undefined"
+                    @click="ask('restore', c.slot)"
+                  >
+                    {{ t.restore }}
+                  </KeyButton>
+                </template>
+                <KeyButton
+                  md
+                  quiet
+                  :state="busy ? 'off' : undefined"
+                  :data-copy-drop="c.slot"
+                  @click="ask('drop', c.slot)"
+                >
+                  {{ ru.parent.players.confirm }}
+                </KeyButton>
+              </div>
+            </div>
             <div
               v-if="asking === key('restore', c.slot)"
               class="pa-flow"
@@ -201,5 +243,12 @@ function confirmClear(): void {
         </KeyButton>
       </div>
     </div>
+    <p
+      v-if="copiesNote"
+      class="pa-note"
+      role="status"
+    >
+      {{ copiesNote }}
+    </p>
   </section>
 </template>

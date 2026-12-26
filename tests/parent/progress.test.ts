@@ -517,35 +517,40 @@ describe('К13 (071-Т65-Р1/Р7): запись со страницы родит
     expect(progressFacts(bAfter, ORDER).coins).toBe(777);
   });
 
-  it('К13 (073 Т7 / 074-Р7) экран родителя: копии выбранного игрока на saves, общая очистка при >1 в Опасной зоне и разведённые кнопки файла', () => {
-    // Ловит: ParentCopies показывает всех игроков, нет подтверждения удаления, общая очистка видна при 1 игроке или нет кнопки файла одного игрока.
+  it('К13 / К5 (075-Р5) экран родителя: разделение по масштабу «Игрок и его клуб» ↔ «Общие: все клубы и браузер»', () => {
+    // Ловит: смешение личных и общих блоков, дубль «Очистить копии» в личной Опасной зоне или отсутствие ParentStuck в шапке.
     const screen = readFileSync(new URL('../../src/screens/parent/ParentScreen.vue', import.meta.url), 'utf8');
+    const shared = readFileSync(new URL('../../src/screens/parent/ParentShared.vue', import.meta.url), 'utf8');
     const danger = readFileSync(new URL('../../src/components/parent/ParentDanger.vue', import.meta.url), 'utf8');
     const copies = readFileSync(new URL('../../src/components/parent/ParentCopies.vue', import.meta.url), 'utf8');
     const file = readFileSync(new URL('../../src/screens/parent/ParentFile.vue', import.meta.url), 'utf8');
 
-    // ParentCopies стоит на вкладке saves и получает только currentCopyGroup
+    // Верхний переключатель масштаба, ParentStuck в верхней шапке и одноколоночная вкладка saves с кнопкой файла одного игрока
+    expect(screen).toContain(':data-scope="item.id"');
+    expect(screen).toContain(':rows="headerStuckRows"');
     expect(screen).toContain('<ParentCopies');
     expect(screen).toContain(':group="currentCopyGroup"');
-    expect(screen).toContain('@drop="ops.copyDrop"');
 
-    // Общая очистка вынесена в ParentDanger («Опасная зона») и показывается только при playersWithCopies > 1
-    expect(danger).toContain('v-if="playersWithCopies > 1"');
-    expect(danger).toContain('data-copies="clear-all"');
+    // Личная «Опасная зона» не дублирует очистку копий; общая очистка копий и корзина живут в ParentShared
+    expect(danger).not.toContain('data-copies=');
+    expect(shared).toContain('data-copies="clear-all"');
+    expect(shared).toContain('<ParentBin');
+    expect(shared).toContain('<ParentBreak');
+    expect(shared).toContain('<ParentProtect');
 
-    // В ParentCopies заголовок с именем игрока, кнопка «Удалить» со встроенным подтверждением (без window.confirm) и адресная очистка
-    expect(copies).toContain('<h2>{{ t.title }}: {{ group.name }}</h2>');
+    // В ParentCopies есть выгрузка одного игрока, подпись клуба, подтверждение удаления (без window.confirm) и единственная адресная очистка
+    expect(copies).toContain('data-file="save-one"');
+    expect(copies).toContain('group.name');
+    expect(copies).toContain('group.sub');
     expect(copies).toContain('data-copy-drop');
-    expect(copies).toContain('t.dropAsk');
     expect(copies).toContain('role="alertdialog"');
     expect(copies).not.toContain('window.confirm');
-    expect(copies).toContain('{{ t.clear }}: {{ group.name }}');
+    expect(copies).toContain('data-copies="clear"');
     expect(copies).toContain("emit('clear', props.group.pid)");
 
-    // В ParentFile разведены «Сохранить все клубы» и «Сохранить игрока: <Имя>» при числе игроков > 1
+    // В ParentFile только общий файл всех клубов и загрузка с показом клуба у тёзок
     expect(file).toContain('p.file.saveAll');
-    expect(file).toContain('p.file.saveOne');
-    expect(file).toContain('v-if="(playersCount ?? 0) > 1 && playerPid && playerName"');
-    expect(file).toContain('saveOnePlayerFile');
+    expect(file).not.toContain('saveOnePlayerFile');
+    expect(file).toContain('r.club');
   });
 });

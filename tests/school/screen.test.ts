@@ -1,6 +1,7 @@
 /**
  * Школа, экран журнала и сеанс тура (спека 067 Т14, критерий К2): чистые функции `app/school/` — журнал, сеанс тура, «Реванш».
  */
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { emptyStadium } from '../../src/engine/home/section';
 import type { Purse } from '../../src/engine/rewards/cash';
@@ -22,7 +23,7 @@ import { trainerGame, trainersDone, waitingKind } from '../../src/engine/school/
 import { trainerPath } from '../../src/app/school/tour';
 import { blockText, matchPlayed, saveFail, tourGate } from '../../src/app/school/gate';
 import { tasks as bankTasks } from '../../src/app/school/tasks';
-import { journalView, needsGrade, schoolExtras, tourWaits } from '../../src/app/school/journal';
+import { journalScrollOf, journalView, needsGrade, schoolExtras, tacticModalView, tourWaits } from '../../src/app/school/journal';
 import { canRetake, coachHint, finishRun, journalFixRun, nextRun, openRun, startFix, submitFix, submitRun, typeInto } from '../../src/app/school/tour';
 
 const num = (i: number): Task => ({ id: `t-n-${i}`, no: i, text: `Сколько будет ${i}?`, answer: { kind: 'integer', value: i }, solution: `Это ${i}.`, verified: true, level: 1 });
@@ -65,11 +66,12 @@ describe('К2 Школа: экран журнала и сеанс тура (067 
     expect(schoolExtras({ ...s, emblem: 0b111 }, day, today, [])).toEqual({ emblemN: 3, tourWaits: true });
   });
 
-  it('К2 Э3.13, Э3.09: журнал пуст — «сейчас» тур 1, дальше строки до 12; тактики и «Знаток» считаются по записям', () => {
+  it('К2 Э3.13, Э3.09: журнал пуст — «сейчас» тур 1, дальше строки до 18 со всеми 4 тактиками; тактики и «Знаток» считаются по записям', () => {
     const v = journalView(emptySchool());
-    expect(v.rows.map((r) => r.type)).toEqual(['now', ...Array<string>(11).fill('next')]);
+    expect(v.rows.map((r) => r.type)).toEqual(['now', ...Array<string>(17).fill('next')]);
     expect(v.rows[0]).toMatchObject({ n: 1, kind: 'number' });
-    expect(v).toMatchObject({ emblem: 0, tactics: { n: 0, of: 4 }, expert: { left: 15, pct: 0, done: false }, ahead: 4 });
+    expect(v.rows.filter((r) => r.tacticId !== null).map((r) => [r.n, r.tacticId])).toEqual([[4, 'wing'], [8, 'press'], [12, 'short'], [16, 'counter']]);
+    expect(v).toMatchObject({ emblem: 0, tactics: { n: 0, of: 4 }, expert: { left: 15, pct: 0, done: false }, ahead: 1 });
     const tours = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ ...entry(n, kindOf(n).id, n === 5 ? 0 : n === 4 || n === 8 ? 3 : 1), ...(n === 5 ? { miss: ['t-a'] } : {}) }));
     const mid = journalView({ ...emptySchool(), tours, emblem: 0b1111 });
     expect(mid.tactics.n).toBe(2);
@@ -309,15 +311,66 @@ describe('К2 Школа: показ реплики тренера по флаг
   });
 });
 
-describe('К2 Школа: журнал — готовая эмблема и десять строк пустого журнала (067-Р176–Р178)', () => {
-  // Ловит: «собрана», число показанных строк и «ещё N» считает Vue, а не journalView
-  it('К2: пустой журнал — 10 из 12 строк и «ещё 2»; сыгранный — все строки, «ещё» нет; done — по полной маске', () => {
+describe('К2 Школа: журнал — готовая эмблема, все 18 туров пустого журнала и прокрутка к активному туру (075-Р2)', () => {
+  // Ловит: обрезка пустого журнала до 10/12 строк или прыжок скролла вниз мимо активного тура на Э3.09–10
+  it('К2 (075 Т2): пустой журнал — все 18 строк без обрезки (below = 0, ahead = 1); с тура 17 ahead = 0; done — по полной маске', () => {
     const v = journalView(emptySchool());
-    expect([v.shown, v.below, v.done]).toEqual([10, 2, false]);
+    expect([v.rows.length, v.shown, v.below, v.ahead, v.done]).toEqual([18, 18, 0, 1, false]);
     const some = journalView({ ...emptySchool(), tours: [entry(1, 'number')] });
-    expect([some.shown, some.below]).toEqual([some.rows.length, 0]);
+    expect([some.rows.length, some.shown, some.below, some.ahead]).toEqual([18, 18, 0, 1]);
+    const at17 = journalView({ ...emptySchool(), tours: Array.from({ length: 16 }, (_, i) => entry(i + 1, kindOf(i + 1).id)) });
+    expect([at17.nowN, at17.ahead]).toEqual([17, 0]);
     expect(journalView({ ...emptySchool(), emblem: (1 << v.parts.length) - 1 }).done).toBe(true);
     expect(journalView({ ...emptySchool(), emblem: (1 << v.parts.length) - 2 }).done).toBe(false);
+  });
+
+  it('К2 (075 Т2): journalScrollOf держит .tr.now и 2 строки за ним в окне на Э3.13, Э3.09–10, Э3.11/14 и Э3.12', () => {
+    expect(journalScrollOf(0, 424, 326, 40)).toEqual({ target: 0, tail: 0 });
+    expect(journalScrollOf(1, 492, 298, 40)).toEqual({ target: 0, tail: 0 });
+    expect(journalScrollOf(10, 492, 298, 40)).toEqual({ target: 40, tail: 0 }); // Э3.09–10: сверху тур 2, тур 10 в кадре
+    expect(journalScrollOf(15, 424, 406, 40)).toEqual({ target: 320, tail: 0 }); // Э3.11/14: сверху тур 8, тур 14 в кадре
+    expect(journalScrollOf(35, 492, 1028, 40)).toEqual({ target: 1040, tail: 12 }); // Э3.12: докрутка до целой строки с хвостом 12 px
+  });
+
+  it('К2 (075 Т2): окно тактик Э4.50 — 4 карточки в ряд с турами 4/8/12/16, схемами TacticScheme из components/mini и цветами/ступенью клуба', () => {
+    const empty = tacticModalView(['wing', 'short'], undefined, null);
+    expect(empty.cards).toEqual([
+      { id: 'wing', tour: 4, open: true },
+      { id: 'press', tour: 8, open: false },
+      { id: 'short', tour: 12, open: true },
+      { id: 'counter', tour: 16, open: false },
+    ]);
+    expect(empty.built).toBe(0);
+    expect(empty.gold).toBe(false);
+    expect(empty.ours).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(empty.rival).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(empty.rival).not.toBe(empty.ours);
+    const customClub = { club: { data: { name: 'Молния', kit: { pattern: 'plain', body: '#1e5fd8', sleeves: '#1e5fd8', trim: '#ffffff' } } } } as never;
+    const withHome = tacticModalView(['wing'], customClub, {
+      cur: 12,
+      day: 4,
+      matchesToday: 1,
+      played: 11,
+      stars: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i + 1, 3])),
+      best: 80,
+      coins: 500,
+      fans: 40,
+      bought: ['gate', 'bench', 'fence', 'stands'],
+      friendly: false,
+      round: null,
+      end: false,
+      region: false,
+      pause5: false,
+      extras: { emblemN: 4 },
+    });
+    expect(withHome.built).toBeGreaterThanOrEqual(3);
+    expect(withHome.gold).toBe(true);
+    expect(withHome.ours).toBe('#1e5fd8');
+    expect(withHome.trim).toBe('#ffffff');
+    const modalSrc = readFileSync('src/screens/school/TacticsModal.vue', 'utf8');
+    expect(modalSrc).toContain('../../components/mini/TacticScheme.vue');
+    expect(modalSrc).not.toContain('../mini/');
+    expect(modalSrc).toContain('useHomeInput');
   });
 });
 

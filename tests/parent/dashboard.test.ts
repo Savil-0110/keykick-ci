@@ -8,11 +8,16 @@ import { describe, expect, it } from 'vitest';
 import { createSession } from '../../src/app/save/session';
 import { SECTIONS } from '../../src/app/save/sections';
 import { newDevice } from '../../src/app/save/store';
+import type { CourseProgress } from '../../src/engine/course/reconcile';
 import { emptyMatch, presetOf, presetRules, starCeiling, STRICT_PRESETS } from '../../src/engine/match';
-import { parseParentTab, skillDashboard } from '../../src/engine/parent/dashboard';
+import { parseParentTab, resolveActivePid, resolveParentMode, skillDashboard } from '../../src/engine/parent/dashboard';
+import { changeRows } from '../../src/engine/parent/progress';
 import { presetStep, stepRule } from '../../src/engine/parent/view';
 import { createPlayer, writePlayer } from '../../src/engine/save/envelope';
+import type { ImportPlan } from '../../src/engine/save/import';
 import { useParentOps } from '../../src/screens/parent/actions';
+import { resolveStandMode } from '../../src/screens/parent/stand';
+import { findMultilineOrClippedButtons, findWrappedButtonRows } from '../e2e/helpers/overlap';
 import { setup } from '../fixtures/storageKit';
 
 const kid = (pid: string, name: string, patch: Record<string, unknown> = {}) => writePlayer(createPlayer({ pid, name }, SECTIONS), patch);
@@ -169,5 +174,154 @@ describe('К6 (074 Т6): 4 под-вкладки, дашборд навыка, 4
     // Ловит: разрастание ParentScreen.vue выше потолка 250 строк.
     const lines = readFileSync(new URL('../../src/screens/parent/ParentScreen.vue', import.meta.url), 'utf8').split('\n').length;
     expect(lines).toBeLessThan(250);
+  });
+
+  it('К5 (075 Т5) защита c1…c3 (backup: false): rule, grade, add с классом и rename не засоряют копии, а lesson и restart пишут копию', async () => {
+    // Ловит: спам в кольцо резервных копий c1…c3 при мелких правках профиля или пропажу копии перед откатом урока / «Начать заново».
+    const s = setup({});
+    const store = s.open(SECTIONS);
+    const a = kid('p-a', 'Саша', {
+      'course:ru': { current: 'ru.yard.fj', lessons: { 'ru.yard.ao': { stars: 3, best: 120, tries: 1, done: '2026-12-10' } }, archive: {}, leaguesDone: {} },
+      wallet: { coins: 75, rest: 0, paid: [] },
+    });
+    expect(store.savePlayer('p-a', a, null)).toEqual({ ok: true });
+    expect(store.saveDevice({ ...newDevice(), rev: 1, players: [{ pid: 'p-a', order: 0 }] }, null)).toEqual({ ok: true });
+    const session = createSession({ store, defs: SECTIONS, newPid: () => 'p-b' });
+    await session.init({ look: true });
+    const ops = useParentOps(session, () => {});
+
+    // Мелкие недеструктивные правки со страницы родителя и переименование при старте клуба (StartScreen.vue)
+    await ops.rule('p-a', { goalMax: 2, concedeMin: 6, custom: false, preset: 'soft' });
+    await ops.grade('p-a', 4);
+    await ops.rename('p-a', 'Александр');
+    await session.transfer.rename('p-a', 'Саша', { backup: false });
+    await ops.add('Миша', 2);
+
+    expect(session.transfer.copies('p-a')).toEqual({ ok: true, value: [] });
+    expect(session.transfer.copies('p-b')).toEqual({ ok: true, value: [] });
+
+    // Деструктивные замены (постановка/откат урока и «Начать заново») обязаны писать копию в c1…c3 по умолчанию
+    const curCourse = session.transfer.here().players.find((e) => e.pid === 'p-a')!.sections['course:ru']!.data as CourseProgress;
+    await ops.lesson('p-a', 'course:ru', curCourse, 'ru.yard.ao', ORDER);
+    const copiesAfterLesson = session.transfer.copies('p-a');
+    expect(copiesAfterLesson.ok && copiesAfterLesson.value).toHaveLength(1);
+
+    await ops.restart('p-a', 'Саша');
+    const copiesAfterRestart = session.transfer.copies('p-a');
+    expect(copiesAfterRestart.ok && copiesAfterRestart.value).toHaveLength(2);
+  });
+
+  it('К5 (075 Т5) масштаб #/parent: автооткрытие Общих при 0 игроков, пресеты stand.ts и клуб у тёзок в «Что изменится»', () => {
+    // Ловит: пустые личные вкладки при 0 игроков, слом ?tab=probe, неверный масштаб кадров Э6 и неразличимых тёзок при импорте файла.
+    expect(resolveParentMode({ playersCount: 0 })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveParentMode({ scope: 'player', playersCount: 0 })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveParentMode({ playersCount: 2 })).toEqual({ scope: 'player', tab: 'stats' });
+    expect(resolveParentMode({ scope: 'shared', tab: 'level', playersCount: 2 })).toEqual({ scope: 'shared', tab: 'level' });
+    expect(resolveParentMode({ tab: 'saves', playersCount: 1 })).toEqual({ scope: 'player', tab: 'saves' });
+    expect(resolveParentMode({ tab: 'probe', playersCount: 2, allowProbe: true })).toEqual({ scope: 'probe', tab: 'stats' });
+    expect(resolveParentMode({ scope: 'probe', playersCount: 0, allowProbe: true })).toEqual({ scope: 'probe', tab: 'stats' });
+    expect(resolveParentMode({ tab: 'probe', playersCount: 2, allowProbe: false })).toEqual({ scope: 'player', tab: 'stats' });
+
+    // Пресеты стенда Э6
+    expect(resolveStandMode({})).toEqual({ scope: 'player', tab: 'stats' });
+    expect(resolveStandMode({ section: 'level' })).toEqual({ scope: 'player', tab: 'level' });
+    expect(resolveStandMode({ section: 'danger', step: 'ask' })).toEqual({ scope: 'player', tab: 'danger' });
+    expect(resolveStandMode({ fileText: '{"kind":"keykick-club"}' })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveStandMode({ section: 'danger', step: 'clear' })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveStandMode({ section: 'danger', step: 'back' })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveStandMode({ section: 'danger', scroll: 'players' }, { hasBinned: true })).toEqual({ scope: 'shared', tab: 'stats' });
+    expect(resolveStandMode({ section: 'probe' })).toEqual({ scope: 'probe', tab: 'stats' });
+
+    // Тёзки в таблице «Что изменится»: у двух «Саша» добавляется клуб, у уникального «Миша» — нет
+    const s1 = kid('p-1', 'Саша', { club: { name: 'Фрегат', city: 'Тверь', kit: { body: 0, sleeve: 0, trim: 0, pattern: 0 } } });
+    const s2 = kid('p-2', '  саша ', { club: { name: 'Вымпел', city: 'Тверь', kit: { body: 0, sleeve: 0, trim: 0, pattern: 0 } } });
+    const m1 = kid('p-3', 'Миша', { club: { name: 'Двор-7', city: 'Тверь', kit: { body: 0, sleeve: 0, trim: 0, pattern: 0 } } });
+    const plan: ImportPlan = {
+      kind: 'ok',
+      add: [s2],
+      clash: [{ pid: 'p-1', mine: { name: 'Саша', lesson: null, stars: null, coins: null }, theirs: { name: 'Саша', lesson: null, stars: null, coins: null }, file: s1 }],
+      overLimit: false,
+      file: { app: '2.0.0', made: '2026-12-25T10:00:00.000Z' },
+    };
+    const rows = changeRows(plan, [s1, m1], ORDER);
+    expect(rows.find((r) => r.pid === 'p-1')?.club).toBe('Фрегат');
+    expect(rows.find((r) => r.pid === 'p-2')?.club).toBe('Вымпел');
+    expect(rows.find((r) => r.pid === 'p-3')?.club).toBeUndefined();
+  });
+
+  it('К5 (075 Т5) однострочность кнопок «Файл и копии игрока» на 1920 (1046 px) и 1024 (940 px)', () => {
+    // Ловит: двухколоночное сжатие копий, перенос группы [Сохранить файлом] [Восстановить] [Удалить] на 2-ю строку или отсутствие white-space: nowrap.
+    const copiesVue = readFileSync(new URL('../../src/components/parent/ParentCopies.vue', import.meta.url), 'utf8');
+    const blocksCss = readFileSync(new URL('../../src/components/parent/blocks.css', import.meta.url), 'utf8');
+    const screenVue = readFileSync(new URL('../../src/screens/parent/ParentScreen.vue', import.meta.url), 'utf8');
+
+    // Вкладка saves одноколоночная (без .pa-cols), в ParentCopies есть group.sub, прежнее имя и .pa-copy-row / .pa-copy-acts с nowrap
+    expect(copiesVue).toContain('group.sub');
+    expect(copiesVue).toContain('t.prevName');
+    expect(copiesVue).toContain('class="pa-copy-row"');
+    expect(copiesVue).toContain('class="pa-copy-acts"');
+    expect(blocksCss).toMatch(/\.pa-copy-row\s*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(blocksCss).toMatch(/\.pa-copy-acts\s*\{[^}]*white-space:\s*nowrap/);
+    expect(screenVue).toContain("import { ProbeBlock } from '../probe/lazy'");
+
+    // Геометрическая проверка строки копии на 1920 (ширина 1046 px) и 1024 (ширина 940 px) через findWrappedButtonRows
+    for (const rowWidth of [1046, 940]) {
+      const btnWidths = [164, 134, 96] as const;
+      const gap = 8;
+      const totalBtns = btnWidths[0] + btnWidths[1] + btnWidths[2] + gap * 2;
+      const actsLeft = rowWidth - totalBtns;
+      const labelRight = actsLeft - 12;
+      expect(labelRight).toBeGreaterThan(360);
+      const buttons = [
+        { id: 'Сохранить файлом', left: actsLeft, top: 8, right: actsLeft + btnWidths[0], bottom: 52, width: btnWidths[0], height: 44 },
+        { id: 'Восстановить', left: actsLeft + btnWidths[0] + gap, top: 8, right: actsLeft + btnWidths[0] + gap + btnWidths[1], bottom: 52, width: btnWidths[1], height: 44 },
+        { id: 'Удалить', left: rowWidth - btnWidths[2], top: 8, right: rowWidth, bottom: 52, width: btnWidths[2], height: 44 },
+      ];
+      const labels = [
+        { id: 'Копия 1', left: 0, top: 21, right: 62, bottom: 39, width: 62, height: 18 },
+        { id: 'прежнее имя: Александр · запись 12', left: 74, top: 21, right: labelRight, bottom: 39, width: labelRight - 74, height: 18 },
+      ];
+      expect(findWrappedButtonRows([{ rowId: `#pa-copies li (${rowWidth}px)`, buttons, labels }])).toEqual([]);
+      expect(findMultilineOrClippedButtons(buttons.map((b) => ({ id: b.id, lineTops: [b.top + 13], overflowX: 0 })))).toEqual([]);
+    }
+  });
+
+  it('К5 (075 Т5 ревью) выбор активного игрока при битом tabPid и изоляция заметок rename / add / restart при смене игрока', async () => {
+    // Ловит: пустую личную вкладку при битом session.tabPid и утечку заметок между «Переименовать», «Добавить игрока» и «Начать заново».
+    const healthy = [{ pid: 'p1' }, { pid: 'p3' }];
+    expect(resolveActivePid(healthy, 'p3', 'p1')).toBe('p3');
+    expect(resolveActivePid(healthy, '', 'p2')).toBe('p1'); // p2 битый (нет в healthy) — берём первого здорового p1
+    expect(resolveActivePid(healthy, 'p9', 'p3')).toBe('p3');
+    expect(resolveActivePid([], '', 'p2')).toBe('');
+
+    const s = setup({});
+    const store = s.open(SECTIONS);
+    expect(store.savePlayer('p-a', kid('p-a', 'Саша'), null)).toEqual({ ok: true });
+    expect(store.saveDevice({ ...newDevice(), rev: 1, players: [{ pid: 'p-a', order: 0 }] }, null)).toEqual({ ok: true });
+    const session = createSession({ store, defs: SECTIONS, newPid: () => 'p-b' });
+    await session.init({ look: true });
+    const ops = useParentOps(session, () => {});
+
+    await ops.add('Миша', 2);
+    expect(ops.notes.add).not.toBe('');
+    expect(ops.notes.rename).toBe('');
+    expect(ops.notes.restart).toBe('');
+
+    await ops.rename('p-a', 'Александр');
+    expect(ops.notes.rename).not.toBe('');
+    expect(ops.notes.restart).toBe('');
+
+    await ops.restart('p-a', 'Александр');
+    expect(ops.notes.restart).not.toBe('');
+    expect(ops.notes.rename).not.toBe('');
+
+    ops.clearPlayerNotes();
+    expect(ops.notes.rename).toBe('');
+    expect(ops.notes.restart).toBe('');
+    expect(ops.notes.lesson).toBe('');
+    expect(ops.notes.grade).toBe('');
+    expect(ops.notes.rule).toBe('');
+    expect(ops.notes.copies).toBe('');
+    expect(ops.notes.add).not.toBe(''); // общая заметка «Общих» не сбрасывается при смене выбранного игрока
   });
 });
