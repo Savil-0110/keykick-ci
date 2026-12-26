@@ -20,6 +20,7 @@ async function openFrame(page: Page, frame: CoverageFrame): Promise<{ root: Loca
   const root = page.locator(`[data-frame="${frame.id}"]`);
   await expect(root).toBeVisible({ timeout: 10_000 });
   await expect(root).toHaveText(/\S/u, { timeout: 10_000 });
+  await expect(page.locator('.match > .msg')).toHaveCount(0, { timeout: 10_000 });
   const scope = page.locator(frame.area);
   await expect(scope).toBeVisible();
   await expect(page.locator('.frame-stand__note')).toHaveCount(0);
