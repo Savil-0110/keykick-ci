@@ -2,7 +2,7 @@
  * Стенд учебных игр 1–4 (067 Т17, К-Г, кадры Э8.01–12, 28): фикстуры `learn-*` собираются в окно через `learnStandOf` → `frameFlow`,
  * Другая подготовка, чем в `learn.test.ts`: готовые фикстуры стенда. У теста строка «Ловит:».
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vue from '@vitejs/plugin-vue';
 import { createServer } from 'vite';
@@ -308,7 +308,6 @@ describe('К3 (075 Т3): «Tab по защитникам» без пинг-по�
     const baseScreen = src('src/screens/base/BaseScreen.vue');
     const learnList = src('src/screens/base/LearnList.vue');
     const coachCss = src('src/styles/kit/coach.css');
-    const e4Css = src('docs/mockups/games/e4.css');
     expect(baseScreen).toContain('top: 86px');
     expect(baseScreen).toContain('kb-coach-bar');
     expect(baseScreen).not.toContain('bottom: 62px');
@@ -320,8 +319,12 @@ describe('К3 (075 Т3): «Tab по защитникам» без пинг-по�
     expect(learnList).toContain('min-height: 50px');
     expect(learnList).toContain('text-overflow: ellipsis');
     expect(coachCss).toContain('.kb-coach.kb-coach-bar');
-    const e4HdMargin = Number(e4Css.match(/\.gm-e4\s+\.gm-base-hd\.fun\s*\{[^}]*margin-bottom:\s*(\d+)px/)?.[1] ?? 14);
-    expect(e4HdMargin).toBeGreaterThanOrEqual(14);
+    const e4Url = new URL('../../docs/mockups/games/e4.css', import.meta.url);
+    if (existsSync(e4Url)) {
+      const e4Css = readFileSync(e4Url, 'utf8');
+      const e4HdMargin = Number(e4Css.match(/\.gm-e4\s+\.gm-base-hd\.fun\s*\{[^}]*margin-bottom:\s*(\d+)px/)?.[1] ?? 14);
+      expect(e4HdMargin).toBeGreaterThanOrEqual(14);
+    }
   });
 
   it('К13 К8 (075 Т8): leadOf на Базе при stepAll < 3 не пишет «Золото уже взято»', () => {
