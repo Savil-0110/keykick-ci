@@ -494,7 +494,7 @@ for (const area of ['map', 'path', 'museum'] as const) {
     if (baseURL === undefined) throw new Error('baseURL не задан')
     const id = area === 'map' ? 'map.day1' : area === 'path' ? 'path-states.day-l1' : 'museum.17'
     const root = area === 'map' ? '.mapscreen' : area === 'path' ? '.path' : '.museum'
-    const sceneSelector = area === 'museum' ? `${root} .stagebox` : `${root} .bg`
+    const sceneSelector = area === 'museum' ? `${root} > .stagebox` : `${root} .bg`
     for (const dpr of [1, 2]) {
       const context = await browser.newContext({ baseURL, viewport: FRAME_SIZES[0]!, deviceScaleFactor: dpr })
       const page = await context.newPage()
@@ -521,7 +521,7 @@ for (const area of ['map', 'path', 'museum'] as const) {
         } else if (area === 'path') {
           await expectInsideScene(scene, [head, page.locator('.path .gocard'), page.locator('.path .hint'), page.locator('.path .scale'), page.locator('.levels .own').first()])
         } else {
-          await expectInsideScene(scene, [head, page.locator('.museum .papers'), page.locator('.museum .stadium'), page.locator('.museum .tv')])
+          await expectInsideScene(scene, [head, page.locator('.museum .papers'), page.locator('.museum .stadium-card'), page.locator('.museum .tv')])
         }
       }
 
