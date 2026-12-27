@@ -173,10 +173,10 @@ const thumbTip = computed(() => {
 .thumb-bar { position: absolute; left: 16px; right: 16px; top: 494px; height: 42px; box-sizing: border-box; z-index: 4; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 13px; background: #1a1c45; border: 3px solid #d8dbe6; box-shadow: 0 8px 18px #0006; }
 .space-key { flex-shrink: 0; height: 24px; padding: 0 10px; border-radius: 8px; display: inline-grid; place-items: center; background: #fff; color: #0d0e22; font-weight: 900; font-size: 12px; cursor: help; }
 .tname { font-size: 13px; font-weight: 800; white-space: nowrap; }
-.tbar { flex: 1 1 80px; min-width: 56px; max-width: 240px; margin: 0; }
 .tnext { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
 .rank { font-style: normal; font-weight: 900; text-transform: uppercase; border-radius: 9px; background: #d8dbe6; color: #0d0e22; padding: 2px 12px; font-size: 14px; }
 .bar { align-self: stretch; height: 8px; margin: 5px 4px 2px; border-radius: 5px; background: #22265b; overflow: hidden; }
+.bar.tbar { flex: 1 1 80px; min-width: 56px; max-width: 240px; align-self: center; margin: 0; }
 .bar u { display: block; height: 100%; background: #7fdca2; }
 .now { font-size: 13px; font-weight: 800; white-space: nowrap; }
 .kept { color: #7fdca2; font-size: 11px; white-space: nowrap; }
