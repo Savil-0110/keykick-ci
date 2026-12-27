@@ -9,6 +9,7 @@ import KeyButton from '../../components/kit/KeyButton.vue';
 import KitChip from '../../components/kit/KitChip.vue';
 import KitTag from '../../components/kit/KitTag.vue';
 import StarText from '../../components/kit/StarText.vue';
+import type { KitDeco } from '../../engine/club/paint';
 import type { ClubKit } from '../../engine/club/section';
 import { ru } from '../../i18n/ru';
 
@@ -31,6 +32,10 @@ const props = defineProps<{
   focus: boolean;
   /** «Рассмотреть» есть: форма собрана и в списке просмотра. */
   canView: boolean;
+  /** Отделка формы на полке (вехи 10 ★ / 20 ★, `sheen`, звёзды призовой; 076-Р4b). */
+  deco?: KitDeco;
+  /** Фамилия и номер для миниатюры со спины (например, «Звёздная II», 076-Р4b). */
+  back?: { name: string; number: number } | null;
   editable: boolean;
 }>();
 const emit = defineEmits<{ pick: []; wear: []; view: [] }>();
@@ -76,6 +81,8 @@ function onEnter(): void {
     >
       <ShirtView
         :kit="kitOf(kit, have[0])"
+        :deco="have[0] && deco ? deco : {}"
+        :back="have[0] ? (back ?? null) : null"
         :label="label"
         crop
       />
@@ -90,6 +97,7 @@ function onEnter(): void {
       >
         <ShirtView
           :kit="kitOf(kit, have[0])"
+          :deco="have[0] && deco ? deco : {}"
           :label="label"
           crop
         />

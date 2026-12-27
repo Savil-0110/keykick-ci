@@ -17,7 +17,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const title = computed(() => ru.system.whatsNew.title.replace('{version}', props.version));
+const versionLabel = computed(() => ru.system.whatsNew.version.replace('{ver}', props.version));
+const title = computed(() => ru.system.whatsNew.title.replace('{version}', versionLabel.value));
 const items = computed(() => props.lines.map((line) => ({ raw: line, ...splitNewsLine(line) })));
 </script>
 

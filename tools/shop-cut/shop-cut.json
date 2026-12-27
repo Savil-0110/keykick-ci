@@ -17,7 +17,8 @@
     "yard-whole": { "src": "kid-mid-33", "rect": [0, 0, 1920, 1080], "whole": true, "width": 760 }
   },
   "awards": {
-    "star-sector": { "src": "e2b-sector", "rect": [640, 440, 1240, 760] }
+    "star-sector": { "src": "e2b-sector", "rect": [640, 440, 1240, 760] },
+    "full-stand": { "src": "kid-weak-33", "rect": [340, 135, 1260, 445], "quality": 82 }
   },
   "boots": { "boots-yard": "boots-white", "boots-box": "boots-green" }
 }

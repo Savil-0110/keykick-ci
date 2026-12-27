@@ -28,7 +28,7 @@ import { readBreak, saveBreakSettings, type BreakRead, type BreakWrite } from '.
 import { createBin, type Bin } from './bin';
 import { browserLocks, type Hold } from './locks';
 import { SECTIONS } from './sections';
-import { browserLocal, browserSession, createKeyValue } from './storage';
+import { adoptNextToRelease, browserLocal, browserSession, createKeyValue } from './storage';
 import { createStore, newDevice, type Store } from './store';
 import { createTransfer, type Transfer } from './transfer';
 
@@ -525,21 +525,25 @@ export function currentSession(): Session | undefined {
 
 /** Общий сеанс вкладки. Первый вызов строит его на хранилище браузера; `init()` зовёт `main.ts` до монтирования. */
 export function useSession(): Session {
-  shared ??= createSession({
-    store: createStore({
-      prefix: storePrefix(),
-      local: createKeyValue(browserLocal()),
-      session: createKeyValue(browserSession()),
-      ...(browserLocks() ? { locks: browserLocks()! } : {}),
-    }),
-    newPid: browserPid,
-    break: {
-      now: Date.now,
-      schedule: (run, delayMs) => {
-        const timer = globalThis.setTimeout(run, delayMs);
-        return () => globalThis.clearTimeout(timer);
+  if (shared === undefined) {
+    const local = createKeyValue(browserLocal());
+    adoptNextToRelease(local, Number(APP_VERSION.split('.')[0]), channelOf(import.meta.env.BASE_URL));
+    shared = createSession({
+      store: createStore({
+        prefix: storePrefix(),
+        local,
+        session: createKeyValue(browserSession()),
+        ...(browserLocks() ? { locks: browserLocks()! } : {}),
+      }),
+      newPid: browserPid,
+      break: {
+        now: Date.now,
+        schedule: (run, delayMs) => {
+          const timer = globalThis.setTimeout(run, delayMs);
+          return () => globalThis.clearTimeout(timer);
+        },
       },
-    },
-  });
+    });
+  }
   return shared;
 }

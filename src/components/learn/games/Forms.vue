@@ -379,6 +379,9 @@ function rowInput(r: number, a: SelectAnswer): AnswerInput {
 .board .work :deep(.expr) { font-size: 19px; flex-wrap: nowrap; align-items: center; }
 .board .work :deep(.txt) { line-height: 1.2; }
 .board .work :deep(.fld) { min-width: 56px; width: 70px; height: 42px; padding: 0 6px; border-color: #8fe3a8; background: #0b0e14; color: #fff; font-size: 27px; text-align: center; }
+.board .work :deep(.frac .fld) { min-width: 152px; width: 152px; }
+.board .work :deep(.frac .fld::placeholder) { font-size: 15px; color: rgb(255 255 255 / 0.62); }
+.board .work :deep(.frac .bar-line) { height: 3px; border-radius: 2px; background: #8fe3a8; }
 .board .work :deep(.row span), .board .work :deep(.txt) { color: #fff; }
 /* «Пары»: руки внизу арены по краям; во 2-м раунде (`has-zones`) — мини-схема зон поля */
 .pairs { overflow: hidden; }

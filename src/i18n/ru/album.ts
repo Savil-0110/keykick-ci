@@ -91,5 +91,11 @@ export const album = {
     kept: 'ранг не падает',
     ladderJunior: 'до {n} %',
     ladderFrom: 'с {n} %',
+    thumbsTitle: 'Большие пальцы · Пробел',
+    shiftLeft: 'Левый Shift',
+    shiftRight: 'Правый Shift',
+    keyAcc: '{key}: {acc} % ({n}/{w})',
+    keyFingerAcc: '{key} · палец: {acc} %',
+    keyEmpty: '{key} — пока без нажатий',
   },
 } as const;

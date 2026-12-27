@@ -8,9 +8,15 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { courseLessons, dictionary, keymap, LAYOUT, yardPack } from './yard';
 import type { Pack } from '../../src/content/schema/pack';
+import ruLeagues from '../../src/content/courses/ru/leagues.json';
+import { checkFrame, type LeagueFrame } from '../../src/content/schema/leagues';
+import { mainText, newLettersVars, nextLeagueNewKeys, regionAnnounceText } from '../../src/app/home/texts';
+import { paperView } from '../../src/app/story/paperView';
 import { CUP_BOOST, cupLesson } from '../../src/engine/cup/lesson';
 import { emptyForm } from '../../src/engine/form/rank';
+import type { HomeView } from '../../src/engine/home/view';
 import { ROUNDS } from '../../src/engine/home/yard';
+import { ru } from '../../src/i18n/ru';
 import { checkDictionaryFits, parseDictionary } from '../../src/engine/plan/dictionary';
 import type { CourseLesson } from '../../src/engine/plan/lesson';
 import { parseLessons } from '../../src/engine/plan/parseLessons';
@@ -418,5 +424,43 @@ describe('лестница Двора: файл против фикстуры', 
     }
     expect(bad).toEqual([]);
     expect((100 * yCount) / lettersAll).toBeGreaterThanOrEqual(5.8);
+  });
+});
+
+describe('К3 (076-Р3): параметр {n} новых букв следующей лиги из leagues.json', () => {
+  it('К3: leagues.json задаёт newKeys: 12 для Района, схема leagues.ts отвергает отрицательное и дробное newKeys', () => {
+    // Ловит: захардкоженное «12» вместо поля каркаса курса и пропуск битого newKeys в схеме.
+    const frames = ruLeagues as LeagueFrame[];
+    expect(nextLeagueNewKeys(frames, 'yard')).toBe(12);
+    expect(nextLeagueNewKeys([{ id: 'yard', lessons: 32, layer: 'home', cup: 'cup-yard', status: 'ready', pack: 'ru.yard', newKeys: 10 }, { id: 'district', lessons: 36, layer: 'top', cup: 'cup-district', status: 'building', pack: null, newKeys: 10 }])).toBe(10);
+    expect(checkFrame({ ...frames[1]!, newKeys: -1 })).not.toEqual([]);
+    expect(checkFrame({ ...frames[1]!, newKeys: 2.5 })).not.toEqual([]);
+    expect(checkFrame({ ...frames[1]!, newKeys: 0 })).toEqual([]);
+  });
+
+  it('К3: склонение {n} новых букв (1/2/10/12) и подстановка во всех 7 потребителях (Дом, Карта, Путь, газета)', () => {
+    // Ловит: захардкоженное «12» в i18n/{home,map,story}.ts, texts.ts, HomeHouses, MapBoard, PathLevels и paperView.
+    expect(regionAnnounceText(1)).toBe('1 новая буква и новые игры');
+    expect(regionAnnounceText(2)).toBe('2 новые буквы и новые игры');
+    expect(regionAnnounceText(10)).toBe('10 новых букв и новые игры');
+    expect(regionAnnounceText(12)).toBe('12 новых букв и новые игры');
+    expect(newLettersVars(21)).toEqual({ n: 21, letters: 'новая буква' });
+    expect(ru.home.regionWhere).toContain('{n}');
+    expect(ru.home.regionAnnounce).toContain('{n}');
+    expect(ru.story.paper.notes.region.h).toContain('{n}');
+    expect(ru.story.paper.notes.region.b).toContain('{n}');
+
+    const regionMain = mainText({ main: { kind: 'region', cup: 'ours' } } as HomeView, () => '');
+    expect(regionMain.where).toBe('Район: 12 новых букв и новые игры');
+
+    const paper = paperView(
+      { n: 8, day: 10, played: 32, goals: 50, fans: 1000, score: null, firstRival: null, firstHome: true, flag: null, flagRival: null, place: null, bestSpeed: 100, lamp: 25, tasks: 10, medalTours: 10, expertAt: 15, title: false, next: { kind: 'region' }, nextLesson: null, silver: false, finalRival: null, finalScore: null },
+      { club: 'Прогресс', city: 'Тверь', player: 'Саша', coach: 'Максим', lessonName: () => '' },
+    );
+    expect(paper.notes[1]).toEqual(['Район: 12 новых букв', 'Впереди новая лига — Район: там 12 новых букв.']);
+
+    for (const rel of ['../../src/components/home/HomeHouses.vue', '../../src/screens/map/MapBoard.vue', '../../src/screens/path/PathLevels.vue']) {
+      expect(readFileSync(new URL(rel, import.meta.url), 'utf8'), rel).toContain('regionAnnounceText()');
+    }
   });
 });

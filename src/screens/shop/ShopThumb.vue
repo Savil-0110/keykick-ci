@@ -62,6 +62,7 @@ const src = useDecorSprite(
   () => rawSrc.value,
   () => props.kit,
   () => isShopDecorId(props.id),
+  () => (props.id === 'yard-whole' ? 'scene' : 'decor'),
 );
 const effectiveH = computed(() => props.height ?? (props.square ? 104 : 70));
 const bannerLabel = computed(() => (props.id === 'banner' ? bannerText(props.clubCity, props.clubName) : ''));

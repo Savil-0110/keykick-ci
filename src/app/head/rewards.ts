@@ -1,6 +1,6 @@
 /**
- * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6; 074 Т3, Момент 13): из `milestonesView` собирает
- * сетку 4×3 (10 карточек: 7 вех звёзд и `15 ★ · Золотой стадион` после `10 ★`, затем 2 вехи болельщиков), данные инспектора 1:1 для любой выбранной карточки,
+ * Полноэкранный зал «Награды Двора» `#/awards` (073 Т5, Моменты 4, 5 ч. 3, 6; 074 Т3, Момент 13; 076 Т4a, Момент 7): из `milestonesView` собирает
+ * сетку 4×3 (10 карточек: 5 вех звёзд до `60 ★`, затем `70 ★ · Золотой стадион` на индексе 5, `80 ★` и `96 ★`, затем 2 вехи болельщиков), данные инспектора 1:1 для любой выбранной карточки,
  * защиту от петли `Esc` (`safeAwardsFrom`) и мягкий редирект старых ссылок `?win=stars|fans`.
  */
 import type { LocationQueryRaw } from 'vue-router';
@@ -35,7 +35,7 @@ export type Thumb =
       art: ArtKey;
       /** Квадратный арт `520×520` для инспектора `1:1` (если отличается от плитки). */
       sq?: ArtKey;
-      /** Перекрашивать в цвета клуба через `decorSprite(src, decorOf(kit))` (трибуны болельщиков). */
+      /** Перекрашивать в цвета клуба через `sceneThumbSprite(src, decorOf(kit))` (сцены трибун болельщиков). */
       repaint?: boolean;
     };
 
@@ -49,7 +49,7 @@ export interface Showcase {
   num: string;
   left: string;
   note: string;
-  /** Живой список для инспектора (`15 ★ · Золотой стадион`: 10 ступеней с отметкой позолоты); у прочих нет. */
+  /** Живой список для инспектора (`70 ★ · Золотой стадион`: 10 ступеней с отметкой позолоты); у прочих нет. */
   list?: { name: string; done: boolean }[];
 }
 
@@ -125,7 +125,7 @@ const STAR_THUMB: Record<StarStepId, (stars: number) => Thumb> = {
 };
 
 const FAN_THUMB: Record<FanStepId, Thumb> = {
-  stand: { kind: 'art', art: 'shopSeatsClub', sq: 'shopSeatsClubSq', repaint: true },
+  stand: { kind: 'art', art: 'awardFullStand', sq: 'awardFullStandSq', repaint: true },
   sector: { kind: 'art', art: 'shopYardWhole', sq: 'shopYardWholeSq', repaint: true },
 };
 
@@ -138,8 +138,14 @@ export const goldThumb = (ms: MilestonesView): Thumb => {
 
 const pct = (n: number, to: number): number => (to > 0 ? Math.max(0, Math.min(100, Math.round((n / to) * 100))) : 100);
 
-/** Карточка `15 ★ · Золотой стадион` (074 Т3, Момент 13): статус «золотых: K из 10» и живой список ступеней в инспекторе. */
-export function goldTile(ms: MilestonesView, stepName: (id: string) => string): RewardTile {
+/** Индекс карточки `70 ★ · Золотой стадион` в сетке 4×3 (между `60 ★` на индексе 4 и `80 ★` на индексе 6). */
+const GOLD_INDEX = 5;
+
+/** Ближайшая цель шкалы звёзд — «Золотой стадион» (`60..69 ★`, т. е. первые 5 вех до `60 ★` получены, а `gold` ещё закрыт). */
+const isGoldNext = (ms: MilestonesView): boolean => !ms.gold.open && ms.stars.steps.slice(0, GOLD_INDEX).every((s) => s.state === 'done');
+
+/** Карточка `70 ★ · Золотой стадион` (074 Т3, Момент 13; 076 Т4a, Момент 7): статус «золотых: K из 10» и живой список ступеней в инспекторе. */
+export function goldTile(ms: MilestonesView, stepName: (id: string) => string, focus = false): RewardTile {
   const g = ms.gold;
   const x = t.gold;
   const vars = { k: g.n, all: g.of, from: g.from };
@@ -152,11 +158,11 @@ export function goldTile(ms: MilestonesView, stepName: (id: string) => string): 
     name: x.name,
     where: x.where,
     foot: g.open ? fill(x.foot, vars) : fill(t.starLeft, { n: left }),
-    mode: g.open ? 'done' : 'locked',
+    mode: g.open ? 'done' : focus ? 'focus' : 'locked',
     thumb,
     detail: {
       scale: 'stars',
-      lab: g.open ? t.lab.got : t.lab.starsLocked,
+      lab: g.open ? t.lab.got : focus ? t.lab.stars : t.lab.starsLocked,
       thumb,
       title: x.title,
       sub: x.sub,
@@ -169,11 +175,12 @@ export function goldTile(ms: MilestonesView, stepName: (id: string) => string): 
   };
 }
 
-/** Индекс карточки по умолчанию для вкладки: ближайшая неоткрытая веха или последняя открытая; сетка `4×3` (074 Т3): `10 ★`, `15 ★ · Золотой стадион`, дальше вехи. */
+/** Индекс карточки по умолчанию для вкладки: ближайшая неоткрытая веха или последняя открытая; сетка `4×3` (076 Т4a): `goldTile` на индексе 5 (`70 ★`). */
 export function defaultSelectedIndex(ms: MilestonesView, tab: RewardTab): number {
   const starsLen = ms.stars.steps.length + 1;
-  const at = (k: number): number => (k >= 1 ? k + 1 : k);
+  const at = (k: number): number => (k >= GOLD_INDEX ? k + 1 : k);
   if (tab === 'stars') {
+    if (isGoldNext(ms)) return GOLD_INDEX;
     const idx = ms.stars.next ? ms.stars.steps.findIndex((s) => s.id === ms.stars.next?.id) : -1;
     return idx >= 0 ? at(idx) : Math.max(0, starsLen - 1);
   }
@@ -236,13 +243,14 @@ export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string, step
   const last = ms.fans.steps[ms.fans.steps.length - 1];
   const sector = ms.fans.steps.find((s) => s.id === 'sector');
   const vars = { club, total: numNb(last?.fans ?? 0), need: sector?.needStars ?? 0 };
-  const focus = tab === 'stars' ? ms.stars.next?.id : ms.fans.next?.id;
+  const goldNext = isGoldNext(ms);
+  const focus = tab === 'stars' ? (goldNext ? null : ms.stars.next?.id) : ms.fans.next?.id;
   const allStarsDone = ms.stars.next === null;
   const allFansDone = ms.fans.next === null;
 
   const starTiles = ms.stars.steps.map((s): RewardTile => {
     const x = t.stars[s.id];
-    const isNext = s.id === ms.stars.next?.id;
+    const isNext = !goldNext && s.id === ms.stars.next?.id;
     return {
       id: s.id,
       scale: 'stars',
@@ -273,8 +281,12 @@ export function rewardsOf(ms: MilestonesView, tab: RewardTab, club: string, step
     };
   });
 
-  const [chest, ...restStars] = starTiles;
-  const tiles = [...(chest ? [chest] : []), goldTile(ms, stepName), ...restStars, ...fanTiles];
+  const tiles = [
+    ...starTiles.slice(0, GOLD_INDEX),
+    goldTile(ms, stepName, tab === 'stars' && goldNext),
+    ...starTiles.slice(GOLD_INDEX),
+    ...fanTiles,
+  ];
   const defaultIndex = defaultSelectedIndex(ms, tab);
   const showcase = tiles[defaultIndex]!.detail;
   return { showcase, defaultIndex, tiles, cup: ms.stadiumFull, allStars: ms.stars.steps.length };

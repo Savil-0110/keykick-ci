@@ -412,6 +412,21 @@ describe('числа выпуска фиксируются в день выхо�
     expect(paperFacts(1, { ...input, story })).toMatchObject({ medalTours: 7, title: true });
   });
 
+  it('К1 076-Р1: рубрика газеты учитывает пенальти в knower и звание через expertProgress (кап 5)', () => {
+    const mkTours = (n: number) => Array.from({ length: n }, (_, k) => ({ n: k + 1, kind: 'number', medal: 1, first: 3, day: '2026-11-19' }));
+    // 9 медалей + 50 бонусных задач: кап bonusSteps<=5 не даёт звание без 10 медалей
+    const nine = numbersOf({ ...now, school: { ...school, tours: mkTours(9), knower: 27 + 50 } });
+    expect(nine).toMatchObject({ tasks: 77, tours: 9, title: false });
+    // 10 медалей + 24 бонусных задачи -> 14/15, звания ещё нет; +25 -> 15/15, звание есть
+    const near = numbersOf({ ...now, school: { ...school, tours: mkTours(10), knower: 30 + 24 } });
+    expect(near).toMatchObject({ tasks: 54, tours: 10, title: false });
+    expect(paperView(paperFacts(1, { ...now, school: { ...school, tours: mkTours(10), knower: 54 } }), opts).rubric.text).toContain('Решено задач — 54');
+    const done = numbersOf({ ...now, school: { ...school, tours: mkTours(10), knower: 30 + 25 } });
+    expect(done).toMatchObject({ tasks: 55, tours: 10, title: true });
+    // Старое сохранение, где solved.length > knower: берётся максимум
+    expect(numbersOf({ ...now, school: { ...school, knower: 2, solved: ['a', 'b', 'c', 'd'] } }).tasks).toBe(4);
+  });
+
   it('068-Т11-К1 (068-Р44): серебро выпуска 8 — в снимке «как вышел»: после выигранной переигровки архив остаётся серебряным', () => {
     // Ловит: архивный выпуск 8 в Музее, который после переигровки финала меняет «серебро» на «чемпион» (серебро читалось из текущего cup.title).
     const silverNow = { ...now, cup: { ...emptyCup(), title: 'silver' as const } };

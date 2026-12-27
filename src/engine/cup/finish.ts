@@ -13,6 +13,7 @@ import { permille } from '../match/stars';
 import type { FormGrowth } from '../form/rank';
 import type { MatchResult, Score, Verdict } from '../match/types';
 import { charsPerMinute, type TypingStats } from '../typing/typing';
+import type { Layout } from '../typing/keymap';
 import { credit, isPaid, type AlbumPurse } from '../rewards/cash';
 import { claimPack, recordKo, recordTour } from './section';
 import type { SeriesResult, Shot } from './series';
@@ -46,6 +47,8 @@ export interface CupFinishCtx {
   rhythm?: Rhythm;
   /** Id забитой задачи пенальти (Момент 7). */
   penaltyTaskId?: string;
+  /** Раскладка урока/курса для учёта формы пальцев (`jcuken-win` по умолчанию). */
+  layout?: Layout;
 }
 
 /** Факт свистка Кубка — для газеты, праздника и экрана наград; редьюсер из него ничего не делает. */
@@ -179,6 +182,7 @@ export function finishCup(save: CupSave, result: MatchResult, series: SeriesResu
     pays,
     ...(ctx.rhythm === undefined ? {} : { rhythm: ctx.rhythm }),
     ...(ctx.penaltyTaskId === undefined ? {} : { penaltyTaskId: ctx.penaltyTaskId }),
+    ...(ctx.layout === undefined ? {} : { layout: ctx.layout }),
   };
   // После титула — общий свисток целиком (монеты, болельщики, стадион, «Знаток», день, форма), но паков, призовых форм и титула нет (ТЗ-8.13).
   if (save.cup.title === 'gold') {

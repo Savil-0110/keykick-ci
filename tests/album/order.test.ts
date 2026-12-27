@@ -20,9 +20,10 @@ import { feetOf } from '../../src/app/home/team';
 import { kitOf, prizeOf } from '../../src/engine/album/kit';
 import { bootPairs, lockerView, lockerWear, neighbour } from '../../src/engine/album/locker';
 import { lookOf, wornLook } from '../../src/app/album/locker';
-import { playersView, rankLadder } from '../../src/engine/album/players';
+import { playerKeyTip, playersView, rankLadder, thumbsView, type PlayersPackSource } from '../../src/engine/album/players';
 import { emptyForm } from '../../src/engine/form/rank';
 import { markShownTo } from '../../src/engine/album/award';
+import yardLessons from '../../src/content/packs/ru.yard/lessons.json';
 
 const album = (packs: number, over = {}) => ({ ...albumDef.empty(), packs, shown: packs, ...over });
 
@@ -406,5 +407,128 @@ describe('Момент 10: дистанция N/300 и подтверждающ�
   it('К10.2: rankLadder помечает СБОРНУЮ (3) и ЗВЕЗДУ (4) признаком fullWindow для пометки «от 300 нажатий»', () => {
     // Ловит: отсутствие пометки «от 300 нажатий» у верхних плашек СБОРНАЯ и ЗВЕЗДА.
     expect(rankLadder().map((l) => l.fullWindow)).toEqual([false, false, false, true, true]);
+  });
+});
+
+describe('К3 (076-Р3): динамические клавиши Игроков по курсу/раскладке и Пробел th', () => {
+  const win = (ones: number, n: number): string => '1'.repeat(ones) + '0'.repeat(n - ones);
+  const enPack: PlayersPackSource = {
+    order: ['en.yard.fj', 'en.yard.semi', 'en.yard.shift'],
+    stages: [
+      { n: 1, newKeys: 'fj' },
+      { n: 2, newKeys: 'a;' },
+      { n: 3, newKeys: 'qAJ' },
+    ],
+    lessons: {
+      'en.yard.fj': { stage: 1 },
+      'en.yard.semi': { stage: 2 },
+      'en.yard.shift': { stage: 3 },
+    },
+  };
+
+  it('К3: ru.yard — на ур. 1 только а/о, на ур. 15 добавляются (а)(п) и (о)(р), на ур. 19 — (ж)(э), с точностью из coach', () => {
+    // Ловит: захардкоженную одну букву на карточке, сдвиг уроков прихода 1/3/6/10/15/19 и потерю точности клавиши из coach.
+    const coach = { keys: { а: win(95, 100), п: win(80, 100), э: win(90, 100) } };
+    const at1 = playersView(emptyForm(), 1, { layout: 'jcuken-win', pack: yardLessons, coach });
+    expect(at1.filter((c) => c.here).map((c) => [c.finger, c.from, c.keys.map((k) => k.label)])).toEqual([
+      ['li', 1, ['а']],
+      ['ri', 1, ['о']],
+    ]);
+    expect(at1.find((c) => c.finger === 'lp')?.from).toBe(10);
+    expect(at1.find((c) => c.finger === 'lm')?.from).toBe(3);
+    expect(at1.find((c) => c.finger === 'lr')?.from).toBe(6);
+
+    const at15 = playersView(emptyForm(), 15, { layout: 'jcuken-win', pack: yardLessons, coach });
+    expect(at15.find((c) => c.finger === 'li')?.keys.map((k) => [k.label, k.acc])).toEqual([['а', 95], ['п', 80]]);
+    expect(at15.find((c) => c.finger === 'ri')?.keys.map((k) => k.label)).toEqual(['о', 'р']);
+    expect(at15.find((c) => c.finger === 'rp')?.keys.map((k) => k.label)).toEqual(['ж']);
+
+    const at19 = playersView(emptyForm(), 19, { layout: 'jcuken-win', pack: yardLessons, coach });
+    expect(at19.find((c) => c.finger === 'rp')?.keys.map((k) => [k.label, k.acc])).toEqual([['ж', null], ['э', 90]]);
+  });
+
+  it('К3: qwerty-win — правый мизинец получает `;`, будущие ряды и ShiftLeft/ShiftRight ложатся на lp/rp без падения без coach.keys', () => {
+    // Ловит: привязку к русской раскладке, падение на небуквенных `;`/`Shift` вне coach.keys, отсутствие Shift у мизинцев.
+    const cards = playersView(emptyForm(), 3, { layout: 'qwerty-win', pack: enPack, coach: { keys: {} } });
+    expect(cards.map((c) => c.key).join('')).toBe('asdfjkl;');
+    const rp = cards.find((c) => c.finger === 'rp')!;
+    const lp = cards.find((c) => c.finger === 'lp')!;
+    expect(rp.from).toBe(2);
+    expect(rp.keys.map((k) => [k.id, k.label, k.acc, k.service])).toEqual([
+      [';', ';', null, false],
+      ['ShiftRight', 'Shift', null, true],
+    ]);
+    expect(lp.keys.map((k) => [k.id, k.label, k.acc, k.service])).toEqual([
+      ['a', 'a', null, false],
+      ['q', 'q', null, false],
+      ['ShiftLeft', 'Shift', null, true],
+    ]);
+  });
+
+  it('К3: thumbsView читает точность и ранг Пробела из form.fingers.th, а PlayersView подключает coach/курс/раскладку без правок LockerScreen', () => {
+    // Ловит: отрыв нижней плашки «Большие пальцы · Пробел» от form.fingers.th или потерю плашки/тултипов в PlayersView.vue.
+    expect(thumbsView(emptyForm())).toMatchObject({ finger: 'th', rank: 0, acc: null, n: 0, window: 300 });
+    const withTh = thumbsView({ fingers: { th: { w: win(194, 200), max: 2, cand: { rank: 0, n: 0 } } } });
+    expect(withTh).toMatchObject({ finger: 'th', rank: 2, acc: 97, gate: 'presses', n: 200, window: 300 });
+    const playersVue = readFileSync(new URL('../../src/screens/album/PlayersView.vue', import.meta.url), 'utf8');
+    expect(playersVue).toContain('useHomeInput()');
+    expect(playersVue).toContain('thumbsView');
+    expect(playersVue).toContain('thumb-bar');
+  });
+
+  it('К3: playerKeyTip выбирает все 3 ветки (keyAcc / keyFingerAcc / keyEmpty) для ;, Shift и Space', () => {
+    // Ловит: смешение веток тултипа клавиши, показ точности пальца вместо личной и потерю ветки keyEmpty для небуквенных.
+    const coach = { keys: { a: win(95, 100) } };
+    const formFull = {
+      fingers: {
+        lp: { w: win(92, 100), max: 1, cand: { rank: 0, n: 0 } },
+        rp: { w: win(88, 100), max: 0, cand: { rank: 0, n: 0 } },
+        th: { w: win(194, 200), max: 2, cand: { rank: 0, n: 0 } },
+      },
+    };
+    const cardsAcc = playersView(formFull, 3, { layout: 'qwerty-win', pack: enPack, coach });
+    const lpAcc = cardsAcc.find((c) => c.finger === 'lp')!;
+    const rpAcc = cardsAcc.find((c) => c.finger === 'rp')!;
+    expect(playerKeyTip(lpAcc, lpAcc.keys.find((k) => k.id === 'a')!)).toEqual({
+      kind: 'keyAcc',
+      key: { id: 'a', label: 'a' },
+      acc: 95,
+      n: 100,
+      w: 300,
+    });
+    expect(playerKeyTip(rpAcc, rpAcc.keys.find((k) => k.id === ';')!)).toEqual({
+      kind: 'keyFingerAcc',
+      key: { id: ';', label: ';' },
+      acc: 88,
+    });
+    expect(playerKeyTip(lpAcc, lpAcc.keys.find((k) => k.id === 'ShiftLeft')!)).toEqual({
+      kind: 'keyFingerAcc',
+      key: { id: 'ShiftLeft', label: 'Shift' },
+      acc: 92,
+    });
+    const thAcc = thumbsView(formFull);
+    expect(playerKeyTip(thAcc, { id: 'Space', label: thAcc.key, acc: thAcc.acc, presses: thAcc.n })).toEqual({
+      kind: 'keyAcc',
+      key: { id: 'Space', label: ' ' },
+      acc: 97,
+      n: 200,
+      w: 300,
+    });
+
+    const cardsEmpty = playersView(emptyForm(), 3, { layout: 'qwerty-win', pack: enPack, coach: { keys: {} } });
+    const rpEmpty = cardsEmpty.find((c) => c.finger === 'rp')!;
+    expect(playerKeyTip(rpEmpty, rpEmpty.keys.find((k) => k.id === ';')!)).toEqual({
+      kind: 'keyEmpty',
+      key: { id: ';', label: ';' },
+    });
+    expect(playerKeyTip(rpEmpty, rpEmpty.keys.find((k) => k.id === 'ShiftRight')!)).toEqual({
+      kind: 'keyEmpty',
+      key: { id: 'ShiftRight', label: 'Shift' },
+    });
+    const thEmpty = thumbsView(emptyForm());
+    expect(playerKeyTip(thEmpty, { id: 'Space', label: thEmpty.key, acc: thEmpty.acc, presses: thEmpty.n })).toEqual({
+      kind: 'keyEmpty',
+      key: { id: 'Space', label: ' ' },
+    });
   });
 });

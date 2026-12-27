@@ -121,7 +121,8 @@ function houseBase(id: HouseId, i: HomeInput): HouseView {
     const { day, matches } = cfg.locks.base;
     const left = matches - i.played;
     if (i.day < day && left > 0) return { ...none, lock: { key: 'matches', n: left, alt: i.day < 2 ? 'day3' : 'next' } };
-    return { ...none, sub: mt === 0 ? { key: 'afterMatch' } : ev ? { key: 'event', event: ev } : null, mark: i.day === cfg.locks.newMarkDay.base && mt >= 1 ? 'new' : '' };
+    // без ежедневного «после матча» (076-Р1 Момент 1); метка «новое» на 3-й день — если вчера База была закрыта (`left > 0`, как у Школы)
+    return { ...none, sub: ev ? { key: 'event', event: ev } : null, mark: i.day === cfg.locks.newMarkDay.base && left > 0 ? 'new' : '' };
   }
   if (i.end) return { ...none, sub: { key: 'goldAward' } };
   if ((i.extras.papers ?? 0) < 1) return { ...none, lock: { key: 'firstPaper', n: cfg.papers.firstCur - 1, alt: null } };

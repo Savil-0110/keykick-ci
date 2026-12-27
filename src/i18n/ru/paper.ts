@@ -57,6 +57,6 @@ export const paper = {
     sub: 'Реши — и гол в счёт матча',
     goal: 'Верно — гол! Счёт матча {me} : {opp}',
     miss: 'Неверно — гола нет. Верный ответ: {answer}',
-    knower: '+1 к «Знатоку лиги»',
+    knower: '+1 к «Знатоку {league}»',
   },
 } as const;

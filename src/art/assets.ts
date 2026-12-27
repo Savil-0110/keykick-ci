@@ -148,11 +148,13 @@ export const artFiles = {
   shopYardWholeSq: 'art/shop/yard-whole-sq.webp',
   shopBootsYard: 'art/shop/boots-yard.webp',
   shopBootsBox: 'art/shop/boots-box.webp',
-  // Превью наград 45 ★ и 60 ★ в #/awards (073, Момент 6 Вариант Б): 520×274 для плитки 3×3 и 520×520 для инспектора 1:1.
+  // Превью наград 45 ★, 60 ★ и «Полная трибуна» в #/awards (073, Момент 6 Вариант Б; 076 Т4a, Момент 3 п. 1): 520×274 для плитки и 520×520 для инспектора 1:1.
   awardStarSector: 'art/awards/star-sector.webp',
   awardStarSectorSq: 'art/awards/star-sector-sq.webp',
   awardEntrySparks: 'art/awards/entry-sparks.webp',
   awardEntrySparksSq: 'art/awards/entry-sparks-sq.webp',
+  awardFullStand: 'art/awards/full-stand.webp',
+  awardFullStandSq: 'art/awards/full-stand-sq.webp',
   // Карта: превью золотых ступеней при наведении (Э2.102), из принятых слоев docs/mockups/map-yard/img; грузятся по наведению.
   mapGold1: 'art/map/e2b-gold-1.webp',
   mapGold2: 'art/map/e2b-gold-2.webp',
@@ -374,10 +376,10 @@ export const screenArt: Record<ScreenArtId, readonly ArtKey[]> = {
     'shopGateStickerSq', 'shopCenterCircleSq', 'shopSeatsClubSq', 'shopNetFlagsSq', 'shopGraffitiSq', 'shopDrumSq',
     'shopBannerSq', 'shopGarlandSq', 'shopGoalAnimSq', 'shopYardWholeSq',
   ],
-  // Награды Двора (#/awards, 073 Т5): превью 45 ★ / 60 ★, трибуны, табличка Музея, Кубок и слои формы спереди/сзади.
+  // Награды Двора (#/awards, 073 Т5; 076 Т4a): превью 45 ★ / 60 ★, полная трибуна, полный стадион, табличка Музея, Кубок и слои формы спереди/сзади.
   awards: [
     'awardStarSector', 'awardStarSectorSq', 'awardEntrySparks', 'awardEntrySparksSq',
-    'shopSeatsClub', 'shopSeatsClubSq', 'shopYardWhole', 'shopYardWholeSq',
+    'awardFullStand', 'awardFullStandSq', 'shopYardWhole', 'shopYardWholeSq',
     'albumMuseumGold', 'albumCupYardGold',
     'kitZones', 'kitShade', 'kitBackZones', 'kitBackShade',
   ],

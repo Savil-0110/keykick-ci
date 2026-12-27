@@ -111,6 +111,10 @@ const setWord = (e: Event): void => {
           :readonly="locked"
           @input="setFraction('num', $event)"
         >
+        <span
+          class="bar-line"
+          aria-hidden="true"
+        />
         <input
           class="fld"
           type="text"
@@ -238,7 +242,9 @@ const setWord = (e: Event): void => {
 .fld.wide { width: 320px; }
 .fld:focus { outline: none; border-color: var(--paper-focus); box-shadow: 0 0 0 2px rgb(26 79 176 / 0.25); }
 .frac { display: flex; align-items: center; gap: 14px; }
+.frac .fld::placeholder { font-size: 14px; }
 .bar { display: flex; flex-direction: column; gap: 6px; }
+.bar-line { width: 100%; height: 2px; border-radius: 1px; background: var(--paper-text); }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; align-items: center; gap: 12px; }
 .row span { min-width: 120px; }

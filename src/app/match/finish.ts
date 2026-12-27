@@ -50,8 +50,10 @@ export function finishRun(run: Run, ctx: FinishCtx, deps: FinishDeps): Finished 
   if (!isWhistle(run) || run.state.result === null) return { kind: 'none' };
   const before = deps.read();
   const r = run.state.rules;
+  const layout = ctx.layout ?? (run.start.lesson as { layout?: string } | undefined)?.layout;
   const fullCtx: FinishCtx = {
     ...ctx,
+    ...(layout === undefined ? {} : { layout }),
     ...(ctx.maxErrors === undefined && r.maxErrors !== undefined ? { maxErrors: r.maxErrors } : {}),
     ...(ctx.twoStarPermille === undefined && r.twoStarPermille !== undefined ? { twoStarPermille: r.twoStarPermille } : {}),
     ...(ctx.threeStarPermille === undefined && r.threeStarPermille !== undefined ? { threeStarPermille: r.threeStarPermille } : {}),

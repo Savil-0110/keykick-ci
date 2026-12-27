@@ -18,6 +18,7 @@ import { credit, isPaid, type Wallet } from '../rewards/cash';
 import { isDotId } from '../save/section';
 import { SOLVED_MAX, type School } from '../school/section';
 import { charsPerMinute, typedMs } from '../typing/typing';
+import type { Layout } from '../typing/keymap';
 import type { MinuteResult } from '../coach/minute';
 import { assistOf, backAfter, failsAfter, helpOf, restOffered, type Help } from './help';
 import { recordOf, type RecordView } from './record';
@@ -70,6 +71,8 @@ export interface FinishCtx {
   twoStarPermille?: number;
   /** Снимок порога точности для ★★★ в тысячных (975 в soft). */
   threeStarPermille?: number;
+  /** Раскладка урока/курса для учёта формы пальцев (`jcuken-win` по умолчанию). */
+  layout?: Layout;
 }
 
 /** Чего не хватило до следующей награды (ТЗ-2.12, 074-Р1): голов до победы, чистой игры до ★★, точности (до ★★ или ★★★) или потолка ошибок до ★★★. */
@@ -152,7 +155,7 @@ function rhythmDay(d: Day, result: MatchResult, ctx: { day: string; rhythm?: Rhy
 export function whistle(
   save: WhistleSave,
   result: MatchResult,
-  ctx: { now: number; day: string; matchId: string; pays: boolean; rhythm?: Rhythm; penaltyTaskId?: string },
+  ctx: { now: number; day: string; matchId: string; pays: boolean; rhythm?: Rhythm; penaltyTaskId?: string; layout?: Layout },
 ): { save: WhistleSave; correct: number; coins: number; fans: number; grew: FormGrowth[] } {
   const correct = ctx.pays ? result.stats.correct : 0;
   const coin = credit({ wallet: save.wallet, school: save.school, stadium: save.stadium, album: save.album }, 'match-coins', correct, ctx.matchId);
@@ -169,7 +172,7 @@ export function whistle(
     }
   }
   purse = { ...purse, stadium: addGoals(purse.stadium, result.total.me) };
-  const formed = applyPresses(save.form, result.presses);
+  const formed = applyPresses(save.form, result.presses, cfg.form, ctx.layout ?? 'jcuken-win');
   const coach = applyKeys(save.coach, result.presses);
   const out: WhistleSave = { wallet: purse.wallet, school: purse.school, stadium: purse.stadium, album: purse.album, day: rhythmDay(playedMatch(save.day, ctx.day, ctx.now), result, ctx), form: formed.form, coach };
   return { save: out, correct, coins: coin.gain, fans, grew: formed.grew };
@@ -215,6 +218,7 @@ export function finishMatch(save: MatchSave, result: MatchResult, ctx: FinishCtx
     pays,
     ...(ctx.stage === undefined ? {} : { rhythm: { lessonId: ctx.lessonId, stage: ctx.stage } }),
     ...(ctx.penaltyTaskId === undefined ? {} : { penaltyTaskId: ctx.penaltyTaskId }),
+    ...(ctx.layout === undefined ? {} : { layout: ctx.layout }),
   });
   let purse = { wallet: paid.save.wallet, school: paid.save.school, stadium: paid.save.stadium, album: paid.save.album };
   // Пак — за первый проход урока (ТЗ-5.1); повтор и поражение — нет; Двор даёт 39 паков, дальше пака нет.
@@ -269,13 +273,14 @@ export function minutePatch(s: MinuteSave): Record<string, unknown> {
 export function finishMinute(
   save: MinuteSave,
   minute: MinuteResult,
-  ctx: { matchId: string; /** Клавиши минуты — строчные буквы (`RunningMinute.keys`). */ keys?: string },
+  ctx: { matchId: string; /** Клавиши минуты — строчные буквы (`RunningMinute.keys`). */ keys?: string; /** Раскладка урока/курса (`jcuken-win` по умолчанию). */ layout?: Layout },
 ): { save: MinuteSave; facts: Fact[]; view: MinuteView | null } {
   if (isPaid(save.wallet, ctx.matchId)) return { save, facts: [], view: null };
   const coin = credit({ wallet: save.wallet, school: save.school, stadium: save.stadium, album: save.album }, 'minute-coins', minute.correct, ctx.matchId);
-  const formed = applyPresses(save.form, minute.list);
+  const layout = ctx.layout ?? 'jcuken-win';
+  const formed = applyPresses(save.form, minute.list, cfg.form, layout);
   const coach = applyKeys(save.coach, minute.list);
-  const keys = Array.from(ctx.keys ?? '').map((ch) => ({ before: keyTile(save.coach, save.form, ch), after: keyTile(coach, formed.form, ch) }));
+  const keys = Array.from(ctx.keys ?? '').map((ch) => ({ before: keyTile(save.coach, save.form, ch, cfg.form, layout), after: keyTile(coach, formed.form, ch, cfg.form, layout) }));
   return {
     save: { wallet: coin.purse.wallet, school: coin.purse.school, form: formed.form, coach, stadium: coin.purse.stadium, album: coin.purse.album },
     facts: [],

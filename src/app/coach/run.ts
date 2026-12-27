@@ -36,7 +36,7 @@ export function minuteOf(c: CoachKeys, form: FormState, keymap: Keymap, lesson: 
   if (lesson === null) return { keys: '', fresh: true, tiles: [] };
   const hard = hardKeys(c, cfg.coach.keys).map((h) => h.ch);
   const keys = coachKeys(hard, keymap, lesson);
-  return { keys, fresh: weakKeys(hard, keymap, lesson).length < cfg.coach.keys, tiles: Array.from(keys).map((ch) => keyTile(c, form, ch)) };
+  return { keys, fresh: weakKeys(hard, keymap, lesson).length < cfg.coach.keys, tiles: Array.from(keys).map((ch) => keyTile(c, form, ch, cfg.form, lesson.layout)) };
 }
 
 /** Часы минуты: оставшееся, округлённое вверх до секунды («0:00» — только когда время вышло). */
@@ -44,7 +44,8 @@ export const clockText = (leftMs: number): string => mmss(Math.ceil(Math.max(0, 
 
 /** Итог минуты для экрана и записи: плитки «было → стало» (клавиши — из идущей минуты), ошибки и патч для `session.save`; повтор `matchId` — `null`. */
 export function endMinute(sections: Parameters<typeof matchRead>[0], s: MinuteState, matchId: string): { view: MinuteView; errors: number; patch: Record<string, unknown> } | null {
-  const out = finishMinute(matchRead(sections), minuteResult(s), { matchId, keys: s.phase === 'idle' ? '' : s.keys });
+  const ctx = s.phase === 'idle' ? { matchId, keys: '' } : { matchId, keys: s.keys, layout: s.layout };
+  const out = finishMinute(matchRead(sections), minuteResult(s), ctx);
   if (out.view === null) return null;
   return { view: out.view, errors: s.phase === 'idle' ? 0 : s.stats.errors, patch: minutePatch(out.save) };
 }

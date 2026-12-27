@@ -8,7 +8,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import courseText from '../../content/courses/ru/text/ru.json';
 import { artFiles } from '../../art/assets';
-import { fill } from '../../app/home/texts';
+import { fill, regionAnnounceText } from '../../app/home/texts';
 import { pathStatus } from '../../app/path/tip';
 import YardShade from '../../components/home/YardShade.vue';
 import KitTag from '../../components/kit/KitTag.vue';
@@ -253,7 +253,7 @@ const rows = computed(() =>
       :x="gateX"
       :y="gate[1] - 84"
       :name="ru.league.names.district"
-      :rows="[ru.home.regionAnnounce]"
+      :rows="[regionAnnounceText()]"
     >
       <template #head>
         <KitTag :kind="open ? 'ok' : 'nt'">

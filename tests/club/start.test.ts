@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import clubs from '../../src/content/clubs.json';
 import { rivalBodyOf, rivalKitOf } from '../../src/engine/club/rival';
 import { blends, rivalOf } from '../../src/engine/cup/teams';
-import { STAR_PLATINUM, hexToRgb, inStar, isBluish, isBluishColor, kantTrim, KANT_GOLD, milestoneTone, paintKit, patternAt, starSpots, yellowWithBlue, canvasPixels, type KitLayers } from '../../src/engine/club/paint';
+import { STAR_PLATINUM, hexToRgb, inStar, isBluish, isBluishColor, kantTrim, KANT_GOLD, milestoneMarks, milestoneTone, paintKit, patternAt, starSpots, yellowWithBlue, canvasPixels, type KitLayers } from '../../src/engine/club/paint';
 import { NEUTRAL_DARK, NEUTRAL_LIGHT, opaqueBox, outfitFor, paintZones } from '../../src/engine/club/outfit';
 import { milestoneDeco } from '../../src/engine/album/locker';
 import { KIT_IDS } from '../../src/engine/album/order';
@@ -386,8 +386,8 @@ describe('узоры призовых и вехи на форме (067 Т13 ш6,
     }
   });
 
-  it('К13 звёзды вехи на синей палитре — не золотые; на красной (ТАБУ: красное со звездой) — не рисуются, кант белый', () => {
-    // Ловит: звёзды вехи всегда золотые (на синей); звёзды вехи на красной или бордо форме.
+  it('К13 звёзды вехи на синей палитре — не золотые; на красной (ТАБУ: красное со звездой) — 1★ не рисуется, у 2★ два мини-щита, кант белый', () => {
+    // Ловит: звёзды вехи всегда золотые (на синей); звезда 1★ на красной/бордо форме или отсутствие двух мини-щитов у 2★ (076-Р4b).
     const box = { x0: 0, y0: 0, sx: 1 / 40, sy: 1 / 40, mirror: true };
     const blue = PALETTES.find((p) => p.body === '#2f6fe0')!;
     const plain = paintKit(flat(), blue, box);
@@ -397,7 +397,10 @@ describe('узоры призовых и вехи на форме (067 Т13 ш6,
     for (const body of ['#c8102e', '#7a1020']) {
       const red: ClubKit = { pattern: 'plain', body, sleeves: body, trim: '#ffffff' };
       expect(paintKit(flat(), red, box, { stars: 1 }), body).toEqual(paintKit(flat(), red, box));
-      expect(paintKit(flat(), red, box, { stars: 2 }), body).toEqual(paintKit(flat(), red, box));
+      const marks = milestoneMarks(red, { stars: 2 }, false);
+      expect(marks, body).toHaveLength(2);
+      expect(marks.every((m) => m.shield), body).toBe(true);
+      expect(paintKit(flat(), red, box, { stars: 2 }), body).not.toEqual(paintKit(flat(), red, box));
       expect(milestoneTone(red)).toBe('white');
     }
   });
@@ -460,8 +463,8 @@ describe('узоры призовых и вехи на форме (067 Т13 ш6,
     expect(stored({ ok: false, status: 'readonly' })).toBe(false);
   });
 
-  it('К13 звёзды вехи — только на спине (одна у «Звёздной I», две у II); блик — только спереди', () => {
-    // Ловит: звезда вехи нарисована спереди поверх узора; блик лёг и на спину.
+  it('К13 звёзды вехи I — только на спине (одна у «Звёздной I», две у II); блик — спереди и на спине', () => {
+    // Ловит: звезда 1★ нарисована спереди поверх узора; блик не ложится на спину или перед (076-Р4b).
     const kit: ClubKit = { pattern: 'plain', body: '#2f9a27', sleeves: '#ffffff', trim: '#ffffff' };
     const box = { x0: 0, y0: 0, sx: 1 / 40, sy: 1 / 40 };
     const plain = paintKit(flat(), kit, { ...box, mirror: true });
@@ -471,7 +474,7 @@ describe('узоры призовых и вехи на форме (067 Т13 ш6,
     expect(at(two, 20, 3)).toEqual(at(plain, 20, 3)); // у II их две — по бокам от оси
     expect(at(two, 16, 3)).not.toEqual(at(plain, 16, 3));
     expect(paintKit(flat(), kit, box, { stars: 1 })).toEqual(paintKit(flat(), kit, box)); // спереди звёзд вехи нет
-    expect(paintKit(flat(), kit, { ...box, mirror: true }, { sheen: true })).toEqual(plain); // блик — не на спине
+    expect(paintKit(flat(), kit, { ...box, mirror: true }, { sheen: true })).not.toEqual(plain); // блик на всех ракурсах (076-Р4b)
     expect(paintKit(flat(), kit, box, { sheen: true })).not.toEqual(paintKit(flat(), kit, box));
   });
 

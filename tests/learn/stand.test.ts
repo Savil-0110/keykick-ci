@@ -338,3 +338,56 @@ describe('К3 (075 Т3): «Tab по защитникам» без пинг-по�
     expect(leadOf(makeFlow(3)).rest).toBe(ru.learn.end.leadBase);
   });
 });
+
+describe('К2 (076 Т2): дробная черта в AnswerField и широкие поля дроби в «Табло» (Forms.vue)', () => {
+  let server: Awaited<ReturnType<typeof createServer>>;
+  let AnswerField: Component;
+
+  beforeAll(async () => {
+    server = await createServer({
+      root: fileURLToPath(new URL('../..', import.meta.url)),
+      configFile: false,
+      plugins: [vue()],
+      define: { __NEXT_TOOLS__: true },
+      appType: 'custom',
+      logLevel: 'silent',
+      optimizeDeps: { noDiscovery: true },
+      server: { middlewareMode: true, hmr: false, watch: null },
+    });
+    AnswerField = (await server.ssrLoadModule('/src/components/paper/AnswerField.vue')).default as Component;
+  });
+  afterAll(async () => void (await server.close()));
+
+  it('К13 К2 (076 Т2): AnswerField рисует видимую горизонтальную дробную черту .bar-line между числителем и знаменателем внутри .bar', async () => {
+    // Ловит: два поля дроби без горизонтальной черты между числителем и знаменателем в «Табло», Школе и пенальти.
+    const html = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(AnswerField, {
+            answer: { kind: 'fraction', mixed: false, correct: [3, 5] },
+            modelValue: { kind: 'fraction', value: { whole: '', num: '', den: '' } },
+          }),
+      }),
+    );
+    const numPos = html.indexOf(`placeholder="${ru.paper.field.num}"`);
+    const linePos = html.indexOf('class="bar-line"');
+    const denPos = html.indexOf(`placeholder="${ru.paper.field.den}"`);
+    expect(numPos).toBeGreaterThan(-1);
+    expect(linePos).toBeGreaterThan(numPos);
+    expect(denPos).toBeGreaterThan(linePos);
+    expect(html).toContain('aria-hidden="true"');
+
+    const afSrc = readFileSync(new URL('../../src/components/paper/AnswerField.vue', import.meta.url), 'utf8');
+    expect(afSrc).toMatch(/\.bar-line\s*\{[^}]*height:\s*\d+px/);
+    expect(afSrc).toMatch(/\.bar-line\s*\{[^}]*background:\s*var\(--paper-text\)/);
+  });
+
+  it('К13 К2 (076 Т2): «Табло» (Forms.vue) расширяет поля дроби до min-width: 152px с placeholder 15px, вводом 27px и чертой #8fe3a8', () => {
+    // Ловит: обрезание «числитель»/«знаменатель» до «числ»/«знам» в узком 70px поле «Табло» или тёмную невидимую черту на тёмном экране.
+    const formsSrc = readFileSync(new URL('../../src/components/learn/games/Forms.vue', import.meta.url), 'utf8');
+    expect(formsSrc).toMatch(/\.board\s+\.work\s+:deep\(\.fld\)\s*\{[^}]*font-size:\s*27px/);
+    expect(formsSrc).toMatch(/\.board\s+\.work\s+:deep\(\.frac\s+\.fld\)\s*\{[^}]*min-width:\s*152px/);
+    expect(formsSrc).toMatch(/\.board\s+\.work\s+:deep\(\.frac\s+\.fld::placeholder\)\s*\{[^}]*font-size:\s*15px/);
+    expect(formsSrc).toMatch(/\.board\s+\.work\s+:deep\(\.frac\s+\.bar-line\)\s*\{[^}]*background:\s*#8fe3a8/);
+  });
+});

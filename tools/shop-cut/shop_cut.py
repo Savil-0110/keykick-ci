@@ -5,11 +5,13 @@
 (docs/mockups/map-yard/img) и ужимает бутсы из docs/mockups/collection/img/kit.
 """
 import json
+import sys
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+only = set(sys.argv[1:])
 cfg = json.loads((ROOT / 'tools/shop-cut/shop-cut.json').read_text(encoding='utf8'))
 src_dir = ROOT / 'docs/mockups/map-yard/img'
 out_dir = ROOT / 'public/art/shop'
@@ -48,6 +50,8 @@ def save_crop(im, box, out_path, w, h=None, quality=84):
 
 
 for item, c in cfg['cut'].items():
+    if only and item not in only:
+        continue
     im = Image.open(src_dir / f"{c['src']}.webp").convert('RGB')
     box = tuple(c['rect']) if c.get('whole') else widen(c['rect'], cfg['aspect'])  # whole — кадр целиком, без выравнивания
     sz = save_crop(im, box, out_dir / f'{item}.webp', c.get('width', cfg['width']))
@@ -57,14 +61,18 @@ for item, c in cfg['cut'].items():
     print(item, box, sz, 'sq:', sq_box, sq_sz)
 
 for item, c in cfg.get('awards', {}).items():
+    if only and item not in only:
+        continue
     im = Image.open(src_dir / f"{c['src']}.webp").convert('RGB')
     box = widen(c['rect'], cfg['aspect'])
     sq_box = widen(c['rect'], 1.0)
-    sz = save_crop(im, box, awards_dir / f'{item}.webp', cfg['width'])
+    sz = save_crop(im, box, awards_dir / f'{item}.webp', cfg['width'], quality=c.get('quality', 84))
     sq_sz = save_crop(im, sq_box, awards_dir / f'{item}-sq.webp', sq_w, sq_w, quality=82)
     print('award', item, box, sz, 'sq:', sq_box, sq_sz)
 
 for item, name in cfg['boots'].items():
+    if only and item not in only:
+        continue
     im = Image.open(ROOT / f'docs/mockups/collection/img/kit/{name}.png').convert('RGBA')
     im = im.resize((330, round(330 * im.height / im.width)), Image.LANCZOS)
     im.save(out_dir / f'{item}.webp', quality=88, method=6)

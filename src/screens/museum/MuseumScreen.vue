@@ -290,6 +290,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
       back="museum"
       context="museum"
       archive
+      :static-motion="stand !== null"
       @close="openN = null"
     />
     <ComicWindow

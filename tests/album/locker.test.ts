@@ -228,4 +228,17 @@ describe('Моменты 1, 2, 13: крупный просмотр, 4 слота
     expect(kitView).toMatch(/\.arr\s*\{[^}]*display:\s*grid;[^}]*place-items:\s*center;[^}]*padding:\s*0;/);
     expect(kitView).toContain('ids.length > 1 ? t.counter : t.counterOne');
   });
+
+  it('К4 (076 Т4b): LockerCard и LockerScreen прокидывают :deco в миниатюры полки, а p-star2 показывают со спины', () => {
+    // Ловит: пропажу вех 10 ★ / 20 ★ / sheen на полке, показ «Звёздной II» спереди вместо спины или утечку deco/back на заблокированный силуэт.
+    const card = readFileSync(new URL('../../src/screens/album/LockerCard.vue', import.meta.url), 'utf8');
+    const locker = readFileSync(new URL('../../src/screens/album/LockerScreen.vue', import.meta.url), 'utf8');
+    expect(card).toContain('deco?: KitDeco;');
+    expect(card).toContain(':deco="have[0] && deco ? deco : {}"');
+    expect(card).toContain(':back="have[0] ? (back ?? null) : null"');
+    expect(locker).toContain('const shelfDeco = computed(() => milestoneDeco(stars.value));');
+    expect(locker).toContain(':deco="shelfDeco"');
+    expect(locker).toContain(':deco="prizeDeco(h.id)"');
+    expect(locker).toContain(":back=\"h.id === 'p-star2' ? back : null\"");
+  });
 });

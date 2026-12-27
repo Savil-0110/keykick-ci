@@ -4,7 +4,7 @@
  * - Есть здоровый игрок (`resolveLastPlayer(device)` / `lastPid`): карточка игрока с надетой формой `wornLook`,
  *   главная кнопка «Играть! · Enter» → `session.choose(pid)` → `#/home`, кнопка «Сменить» ведёт на `#/who` (П16).
  * - Чистое устройство (нет игроков): приветственная карточка первого входа с кнопкой создания клуба → `#/start?step=club`.
- * - Кнопка «Что нового» и чип версии `v2.0 · Двор` открывают единое окно `WhatsNewModal` (`Э9.03`).
+ * - Кнопка «Что нового» и чип версии `v2.0 Бета · Двор` открывают единое окно `WhatsNewModal` (`Э9.03`).
  */
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -29,7 +29,7 @@ const session = useSession();
 const router = useRouter();
 useBackgroundSound(computed<BackgroundScene>(() => 'menu'));
 
-const version = shortVersionOf(APP_VERSION);
+const versionLabel = ru.system.versionLabel.replace('{ver}', shortVersionOf(APP_VERSION));
 const fromV1 = hasV1Keys(createKeyValue(browserLocal()));
 const busy = ref(false);
 const openedAt = globalThis.performance.now();
@@ -122,7 +122,7 @@ useLayerKeys(onKey);
       class="w3-ver-pill"
       @click="openWhatsNew"
     >
-      v{{ version }} · {{ ru.league.names.yard }}
+      {{ versionLabel }} · {{ ru.league.names.yard }}
     </button>
   </SplashBackdrop>
 </template>

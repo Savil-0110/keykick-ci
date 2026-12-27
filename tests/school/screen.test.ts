@@ -12,6 +12,10 @@ import { setGrade } from '../../src/engine/school/level';
 import { kindOf } from '../../src/engine/school/order';
 import { emptySchool, schoolDef, type School } from '../../src/engine/school/section';
 import { emptyDay } from '../../src/engine/day/section';
+import { factsOfLog } from '../../src/engine/day/log';
+import { expertProgress } from '../../src/engine/school/medal';
+import { fill } from '../../src/app/home/texts';
+import { ru } from '../../src/i18n/ru';
 import type { Task } from '../../src/engine/school/tasks';
 import { step, tourPlan as planOrNull, type Tour } from '../../src/engine/school/tour';
 import { routes } from '../../src/app/router/routes';
@@ -351,7 +355,7 @@ describe('К2 Школа: журнал — готовая эмблема, все
       day: 4,
       matchesToday: 1,
       played: 11,
-      stars: Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i + 1, 3])),
+      stars: Object.fromEntries(Array.from({ length: 24 }, (_, i) => [i + 1, 3])),
       best: 80,
       coins: 500,
       fans: 40,
@@ -556,5 +560,39 @@ describe('К2 Школа: вход в тур и «Пересдать» (067-Р97
     expect(meta('/school/waits')).toMatchObject({ bare: true });
     expect(meta('/school/tour')).toMatchObject({ menu: 'home' });
     expect(meta('/school/tour')?.bare).toBeUndefined();
+  });
+});
+
+describe('К1 076-Р1 · expertProgress с капом 5, DayStrip и чип пенальти', () => {
+  const mk = (medals: number, knower: number, first = 3): School => ({
+    ...emptySchool(),
+    knower,
+    tours: Array.from({ length: medals }, (_, i) => ({ ...entry(i + 1, kindOf(i + 1).id, 1), first })),
+  });
+  const medalLeft = (s: School): number | undefined => factsOfLog(null, '2026-11-19', 10, 0, s).events.find((e) => e.key === 'medal')?.params?.left as number | undefined;
+
+  it('К1: кап bonusSteps<=5, пороги 9+50 / 10+24 / 10+25, без двойного учёта, DayStrip и чип пенальти', () => {
+    const nine = mk(9, 27 + 50);
+    expect(expertProgress(nine)).toMatchObject({ medals: 9, medalTasks: 27, extraTasks: 50, bonusSteps: 5, steps: 14, done: false, left: 1 });
+    expect(journalView(nine).expert).toMatchObject({ left: 1, pct: 93, done: false, bonusSteps: 5 });
+    expect(medalLeft(nine)).toBe(1);
+    const near = mk(10, 30 + 24);
+    expect(expertProgress(near)).toMatchObject({ medals: 10, extraTasks: 24, bonusSteps: 4, steps: 14, done: false, left: 1 });
+    expect(journalView(near).expert).toMatchObject({ left: 1, pct: 93, done: false, bonusSteps: 4 });
+    expect(medalLeft(near)).toBe(1);
+    const done = mk(10, 30 + 25);
+    expect(expertProgress(done)).toMatchObject({ medals: 10, extraTasks: 25, bonusSteps: 5, steps: 15, done: true, left: 0 });
+    expect(journalView(done).expert).toMatchObject({ left: 0, pct: 100, done: true, bonusSteps: 5 });
+    expect(medalLeft(done)).toBe(0);
+    // Без двойного учёта (40 - 40 = 0), тур без медали с first > 0 идёт в бонус extraTasks (35 - 30 = 5)
+    expect(expertProgress(mk(10, 40, 4))).toMatchObject({ medalTasks: 40, extraTasks: 0, bonusSteps: 0, steps: 10, done: false, left: 5 });
+    const unmedaled: School = { ...mk(10, 35, 3), tours: [...mk(10, 35, 3).tours, { ...entry(11, kindOf(11).id, 0), first: 4 }] };
+    expect(expertProgress(unmedaled)).toMatchObject({ medals: 10, medalTasks: 30, extraTasks: 5, bonusSteps: 1, steps: 11, done: false, left: 4 });
+    // Чип пенальти параметризован по лиге и получает реальный проп league из MatchScreen.vue
+    expect(fill(ru.paper.penalty.knower, { league: ru.league.after.yard })).toBe('+1 к «Знатоку Двора»');
+    expect(fill(ru.paper.penalty.knower, { league: ru.league.after.district })).toBe('+1 к «Знатоку Района»');
+    expect(readFileSync('src/screens/match/PenaltyWindow.vue', 'utf8')).toContain('ru.league.after');
+    expect(readFileSync('src/screens/match/MatchScreen.vue', 'utf8')).toContain(':league="league"');
+    expect(readFileSync('src/screens/match/MatchScreen.vue', 'utf8')).toContain('start.lesson.league');
   });
 });

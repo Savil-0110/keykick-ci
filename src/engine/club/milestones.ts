@@ -8,9 +8,9 @@ import type { ClubKit } from './section';
 export type Rgb = readonly [number, number, number];
 
 /**
- * Что добавляют веха и призовая поверх расцветки (067 Т13 ш6, Р158): `kant` — кант в цвет вехи (`kantTrim`), `sheen` — косой блик
- * по корпусу (форма «Звёздная I»), `stars` — звёзды вехи над именем на спине (одна или две, «Звёздная II»); у вида спереди звёзд нет;
- * `chest` — знак первой вехи 10 ★ (Момент 19): звезда на груди спереди и над фамилией на спине (если нет своих `stars`).
+ * Что добавляют веха и призовая поверх расцветки (067 Т13 ш6, Р158; 076-Р4b): `kant` — кант в цвет вехи (`kantTrim`), `sheen` — двойной шёлковый луч
+ * по корпусу на всех ракурсах (`front`, `back`, `hang`), `stars` — звёзды вехи (`1` над именем на спине, `2` у «Звёздной II» над именем на спине и парой
+ * на груди спереди; на красных/бордовых для `2` — два мини-щита); `chest` — знак первой вехи 10 ★ (Момент 19): звезда на груди спереди и над фамилией на спине (если нет своих `stars`).
  */
 export interface KitDeco {
   kant?: boolean;
@@ -187,25 +187,30 @@ export function markStyle(kit: ClubKit, spot: MarkSpot, mirror = false): MarkSty
   ];
   const localBlue = pts.some(([u, v]) => isBluishColor(fabricAt(kit, u, v, mirror)));
   const light = lightness(center) > 0.6;
-  if (spot.shield) {
-    if (localBlue) return { fill: STAR_PLATINUM, rim: EMBROIDER_DARK };
-    return light ? { fill: KANT_GOLD, rim: EMBROIDER_BRONZE } : { fill: KANT_WHITE, rim: EMBROIDER_DARK };
-  }
+  if (spot.shield) return { fill: localBlue ? STAR_PLATINUM : KANT_WHITE, rim: EMBROIDER_DARK };
   if (localBlue) return { fill: STAR_PLATINUM, rim: EMBROIDER_DARK };
   return { fill: KANT_GOLD, rim: light ? EMBROIDER_BRONZE : EMBROIDER_LIGHT };
 }
 
 /**
- * Знаки вех на корпусе (071-Р15, Момент 19): спереди — звезда первой вехи 10 ★ на груди (`deco.chest`; у «champ» — слева от своей звезды),
- * на спине — звёзды призовой `deco.stars` над фамилией, а без них — одна звезда вехи 10 ★. На красной и бордовой форме (`hasRed`) звезды нет
- * (ТАБУ «красное со звездой»): призовые звёзды не рисуются, знак 10 ★ — мини-щит.
+ * Знаки вех на корпусе (071-Р15, Момент 19, 076-Р4b):
+ * - спереди: при `deco.stars === 2` («Звёздная II») — пара знаков на груди; иначе при `deco.chest` — один знак 10 ★ (у «champ» — слева от своей звезды);
+ * - на спине: при `deco.stars === 2` — два знака над фамилией (у красных/бордовых по ТАБУ — два мини-щита); при `deco.stars === 1` — одна звезда
+ *   (на красных/бордовых не рисуется); без `deco.stars` — один знак вехи 10 ★ (`shield: red`).
  */
 export function milestoneMarks(kit: ClubKit, deco: KitDeco, front: boolean): MarkSpot[] {
   const red = hasRed(kit);
-  if (front) return deco.chest === true ? [{ u: kit.pattern === 'champ' ? 0.32 : 0.68, v: 0.24, r: 0.055, shield: red }] : [];
+  if (front) {
+    if (deco.stars === 2) {
+      const baseU = kit.pattern === 'champ' ? 0.32 : 0.68;
+      return [baseU - 0.065, baseU + 0.065].map((u) => ({ u, v: 0.24, r: 0.045, shield: red }));
+    }
+    return deco.chest === true ? [{ u: kit.pattern === 'champ' ? 0.32 : 0.68, v: 0.24, r: 0.055, shield: red }] : [];
+  }
   if (deco.stars !== undefined) {
+    if (deco.stars === 2) return [0.4, 0.6].map((u) => ({ u, v: 0.07, r: 0.05, shield: red }));
     if (red) return [];
-    return (deco.stars === 2 ? [0.4, 0.6] : [0.5]).map((u) => ({ u, v: 0.07, r: 0.05, shield: false }));
+    return [{ u: 0.5, v: 0.07, r: 0.05, shield: false }];
   }
   return deco.chest === true ? [{ u: 0.5, v: 0.07, r: 0.05, shield: red }] : [];
 }

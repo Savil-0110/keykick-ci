@@ -23,7 +23,7 @@ import KeyButton from '../../components/kit/KeyButton.vue';
 import KitChip from '../../components/kit/KitChip.vue';
 import KitPanel from '../../components/kit/KitPanel.vue';
 import ScreenHead from '../../components/league/ScreenHead.vue';
-import { allBootSlots, CLUB_KIT_ID, lockerView, lockerWear, lockerWearBoots, ownsCupBoots, wornBootsOf, type BootSlot, type Hanger } from '../../engine/album/locker';
+import { allBootSlots, CLUB_KIT_ID, lockerView, lockerWear, lockerWearBoots, milestoneDeco, ownsCupBoots, wornBootsOf, type BootSlot, type Hanger } from '../../engine/album/locker';
 import { albumDef, type Album } from '../../engine/album/section';
 import { cupDef, type Cup } from '../../engine/cup';
 import { clubDef, type Club } from '../../engine/club/section';
@@ -64,7 +64,10 @@ const editable = computed(() => session.status.value === 'ok');
 const back = computed(() => ({ name: club.value.backName, number: club.value.backNumber }));
 const worn = computed(() => lookOf(album.value.worn, club.value.kit));
 // отделка надетой: у «Звёздных» своя (кант, блик, звёзды), у прочих — кант вехи по звёздам ребёнка (ТЗ-4.3); одно место с матчем и итогом
-const deco = computed(() => wornLook(album.value, club.value.kit, headData.value?.view.stars.n ?? 0).deco);
+const stars = computed(() => headData.value?.view.stars.n ?? 0);
+const shelfDeco = computed(() => milestoneDeco(stars.value));
+const deco = computed(() => wornLook(album.value, club.value.kit, stars.value).deco);
+const prizeDeco = (id: string) => ({ ...shelfDeco.value, ...lookOf(id, club.value.kit).deco });
 // сдвиг сцены и край правой стойки в базовых px макета: на 1920 — (4,2; 154,5), на 1024 — (0; 150)
 const wide = computed(() => width.value > 1024);
 // стенд кадров (только разработка): открытое окно и фокус карточки; в игре поставщика нет, их открывает ребёнок
@@ -235,6 +238,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             v-for="h in view.kits"
             :key="h.id"
             :kit="lookOf(h.id, club.kit).kit"
+            :deco="shelfDeco"
             :label="nameOf(h)"
             :title="nameOf(h)"
             :have="h.have"
@@ -251,6 +255,7 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
           />
           <LockerCard
             :kit="club.kit"
+            :deco="shelfDeco"
             :label="t.clubName"
             :title="t.clubName"
             :have="[true, true, true]"
@@ -272,6 +277,8 @@ onUnmounted(() => globalThis.removeEventListener('keydown', onKey));
             v-for="h in view.prizes"
             :key="h.id"
             :kit="lookOf(h.id, club.kit).kit"
+            :deco="prizeDeco(h.id)"
+            :back="h.id === 'p-star2' ? back : null"
             :label="nameOf(h)"
             :title="nameOf(h)"
             prize

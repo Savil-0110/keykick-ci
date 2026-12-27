@@ -6,7 +6,7 @@
 import { computed } from 'vue';
 import yard from '../../content/home-yard.json';
 import { artUrl } from '../../art/assets';
-import { fill, houseText, stadiumText } from '../../app/home/texts';
+import { fill, houseText, regionAnnounceText, stadiumText } from '../../app/home/texts';
 import type { Scene } from '../../app/home/scene';
 import { plural } from '../../i18n/plural';
 import KeyButton from '../../components/kit/KeyButton.vue';
@@ -96,7 +96,7 @@ const peekStyle = computed(() => ({ left: `${sx((box.value[0] + box.value[2]) / 
     :class="{ open: input.cur > 32 && input.region }"
     :style="{ left: `${sx(1277) + 64}px`, top: `${syOf(272) + 4}px` }"
   >
-    <b>{{ input.region ? t.regionOpen : t.regionBuilding }}</b><span>{{ t.regionAnnounce }}</span>
+    <b>{{ input.region ? t.regionOpen : t.regionBuilding }}</b><span>{{ regionAnnounceText() }}</span>
   </div>
   <PlaceTag
     v-if="showStand"

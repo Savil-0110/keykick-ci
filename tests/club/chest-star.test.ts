@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { kitColors, prizeOf } from '../../src/engine/album/kit';
 import { CHEST_STAR_FROM, KANT_FROM, milestoneDeco } from '../../src/engine/album/locker';
 import { KIT_IDS, PRIZE_IDS } from '../../src/engine/album/order';
-import { EMBROIDER_BRONZE, EMBROIDER_DARK, STAR_PLATINUM, fabricAt, hasRed, hexToRgb, hue, isBluish, isBluishColor, kantTrim, KANT_GOLD, KANT_SILVER, markStyle, milestoneMarks, paintKit, starTrim, type KitDeco, type KitLayers } from '../../src/engine/club/paint';
+import { EMBROIDER_BRONZE, EMBROIDER_DARK, STAR_PLATINUM, fabricAt, hasRed, hexToRgb, hue, isBluish, isBluishColor, kantTrim, KANT_GOLD, KANT_SILVER, KANT_WHITE, markStyle, milestoneMarks, paintKit, starTrim, type KitDeco, type KitLayers } from '../../src/engine/club/paint';
 import type { ClubKit } from '../../src/engine/club/section';
 import { PALETTES } from '../../src/engine/club/start';
 import { STAR_STEPS } from '../../src/engine/home/milestones';
@@ -274,5 +274,118 @@ describe('двойной наградной кант 20 ★ (074 Т3, Момен
     expect(pixel(back, n, Math.round(0.15 * n), cy)).toEqual(rgbOf(STAR_PLATINUM));
     expect(pixel(back, n, Math.round(0.15 * n), cy)).not.toEqual(rgbOf(KANT_GOLD));
     expect(pixel(back, n, Math.round(0.85 * n), cy)).toEqual(rgbOf(KANT_GOLD));
+  });
+});
+
+describe('К4 (076 Т4b): «Звёздная II» (2 знака спереди и сзади, 2 мини-щита на красном) и двойной луч sheen', () => {
+  it('К4: stars === 2 даёт 2 знака и над фамилией на спине, и парой на груди спереди (даже без chest и без третьего знака с chest)', () => {
+    // Ловит: пропажу пары звёзд спереди у p-star2 или появление третьего знака при совмещении stars: 2 с chest: true.
+    const front = milestoneMarks(GREEN, { stars: 2 }, true);
+    const back = milestoneMarks(GREEN, { stars: 2 }, false);
+    expect(front).toHaveLength(2);
+    expect(back).toHaveLength(2);
+    expect(milestoneMarks(GREEN, { stars: 2, chest: true }, true)).toEqual(front);
+    expect(milestoneMarks(GREEN, { stars: 2, chest: true }, false)).toEqual(back);
+    expect(front.every((m) => !m.shield)).toBe(true);
+    expect(back.every((m) => !m.shield)).toBe(true);
+    const n = 200;
+    const paintedFront = paintKit(layer(n, [255, 0, 0]), GREEN, boxOf(n, false), { stars: 2 });
+    const paintedBack = paintKit(layer(n, [255, 0, 0]), GREEN, boxOf(n, true), { stars: 2 });
+    for (const m of front) expect(pixel(paintedFront, n, Math.round(m.u * n), Math.round(m.v * n))).toEqual(rgbOf(KANT_GOLD));
+    for (const m of back) expect(pixel(paintedBack, n, Math.round(m.u * n), Math.round(m.v * n))).toEqual(rgbOf(KANT_GOLD));
+  });
+
+  it('К4: ТАБУ — на красной и бордовой форме stars === 2 рисует 2 мини-щита спереди и 2 мини-щита со спины', () => {
+    // Ловит: пустую спину/грудь у красной формы p-star2 или звезду вместо мини-щита (ТАБУ).
+    const n = 200;
+    for (const body of ['#c8102e', '#7a1020']) {
+      const kit: ClubKit = { ...RED, body, sleeves: body };
+      for (const front of [true, false]) {
+        const marks = milestoneMarks(kit, { stars: 2 }, front);
+        expect(marks, `${body} front=${front}`).toHaveLength(2);
+        expect(marks.every((m) => m.shield), `${body} front=${front}`).toBe(true);
+        const out = paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, !front), { stars: 2 });
+        const plain = paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, !front));
+        const white = rgbOf(starTrim(kit));
+        for (const m of marks) {
+          const cx = Math.round(m.u * n);
+          const cy = Math.round(m.v * n);
+          const r = Math.round(m.r * n);
+          const corner = [cx + Math.round(0.7 * r), cy - Math.round(0.9 * r)] as const;
+          expect(pixel(out, n, cx, cy), `${body} center`).toEqual(white);
+          expect(pixel(out, n, ...corner), `${body} corner`).toEqual(white);
+          expect(pixel(plain, n, ...corner), `${body} plain`).not.toEqual(white);
+        }
+      }
+    }
+  });
+
+  it('К4: двойной шёлковый луч deco.sheen работает на front, back и hang; шеврон без sheen — только спереди', () => {
+    // Ловит: отсутствие блика на спине или вешалке, один слившийся луч вместо двойного или появление sheen на спине шеврона.
+    const n = 200;
+    const lum = (rgb: number[]): number => 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+    // Точка на диагонали t = ((x - 0.25w)*0.5w + y*h) / (0.25w² + h²)
+    const diagPt = (t: number): [number, number] => [Math.round((0.25 + 0.5 * t) * n), Math.round(t * n)];
+    for (const box of [boxOf(n, false), boxOf(n, true), { x0: 10, y0: 10, sx: 1 / (n - 20), sy: 1 / (n - 20), mirror: true }]) {
+      const plain = paintKit(layer(n, [255, 0, 0]), GREEN, box);
+      const sheen = paintKit(layer(n, [255, 0, 0]), GREEN, box, { sheen: true });
+      expect(sheen).not.toEqual(plain);
+      const peak1 = lum(pixel(sheen, n, ...diagPt(0.44)));
+      const valley = lum(pixel(sheen, n, ...diagPt(0.535)));
+      const peak2 = lum(pixel(sheen, n, ...diagPt(0.61)));
+      const baseLum = lum(pixel(plain, n, ...diagPt(0.44)));
+      expect(peak1).toBeGreaterThan(baseLum + 50);
+      expect(peak2).toBeGreaterThan(baseLum + 40);
+      expect(valley).toBeLessThan(peak1 - 40);
+      expect(valley).toBeLessThan(peak2 - 30);
+    }
+    const turq = prizeOf('p-turq')!.kit!;
+    expect(paintKit(layer(n, [255, 0, 0]), turq, boxOf(n, true))).toEqual(paintKit(layer(n, [255, 0, 0]), turq, boxOf(n, true), {}));
+    expect(paintKit(layer(n, [255, 0, 0]), turq, boxOf(n, false))).not.toEqual(paintKit(layer(n, [255, 0, 0]), { ...turq, pattern: 'plain' }, boxOf(n, false)));
+  });
+
+  it('К4: ТАБУ — на синем клубе sheen строго бело-платиновый без золота, а на белой ткани даёт видимое оттенение кромки', () => {
+    // Ловит: золотой/жёлтый оттенок в sheen на синей форме (ТАБУ) или невидимый белый блик по белому полотну.
+    const n = 200;
+    const blue = PALETTES.find((p) => p.body === '#2f6fe0')!;
+    const grom = PALETTES.find((p) => p.body === '#f4f4f4')!;
+    const whiteKit: ClubKit = { pattern: 'plain', body: '#ffffff', sleeves: '#ffffff', trim: '#2f9a27' };
+    const diagPt = (t: number): [number, number] => [Math.round((0.25 + 0.5 * t) * n), Math.round(t * n)];
+    for (const kit of [blue, grom]) {
+      const plain = paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, true));
+      const out = paintKit(layer(n, [255, 0, 0]), kit, boxOf(n, true), { sheen: true });
+      let badGold = 0;
+      for (let i = 0; i < out.length; i += 4) {
+        if ([0, 1, 2].every((c) => out[i + c] === plain[i + c])) continue;
+        const h = hue(`#${[0, 1, 2].map((c) => (out[i + c] ?? 0).toString(16).padStart(2, '0')).join('')}`);
+        if (h !== null && h >= 38 && h <= 62) badGold++;
+      }
+      expect(badGold, kit.body).toBe(0);
+    }
+    const whiteOut = paintKit(layer(n, [255, 0, 0]), whiteKit, boxOf(n, false), { sheen: true });
+    const core = pixel(whiteOut, n, ...diagPt(0.44));
+    const edgePx = pixel(whiteOut, n, ...diagPt(0.535));
+    expect(core[0]!).toBeGreaterThanOrEqual(250);
+    expect(edgePx[0]!).toBeLessThan(core[0]! - 20);
+  });
+
+  it('К13 (076 R1): парные мини-щиты палитры № 2 (красно-белые полосы) оба белые с тёмным ободком независимо от полосы', () => {
+    // Ловит: разнобой пары мини-щитов на красно-белой полосатой форме № 2 (один золотой на белой полосе, второй белый на красной).
+    const redStripes = PALETTES[1]!;
+    expect(redStripes.pattern).toBe('stripes');
+    const frontMarks = milestoneMarks(redStripes, { stars: 2 }, true);
+    expect(frontMarks).toHaveLength(2);
+    // Убеждаемся, что знаки действительно попадают на разные по светлоте полосы (красную и белую)
+    const fabrics = frontMarks.map((m) => fabricAt(redStripes, m.u, m.v, false));
+    expect(new Set(fabrics).size).toBe(2);
+    for (const m of frontMarks) {
+      expect(m.shield).toBe(true);
+      expect(markStyle(redStripes, m, false)).toEqual({ fill: KANT_WHITE, rim: EMBROIDER_DARK });
+    }
+    const backMarks = milestoneMarks(redStripes, { stars: 2 }, false);
+    for (const m of backMarks) {
+      expect(m.shield).toBe(true);
+      expect(markStyle(redStripes, m, true)).toEqual({ fill: KANT_WHITE, rim: EMBROIDER_DARK });
+    }
   });
 });

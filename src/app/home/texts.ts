@@ -2,6 +2,8 @@
  * Тексты Дома из вида (`homeView`): ключи и числа → строки i18n. Чистые функции: экран подставляет готовое и ничего не считает.
  * Правила — `tools/mock-map/home-rules.mjs` (главная кнопка, замки), `home-parts.mjs` (табло, замок). Склонения — `i18n/plural`.
  */
+import ruLeagues from '../../content/courses/ru/leagues.json';
+import type { LeagueFrame } from '../../content/schema/leagues';
 import yard from '../../content/yard.json';
 import type { HomeInput, HouseView } from '../../engine/home';
 import type { HomeView } from '../../engine/home/view';
@@ -15,6 +17,18 @@ const num = (n: number): string => n.toLocaleString('ru-RU').replace(/\s/g, NB);
 
 /** Подстановка `{x}` в строку i18n. */
 export const fill = (s: string, vars: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
+
+/** Число новых букв следующей лиги из каркаса курса (`leagues.json`); по умолчанию — следующая после `yard` (`district`). */
+export function nextLeagueNewKeys(frames: readonly LeagueFrame[] = ruLeagues as LeagueFrame[], afterId = 'yard'): number {
+  const i = frames.findIndex((f) => f.id === afterId);
+  return (i >= 0 ? frames[i + 1]?.newKeys : undefined) ?? 0;
+}
+
+/** Склонение «N новых букв» для анонсов следующей лиги на Доме, Карте, Пути и в газете (076-Р3). */
+export const newLettersVars = (n: number): { n: number; letters: string } => ({ n, letters: plural(n, t.newLetters) });
+
+/** Анонс следующей лиги («12 новых букв и новые игры»): единая функция для Дома, Карты и Пути. */
+export const regionAnnounceText = (n: number = nextLeagueNewKeys()): string => fill(t.regionAnnounce, newLettersVars(n));
 
 /** Подстановка без двойных ёлочек `««…` / `…»»` (072 Т37): если значение уже содержит ёлочки, внешние `«{key}»` не добавляются. */
 export function fillNoDoubleQuotes(tpl: string, vars: Record<string, string | number>, key = 'name'): string {
@@ -50,7 +64,7 @@ export function mainText(v: HomeView, lessonName: (n: number) => string): MainTe
     const flag = t.flags[m.flag] ?? '';
     return { ...none, lead: fill(t.cupLead, { flag }), action: t.go, where: m.nextLesson === null ? where : `${where}${NB}·${NB}${fill(t.thenLesson, { n: m.nextLesson })}` };
   }
-  if (m.kind === 'region') return { ...none, lead: fill(t.regionLead, { cup: m.cup === 'ours' ? '' : m.cup === 'silver' ? t.cupSilver : t.cupWaits }), action: t.region, where: t.regionWhere };
+  if (m.kind === 'region') return { ...none, lead: fill(t.regionLead, { cup: m.cup === 'ours' ? '' : m.cup === 'silver' ? t.cupSilver : t.cupWaits }), action: t.region, where: fill(t.regionWhere, newLettersVars(nextLeagueNewKeys())) };
   if (m.kind === 'done') return { ...none, lead: t.doneLead, lead2: t.doneLead2, action: t.doneAction, where: t.doneWhere };
   if (m.kind === 'stars') return { ...none, lead: t.starsLead, action: t.stars2, where: fill(t.starsWhere, { missing: m.missing, from: m.from, to: m.to }) };
   const where = whereOf(m.home, m.street);

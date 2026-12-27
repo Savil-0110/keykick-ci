@@ -1,233 +1,110 @@
 /**
- * Пред-бета автосимулятор полной дуги Двора на 2 профилях (075 Т7, 075-Р7, К7):
- * на одном устройстве (`createStore` + `createSession` со всеми боевыми разделами `SECTIONS`) от чистого создания профиля
- * и вводного комикса проходят весь Двор (`32` урока, `10` ступеней стройки, `8` учебных игр, `18` основных туров Школы +
- * тур `19+` «вперемешку» + `4` тактики, `39` паков форм + призовые, `8` газет, `5` видео, `7` матчей Кубка двора и выкуп
- * всех `11` вещей Лавки на `1 160 ●`) два контрастных профиля:
- * 1) «Отличник 3★» — `96/96 ★`, веха `15 ★` → золотой скин ступеней, веха `20 ★` → двойной кант формы, все награды;
- * 2) «Средний/Слабый 1–2★» — анти-фарм повторов Бронзы/Серебра (`0 ●`), честная доплата разницы (`20 → 50 → 100 %`),
- *    обратная совместимость пред-Ц7 `learn.step = 2 → Золото +50 %` без миграций, `2` провала урока подряд → «Минута тренера»,
- *    ничья в плей-офф Кубка → серия пенальти, достаточность монет (`≥ 1 160 ●`) для полного выкупа Лавки без единого `3★`.
+ * Финальный автосимулятор полной дуги Двора Беты v2.0 на 2 профилях (075 Т7, 076 Т6, К7):
+ * на одном устройстве (`createStore` + `createSession` со всеми боевыми разделами `SECTIONS`) в канале `next`
+ * от чистого создания профиля и вводного комикса проходят весь Двор (`32` урока, `10` ступеней стройки, `8` учебных игр,
+ * `18` основных туров Школы + тур `19+` «вперемешку» + `4` тактики, `39` паков форм + призовые, `8` газет, `5` видео,
+ * `7` матчей Кубка двора и выкуп всех `11` вещей Лавки на `1 160 ●`) два контрастных профиля:
+ * 1) «Отличник 3★» — `96/96 ★`, утро 3-го дня Базы (`mark: 'new'` при `left > 0`, без `'afterMatch'`), порог `70 ★`
+ *    Золотого стадиона (фокус `60..69 ★ → 70 ★` в `rewardsOf`, металл до `70 ★`, позолота с `70 ★`), единый
+ *    `expertProgress(school)` с пенальти (на 9-м туре `done === false`, на 10-м — `done === true`, кап `bonusSteps ≤ 5`);
+ * 2) «Средний/Слабый 1–2★» — анти-фарм повторов Бронзы/Серебра (`0 ●`), доплата разницы (`20 → 50 → 100 %`),
+ *    совместимость пред-Ц7 `learn.step = 2 → Золото +50 %`, `2` провала → «Минута тренера», ничья в плей-офф Кубка →
+ *    серия пенальти, достаточность монет (`≥ 1 160 ●`) на всю Лавку без единого `3★`;
+ * 3) В финале — атомарный перенос `adoptNextToRelease(kv, 2, 'release')` реальных ключей обоих профилей из
+ *    `keykick2-next.*` в `keykick2.*` (`device` последним, откат при `quota` на `device`, пропуск при непустом
+ *    `keykick2.*`, 0 касаний ключей `v1` `keykick.*`).
  */
 import { describe, expect, it } from 'vitest';
 import yardCfg from '../../src/content/yard.json';
 import { wornOf } from '../../src/app/base/play';
 import { endMinute, minuteOf } from '../../src/app/coach/run';
-import { cupRead, cupStart, finishCupRun } from '../../src/app/cup/run';
+import { cupStart } from '../../src/app/cup/run';
 import { beginSeries, needsSeries, resultOf, seriesKey } from '../../src/app/cup/seriesFlow';
-import { homeInputOfData, trainersOfData, type SectionReader } from '../../src/app/home/fromData';
-import { factsOf } from '../../src/app/home/input';
-import { finishRun as finishMatchRun, matchRead } from '../../src/app/match/finish';
-import { feed, prepareLessonRun, startRun, type Run } from '../../src/app/match/run';
+import { defaultSelectedIndex, rewardsOf } from '../../src/app/head/rewards';
+import { prepareLessonRun, startRun } from '../../src/app/match/run';
 import { SECTIONS, walletOf } from '../../src/app/save/sections';
-import { createSession, type Session } from '../../src/app/save/session';
+import { createSession } from '../../src/app/save/session';
+import { adoptNextToRelease, createKeyValue, type KeyValue } from '../../src/app/save/storage';
+import { createStore } from '../../src/app/save/store';
 import { journalView } from '../../src/app/school/journal';
 import { tasks } from '../../src/app/school/tasks';
-import { nextRun, openRun, settleRun, startFix, submitFix, submitRun, typeInto } from '../../src/app/school/tour';
-import { buyPatch, shopView } from '../../src/app/shop/input';
-import { enterHome } from '../../src/app/story/entry';
+import { shopView } from '../../src/app/shop/input';
 import { numbersOf } from '../../src/app/story/paperFacts';
 import { paperInOf, paperSectionsOf } from '../../src/app/story/paperIn';
-import { albumView, markShownTo, pendingPack } from '../../src/engine/album/award';
+import { albumView } from '../../src/engine/album/award';
 import { lockerView } from '../../src/engine/album/locker';
 import { starsTotal } from '../../src/engine/album/prizes';
-import { albumDef, type Album } from '../../src/engine/album/section';
+import { albumDef } from '../../src/engine/album/section';
 import { TACTIC_IDS } from '../../src/engine/base/games/mini';
+import { baseView, FUN_GAMES } from '../../src/engine/base/open';
+import { baseDef } from '../../src/engine/base/section';
 import { kantTrim, kantVein } from '../../src/engine/club/milestones';
 import { DEFAULT_COACH, DEFAULT_PALETTE, clubFromDraft } from '../../src/engine/club/start';
 import { idleMinute, minuteStep } from '../../src/engine/coach/minute';
 import { coachDef, type CoachKeys } from '../../src/engine/coach/section';
 import { ruCourseDef } from '../../src/engine/course/section';
-import { ROUND_KEYS, cupDef, cupMilestones, type Cup, type CupResultView, type RoundKey, type SeriesResult } from '../../src/engine/cup';
+import { ROUND_KEYS, cupDef, type Cup, type RoundKey } from '../../src/engine/cup';
 import { dayDef, type Day } from '../../src/engine/day/section';
 import type { FormState } from '../../src/engine/form/rank';
 import { formDef } from '../../src/engine/form/section';
-import { stadiumView } from '../../src/engine/home';
-import { stadiumDef, type Stadium } from '../../src/engine/home/section';
+import { houseState, stadiumView, systemOpen } from '../../src/engine/home';
+import { milestonesView } from '../../src/engine/home/milestones';
+import { stadiumDef } from '../../src/engine/home/section';
 import { ROUNDS } from '../../src/engine/home/yard';
 import { CUM_MEDAL_SHARE, finishLearn, learnPatch } from '../../src/engine/learn/finish';
 import { GAMES, type LearnCtx } from '../../src/engine/learn/queue';
 import { rateHundredths } from '../../src/engine/learn/rate';
 import { learnDef, type Learn } from '../../src/engine/learn/section';
 import { startLearn, stepLearn } from '../../src/engine/learn/steps';
-import { presetRules, type FinishCtx, type ResultView, type RunningMatch } from '../../src/engine/match';
-import { correctInput } from '../../src/engine/school/answers';
-import { EMBLEM_FULL } from '../../src/engine/school/medal';
-import { schoolDef, type School } from '../../src/engine/school/section';
-import { tourPlan } from '../../src/engine/school/tour';
-import { shopDef, type Shop } from '../../src/engine/shop/section';
+import { presetRules } from '../../src/engine/match';
+import { prefix } from '../../src/engine/release/keys';
+import { EMBLEM_FULL, expertProgress } from '../../src/engine/school/medal';
+import { emptySchool, schoolDef, type School } from '../../src/engine/school/section';
 import { COMIC_IDS, PAPER_COUNT, VIDEO_IDS, openVideos, releasedPapers, storyDef, type EntryWindow, type Story } from '../../src/engine/story';
 import { expectedHit } from '../../src/engine/typing/typing';
-import { courseLessons, dictionary, keymap, yardPack } from '../course/yard';
-import { setup } from '../fixtures/storageKit';
+import { courseLessons, dictionary, keymap } from '../course/yard';
+import {
+  SHOP_TOTAL_PRICE,
+  activeEnv,
+  buyAllShopItems,
+  clockMs,
+  dayStr,
+  drainHomeStory,
+  homeOf,
+  openPendingPacks,
+  playMatchToWhistle,
+  readerOf,
+  runSchoolTour,
+  secOf,
+  whistleCup,
+  whistleLesson,
+} from '../fixtures/beta-arc-helpers';
+import { MemStorage } from '../fixtures/storageKit';
 
-const PACK_FACTS = factsOf(yardPack);
-const SHOP_TOTAL_PRICE = yardCfg.catalog.reduce((sum, item) => sum + item.price, 0);
-const START_UTC = Date.UTC(2026, 11, 1, 10, 0, 0);
-const dayStr = (d: number): string => new Date(START_UTC + d * 86_400_000).toISOString().slice(0, 10);
-const clockMs = (d: number, seq: number): number => START_UTC + d * 86_400_000 + seq * 60_000;
+const V1_KEYS: Readonly<Record<string, string>> = {
+  'keykick.save': '{"v1":"сохранение первой версии"}',
+  'keykick.device': '{"v1":"устройство первой версии"}',
+  'keykick.player.p1': '{"v1":"профиль v1"}',
+};
 
-function activeEnv(session: Session): { pid: string; sections: Readonly<Record<string, { data: unknown } | undefined>> } {
-  const p = session.player.value;
-  if (p.kind !== 'ok') throw new Error(`active player not ok: ${p.kind}`);
-  return { pid: p.pid, sections: p.env.sections };
+function assertV1Intact(mem: MemStorage): void {
+  for (const [k, v] of Object.entries(V1_KEYS)) expect(mem.map.get(k), `v1 key ${k}`).toBe(v);
 }
 
-const secOf = <T>(s: Session, def: { name: string; empty(): T }): T => (activeEnv(s).sections[def.name]?.data as T | undefined) ?? def.empty();
-const readerOf = (s: Session): SectionReader => <T>(name: string, empty: T): T => (activeEnv(s).sections[name]?.data as T | undefined) ?? empty;
-const homeOf = (s: Session, today: string) => homeInputOfData(readerOf(s), activeEnv(s).pid, PACK_FACTS, today);
-
-/** Дренирует все доступные сюжетные окна входа на Дом (комиксы, видео, выпуски газеты) и сохраняет `story`. */
-function drainHomeStory(session: Session, today: string, seenWindows: EntryWindow[]): void {
-  for (let guard = 0; guard < 16; guard++) {
-    const { pid } = activeEnv(session);
-    const home = homeOf(session, today);
-    const story = secOf(session, storyDef);
-    const facts = numbersOf(paperInOf(paperSectionsOf(readerOf(session), pid)));
-    const entered = enterHome(story, { cur: home.cur, cup: cupMilestones(secOf(session, cupDef)), day: home.day, facts });
-    if (entered.story !== story) expect(session.save({ story: entered.story }).ok).toBe(true);
-    if (entered.window === null) break;
-    seenWindows.push(entered.window);
-  }
-}
-
-/** Вскрывает все накопленные паки форм в Раздевалке (`pendingPack` → `markShownTo`). */
-function openPendingPacks(session: Session): void {
-  let opened = 0;
-  let album: Album = secOf(session, albumDef);
-  for (let next = pendingPack(album); next !== null; next = pendingPack(album)) {
-    album = markShownTo(album, next.k);
-    opened++;
-  }
-  if (opened > 0) expect(session.save({ album }).ok).toBe(true);
-}
-
-type MatchMode = 'perfect' | 'weak1' | 'weak2' | 'closeLoss' | 'fail' | 'draw';
-
-/** Прогоняет `Run` через настоящий редьюсер печати `feed` в заданном режиме точности/исхода. */
-function playMatchToWhistle(r0: Run, mode: MatchMode, startClock: number): Run {
-  let r = r0;
-  let t = startClock;
-  for (let stepIdx = 0; stepIdx < 12_000 && r.state.phase !== 'result'; stepIdx++) {
-    if (r.state.phase === 'idle') throw new Error('match is idle');
-    const s: RunningMatch = r.state;
-    t += 140;
-    if (s.phase === 'break') {
-      r = feed(r, { type: 'half2', t: t + 6000 }).run;
-      continue;
-    }
-    if (s.phase === 'penalty') {
-      r = feed(r, { type: 'penalty', t, answer: mode === 'perfect' ? 'hit' : 'skip' }).run;
-      continue;
-    }
-    if (!s.typing) continue;
-
-    let targetErrors = 0;
-    if (s.phase !== 'warmup') {
-      const idx = s.plan[s.at]?.index ?? 0;
-      if (mode === 'fail') targetErrors = s.rules.concedeMin;
-      else if (mode === 'closeLoss') targetErrors = s.score.me < 2 ? 0 : s.rules.concedeMin;
-      else if (mode === 'draw') targetErrors = s.rules.goalMax + 1;
-      else if (mode === 'weak1') targetErrors = s.phase === 'half1' && idx === 0 ? s.rules.concedeMin : 0;
-      else if (mode === 'weak2') targetErrors = s.phase === 'half1' && idx < 3 ? Math.min(s.rules.concedeMin - 1, Math.max(2, s.rules.goalMax + 1)) : 0;
-    }
-
-    const curAttackErrors = s.attackErrors + s.typing.lineErrors;
-    if (curAttackErrors < targetErrors && !s.typing.missed.includes(s.typing.pos)) {
-      const wrongCh = s.typing.text[s.typing.pos]?.toLowerCase() === 'а' ? 'о' : 'а';
-      const wrongHit = expectedHit(keymap, { ...s.typing, text: wrongCh, pos: 0 });
-      r = feed(r, { type: 'key', code: wrongHit?.key.code ?? 'KeyF', key: wrongCh, t }).run;
-    } else {
-      const hit = expectedHit(keymap, s.typing);
-      r = feed(r, { type: 'key', code: hit?.key.code ?? '', key: s.typing.text[s.typing.pos] ?? '', t }).run;
-    }
-  }
-  expect(r.state.phase).toBe('result');
-  return r;
-}
-
-function whistleLesson(session: Session, run: Run, ctx: FinishCtx): ResultView {
-  const fin = finishMatchRun(run, ctx, {
-    read: () => matchRead(activeEnv(session).sections),
-    save: (patch) => session.save(patch),
-    readStory: () => secOf(session, storyDef),
-    journal: { put: () => Promise.resolve() },
-  });
-  if (fin.kind !== 'done') throw new Error(`unexpected finish kind: ${fin.kind}`);
-  return fin.view;
-}
-
-function whistleCup(session: Session, run: Run, ctx: { now: number; day: string; matchId: string; round: RoundKey }, series: SeriesResult | null = null): CupResultView {
-  const fin = finishCupRun(run, ctx, {
-    read: () => cupRead(activeEnv(session).sections),
-    save: (patch) => session.save(patch),
-    readStory: () => secOf(session, storyDef),
-    journal: { put: () => Promise.resolve() },
-  }, series);
-  if (fin.kind !== 'cup') throw new Error(`unexpected cup finish kind: ${fin.kind}`);
-  return fin.view;
-}
-
-function runSchoolTour(session: Session, today: string, seed: number, makeOneMistake = false): void {
-  const school: School = secOf(session, schoolDef);
-  const wallet = walletOf(activeEnv(session).sections);
-  const stadium: Stadium = secOf(session, stadiumDef);
-  const plan = tourPlan(school, tasks, school.grade, seed, { trainerDone: trainersOfData(readerOf(session)) });
-  expect(plan).not.toBeNull();
-  let run = openRun(plan!);
-  if (run.stage === 'trainer') run = { ...run, stage: 'ask' };
-  let mistook = false;
-  while (run.stage === 'ask') {
-    const task = run.tour.tasks[run.tour.i]!;
-    if (makeOneMistake && !mistook && task.answer.kind === 'integer') {
-      mistook = true;
-      run = submitRun(typeInto(run, { kind: 'integer', value: '999999' }));
-      expect(run.stage).toBe('etalon');
-      run = nextRun(run);
-      continue;
-    }
-    run = submitRun(typeInto(run, correctInput(task.answer)));
-  }
-  expect(run.stage).toBe('result');
-  const settled = settleRun(run, { wallet, school, stadium }, today);
-  expect(settled.school).not.toBeNull();
-  let nextSchool = settled.school!;
-  if (mistook) {
-    let fixRun = startFix(settled.run);
-    expect(fixRun.stage).toBe('fix');
-    fixRun = typeInto(fixRun, correctInput(fixRun.tour.tasks[fixRun.fixIdx!]!.answer));
-    const fixed = submitFix(fixRun, nextSchool);
-    expect(fixed.run.last).toBe('ok');
-    nextSchool = fixed.school;
-  }
-  expect(session.save({ school: nextSchool }).ok).toBe(true);
-}
-
-function buyAllShopItems(session: Session, today: string): number {
-  let spent = 0;
-  for (const item of yardCfg.catalog) {
-    const out = buyPatch({ wallet: walletOf(activeEnv(session).sections), shop: secOf<Shop>(session, shopDef) }, item.id, homeOf(session, today).cur);
-    expect(out.ok, `buy ${item.id}`).toBe('ok');
-    expect(session.save(out.patch!).ok).toBe(true);
-    spent += item.price;
-  }
-  const view = shopView(homeOf(session, today));
-  expect(view.all).toBe(true);
-  expect(view.dream).toBeNull();
-  return spent;
-}
-
-describe('К7 (075-Р7): пред-бета симулятор полной дуги Двора на 2 профилях', () => {
-  it('К7 проходит полную дугу Двора на одном устройстве для «Отличника 3★» и «Среднего/Слабого 1–2★»', async () => {
-    // Ловит: рассинхрон разделов сохранения на длинной дуге 32 уроков + 18/19 туров Школы + 7 раундов Кубка + 8 газет + 5 видео,
-    // фарм монет на повторах Бронзы/Серебра учебных игр, поломку доплаты +50 % со старого learn.step=2, несрабатывание
-    // «Минуты тренера» после 2 провалов подряд, отсутствие пенальти при ничьей в Кубке и нехватку монет слабому профилю на Лавку 1 160 ●.
+describe('К7 (075-Р7, 076 Т6): финальный автосимулятор полной дуги Двора Беты v2.0 на 2 профилях', () => {
+  it('К7 проходит полную дугу Двора на 2 профилях с инвариантами Цикла 8 и переносом adoptNextToRelease', async () => {
     expect(SHOP_TOTAL_PRICE).toBe(1160);
     expect(courseLessons).toHaveLength(32);
+    expect(yardCfg.gold.fromStars).toBe(70);
 
-    const store = setup().open(SECTIONS);
+    const mem = new MemStorage();
+    for (const [k, v] of Object.entries(V1_KEYS)) mem.map.set(k, v);
+    const tabMem = new MemStorage();
+    const kv = createKeyValue(mem);
+    const nextStore = createStore({ prefix: prefix(2, 'next'), local: kv, session: createKeyValue(tabMem), defs: SECTIONS });
+
     let pidSeq = 0;
-    const session = createSession({ store, defs: SECTIONS, newPid: () => `p075000${++pidSeq}` });
+    const session = createSession({ store: nextStore, defs: SECTIONS, newPid: () => `p076000${++pidSeq}` });
     await session.init();
 
     // --- ПРОФИЛЬ 1: «Отличник 3★» ---
@@ -256,7 +133,9 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       expect(session.save(learnPatch(out.save)).ok).toBe(true);
     }
 
-    let p1GoldSkinChecked = false;
+    let p1Day3BaseChecked = false;
+    let p1GoldFocusChecked = false;
+    let p1GoldOpenChecked = false;
     let p1DoubleKantChecked = false;
     let p1CupPlayed = 0;
 
@@ -266,6 +145,22 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       if (idx % 2 === 0) dayIdx++;
       const today = dayStr(dayIdx);
       const now = clockMs(dayIdx, idx + 1);
+
+      // К1 (076-Р1): утро 3-го дня до первого матча дня (`matchesToday === 0`, `played < 8` → `left > 0`):
+      // База открыта без `'afterMatch'`, горит метка `'new'`, доступные по вехам игры на интерес открыты утром.
+      if (!p1Day3BaseChecked && idx === 4) {
+        const morning = homeOf(session, today);
+        expect(morning).toMatchObject({ day: 3, matchesToday: 0 });
+        expect(yardCfg.locks.base.matches - morning.played).toBeGreaterThan(0);
+        expect(houseState('base', morning)).toEqual({ lock: null, sub: null, mark: 'new' });
+        expect(systemOpen('base', morning)).toBe(true);
+        const bv = baseView(secOf(session, baseDef), secOf(session, learnDef), {
+          day: today, cur: morning.cur, open: true, matchesToday: 0, cupPlayed: morning.cupPlayed === true,
+        });
+        expect(bv.fun.find((f) => f.id === 'keepy')).toMatchObject({ open: true, wait: null });
+        expect(bv.fun.every((f) => f.wait === null || f.wait === 'later')).toBe(true);
+        p1Day3BaseChecked = true;
+      }
 
       const stage = yardCfg.stageOfLesson[idx] ?? 1;
       const run = playMatchToWhistle(prepareLessonRun(lesson, 1000 + idx, activeEnv(session).sections), 'perfect', now);
@@ -279,12 +174,29 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       drainHomeStory(session, today, p1Windows);
 
       const totalStars = starsTotal(secOf(session, ruCourseDef));
-      if (!p1GoldSkinChecked && totalStars >= 15) {
-        const st = stadiumView(homeOf(session, today));
-        expect(st.built).toBeGreaterThanOrEqual(2);
-        expect(st.golds.length).toBeGreaterThan(0);
+      const curHome = homeOf(session, today);
+      const st = stadiumView(curHome);
+
+      // К4 (076-Р4a): до 70 ★ — металл (`gold.open === false`), в диапазоне `60..69 ★` фокус в `rewardsOf` стоит на `70 ★` (индекс 5).
+      if (totalStars >= 60 && totalStars < yardCfg.gold.fromStars) {
+        expect(st.golds).toEqual([]);
+        const ms = milestonesView({ stars: totalStars, fans: curHome.fans, cupWon: false, golds: st.golds });
+        expect(ms.gold).toMatchObject({ from: 70, open: false, n: 0 });
+        const rw = rewardsOf(ms, 'stars', 'Молния');
+        expect(defaultSelectedIndex(ms, 'stars')).toBe(5);
+        expect(rw.defaultIndex).toBe(5);
+        expect(rw.tiles[5]).toMatchObject({ id: 'gold', badge: '70', mode: 'focus' });
+        p1GoldFocusChecked = true;
+      }
+      if (!p1GoldOpenChecked && totalStars >= yardCfg.gold.fromStars) {
+        expect(st.built).toBeGreaterThanOrEqual(6);
+        expect(st.golds.length).toBeGreaterThanOrEqual(6);
         expect(st.goldWaiting).toBe(false);
-        p1GoldSkinChecked = true;
+        const ms = milestonesView({ stars: totalStars, fans: curHome.fans, cupWon: false, golds: st.golds });
+        expect(ms.gold).toMatchObject({ from: 70, open: true, n: st.golds.length });
+        const rw = rewardsOf(ms, 'stars', 'Молния');
+        expect(rw.tiles[5]).toMatchObject({ id: 'gold', mode: 'done' });
+        p1GoldOpenChecked = true;
       }
       if (!p1DoubleKantChecked && totalStars >= 20) {
         const look = wornOf(activeEnv(session).sections);
@@ -306,9 +218,35 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       }
     }
 
+    // К1 (076-Р1): утро после прохождения всех вех (`matchesToday === 0`) — База и все 5 игр на интерес доступны без `'afterMatch'`.
+    const p1MorningAfter = dayStr(dayIdx + 1);
+    const p1MorningHome = homeOf(session, p1MorningAfter);
+    expect(p1MorningHome.matchesToday).toBe(0);
+    expect(houseState('base', p1MorningHome)).toEqual({ lock: null, sub: null, mark: '' });
+    expect(houseState('school', p1MorningHome).sub).toEqual({ key: 'afterMatch' });
+    const allFunMorning = baseView(secOf(session, baseDef), secOf(session, learnDef), {
+      day: p1MorningAfter, cur: p1MorningHome.cur, open: true, matchesToday: 0, cupPlayed: p1MorningHome.cupPlayed === true,
+    });
+    expect(allFunMorning.fun).toHaveLength(FUN_GAMES.length);
+    expect(allFunMorning.fun.every((f) => f.open && f.wait === null)).toBe(true);
+
+    // К1 (076-Р1): единый `expertProgress(school)` в дуге Отличника: с 32 задачами пенальти на 9-м туре `done === false`
+    // (кап `bonusSteps === 5`, не хватает 10-й медали), а сразу после 10-го тура `done === true` в Школе и газете.
     for (let tourN = 1; tourN <= 19; tourN++) {
       dayIdx++;
       runSchoolTour(session, dayStr(dayIdx), 3000 + tourN, false);
+      if (tourN === 9 || tourN === 10) {
+        const sc = secOf(session, schoolDef);
+        const ep = expertProgress(sc);
+        const jv = journalView(sc);
+        const pf = numbersOf(paperInOf(paperSectionsOf(readerOf(session), p1Pid)));
+        expect(ep.medals).toBe(tourN);
+        expect(ep.bonusSteps).toBe(5);
+        expect(ep.done).toBe(tourN === 10);
+        expect(ep.left).toBe(tourN === 9 ? 1 : 0);
+        expect(jv.expert.done).toBe(tourN === 10);
+        expect(pf.title).toBe(tourN === 10);
+      }
     }
 
     const p1Today = dayStr(dayIdx);
@@ -321,7 +259,7 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     const p1Stadium = stadiumView(p1Home);
     const p1Journal = journalView(p1School);
 
-    expect(p1GoldSkinChecked && p1DoubleKantChecked).toBe(true);
+    expect(p1Day3BaseChecked && p1GoldFocusChecked && p1GoldOpenChecked && p1DoubleKantChecked).toBe(true);
     expect(p1CupPlayed).toBe(7);
     expect(p1Cup.title).toBe('gold');
     expect(starsTotal(p1Course)).toBe(96);
@@ -349,7 +287,6 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     expect(p1Story.comics.final).toBeDefined();
     expect(COMIC_IDS).toContain('intro');
 
-    // Первый проход «Отличника» без переигровок даёт ~1 074 ● (ТЗ-3.11 «точный ≈ 1 020»); остаток на Лавку — повтор финала (ТЗ-8.13).
     const p1FirstPassCoins = walletOf(activeEnv(session).sections).coins;
     expect(p1FirstPassCoins).toBeGreaterThanOrEqual(1000);
     expect(p1FirstPassCoins).toBeLessThan(SHOP_TOTAL_PRICE);
@@ -378,7 +315,7 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     drainHomeStory(session, dayStr(p2Day), p2Windows);
     expect(p2Windows[0]).toEqual({ kind: 'comic', id: 'intro' });
 
-    // 1) Обратная совместимость пред-Ц7 сохранения: `learn.step = 2` → повторы 0 ●, Золото доплачивает +50 % без миграций.
+    // Обратная совместимость пред-Ц7 сохранения: `learn.step = 2` → повторы 0 ●, Золото доплачивает +50 %.
     const preC7Learn: Learn = { games: { mouse: { step: 2, plays: 2, best: 18_500, last: dayStr(p2Day - 1) } }, recent: ['mouse'], rest: 0 };
     expect(session.save({ learn: preC7Learn }).ok).toBe(true);
 
@@ -405,7 +342,6 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     expect(runLearnStep('mouse', 3, 3).coins).toBe(Math.max(1, Math.floor(expectedHalfHundredths / 100)));
     expect(secOf(session, learnDef).games.mouse?.step).toBe(3);
 
-    // 2) Остальные 7 учебных игр: честная прогрессия 20 → 50 → 100 % и строго 0 ● за любые повторы Бронзы/Серебра/Золота.
     let seq = 10;
     for (const g of GAMES.filter((x) => x.id !== 'mouse')) {
       expect(runLearnStep(g.id, 1, ++seq).coins).toBeGreaterThanOrEqual(1);
@@ -417,7 +353,6 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       expect(runLearnStep(g.id, 3, ++seq).coins).toBe(0);
     }
 
-    // 3) 32 урока на 1–2★ + 2 провала подряд → «Минута тренера» + ничья в плей-офф Кубка → серия пенальти.
     let coachMinuteVerified = false;
     let penaltySeriesVerified = false;
     let p2CupPlayed = 0;
@@ -429,7 +364,6 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
       if (idx % 2 === 0) p2Day++;
       const today = dayStr(p2Day);
       let now = clockMs(p2Day, 20 + idx * 4);
-
       const stage = yardCfg.stageOfLesson[idx] ?? 1;
 
       if (!coachMinuteVerified && !lesson.friendly) {
@@ -538,10 +472,12 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     const lessonStars = Object.values(p2Course.lessons).map((m) => m.stars);
     expect(lessonStars).toHaveLength(32);
     expect(lessonStars.every((s) => s === 1 || s === 2)).toBe(true);
-    expect(starsTotal(p2Course)).toBeGreaterThanOrEqual(32);
-    expect(starsTotal(p2Course)).toBeLessThanOrEqual(64);
+    const p2Stars = starsTotal(p2Course);
+    expect(p2Stars).toBeGreaterThanOrEqual(32);
+    expect(p2Stars).toBeLessThanOrEqual(64);
     expect(p2Stadium.built).toBe(10);
     expect(p2Stadium.golds).toEqual([]);
+    expect(milestonesView({ stars: p2Stars, fans: 0, cupWon: true, golds: p2Stadium.golds }).gold.open).toBe(false);
 
     expect(p2School.tours).toHaveLength(19);
     expect(p2School.tours[18]).toMatchObject({ n: 19, kind: 'mixed' });
@@ -563,5 +499,79 @@ describe('К7 (075-Р7): пред-бета симулятор полной ду�
     await session.choose(p1Pid);
     expect(starsTotal(secOf(session, ruCourseDef))).toBe(96);
     expect(shopView(homeOf(session, p1Today)).all).toBe(true);
+
+    // --- К5 (076-Р5): атомарный перенос `adoptNextToRelease` реальных ключей 2 профилей `keykick2-next.* → keykick2.*` ---
+    // 1) При отказе `quota` именно на `keykick2.device` откатываются ВСЕ ранее записанные ключи `keykick2.*`, `v1` не тронут.
+    const quotaOnDeviceKv: KeyValue = {
+      ...kv,
+      write: (k, v) => (k === 'keykick2.device' ? { ok: false, err: 'quota' } : kv.write(k, v)),
+    };
+    expect(adoptNextToRelease(quotaOnDeviceKv, 2, 'release')).toEqual({ kind: 'failed', err: 'quota' });
+    expect(kv.keys('keykick2.')).toEqual({ ok: true, value: [] });
+    assertV1Intact(mem);
+
+    // 2) Успешный перенос на пустом `release`-канале: `keykick2.device` пишется последним из обязательных, `v1` не тронут.
+    const writeLog: string[] = [];
+    const trackKv: KeyValue = {
+      ...kv,
+      write: (k, v) => {
+        writeLog.push(k);
+        return kv.write(k, v);
+      },
+    };
+    const adopted = adoptNextToRelease(trackKv, 2, 'release');
+    expect(adopted.kind).toBe('adopted');
+    const mandatoryWrites = writeLog.filter((k) => !/\.c[1-5]$/.test(k));
+    expect(mandatoryWrites[mandatoryWrites.length - 1]).toBe('keykick2.device');
+    expect(mandatoryWrites).toContain(`keykick2.player.${p1Pid}`);
+    expect(mandatoryWrites).toContain(`keykick2.player.${p2Pid}`);
+    assertV1Intact(mem);
+
+    // 3) Новая `release`-сессия открывает оба перенесённых профиля без потерь.
+    const releaseStore = createStore({ prefix: prefix(2, 'release'), local: kv, session: createKeyValue(new MemStorage()), defs: SECTIONS });
+    const releaseSession = createSession({ store: releaseStore, defs: SECTIONS, newPid: () => 'p076rel' });
+    await releaseSession.init();
+    await releaseSession.choose(p1Pid);
+    expect(starsTotal(secOf(releaseSession, ruCourseDef))).toBe(96);
+    expect(shopView(homeOf(releaseSession, p1Today)).all).toBe(true);
+    await releaseSession.choose(p2Pid);
+    expect(starsTotal(secOf(releaseSession, ruCourseDef))).toBe(p2Stars);
+    expect(shopView(homeOf(releaseSession, p2Today)).all).toBe(true);
+
+    // 4) При непустом `keykick2.*` повторный перенос пропускается и не трогает `v1`.
+    expect(adoptNextToRelease(kv, 2, 'release')).toEqual({ kind: 'skipped', reason: 'exists' });
+    assertV1Intact(mem);
+  });
+
+  it('К4 К1 (076 Т6): точные края порога 70 ★ и единого expertProgress(school) с пенальти', () => {
+    // Порог Золотого стадиона: 69 ★ → металл и фокус на индексе 5, 70 ★ → открыт и золотятся ступени 3★.
+    const ms69 = milestonesView({ stars: 69, fans: 5000, cupWon: false, golds: [1, 2, 3, 4, 5, 6] });
+    expect(ms69.gold).toMatchObject({ from: 70, open: false, n: 0 });
+    const rw69 = rewardsOf(ms69, 'stars', 'Молния');
+    expect(rw69.defaultIndex).toBe(5);
+    expect(rw69.tiles[5]).toMatchObject({ id: 'gold', mode: 'focus' });
+
+    const ms70 = milestonesView({ stars: 70, fans: 5000, cupWon: false, golds: [1, 2, 3, 4, 5, 6] });
+    expect(ms70.gold).toMatchObject({ from: 70, open: true, n: 6 });
+    const rw70 = rewardsOf(ms70, 'stars', 'Молния');
+    expect(rw70.tiles[5]).toMatchObject({ id: 'gold', mode: 'done' });
+    expect(rw70.defaultIndex).toBe(6);
+
+    // Единый expertProgress(school): 9 медалей + 50 задач пенальти → кап bonusSteps === 5, но done === false (минимум 10 медалей).
+    const makeSchool = (medals: number, penaltyTasks: number): School => {
+      const tours = Array.from({ length: medals }, (_, i) => ({
+        n: i + 1, kind: 'count', medal: 3 as const, first: 5, fixed: 0, day: dayStr(i + 1),
+      }));
+      return { ...emptySchool(), tours, knower: medals * 5 + penaltyTasks };
+    };
+    expect(expertProgress(makeSchool(9, 50))).toMatchObject({
+      medals: 9, extraTasks: 50, bonusSteps: 5, steps: 14, done: false, left: 1,
+    });
+    expect(expertProgress(makeSchool(10, 25))).toMatchObject({
+      medals: 10, extraTasks: 25, bonusSteps: 5, steps: 15, done: true, left: 0,
+    });
+    expect(expertProgress(makeSchool(10, 24))).toMatchObject({
+      medals: 10, extraTasks: 24, bonusSteps: 4, steps: 14, done: false, left: 1,
+    });
   });
 });

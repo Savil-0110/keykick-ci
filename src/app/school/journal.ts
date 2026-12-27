@@ -9,7 +9,7 @@ import type { Day } from '../../engine/day/section';
 import type { HomeInput } from '../../engine/home';
 import { stadiumView } from '../../engine/home/stadium';
 import { tacticForTour } from '../../engine/school/finish';
-import { EMBLEM_FULL, EXPERT_AT, emblemN, medalTours, partOf } from '../../engine/school/medal';
+import { EMBLEM_FULL, emblemN, expertProgress, partOf } from '../../engine/school/medal';
 import { KINDS, REPEAT_KIND, kindOf, lastNumbered, repeatDue, repeatStep, waitingKind } from '../../engine/school/order';
 import type { School, Tour } from '../../engine/school/section';
 import { wornOf } from '../base/play';
@@ -51,7 +51,7 @@ export interface JournalView {
   below: number;
   parts: { kind: string; on: boolean }[];
   tactics: { n: number; of: number; open: string[] };
-  expert: { left: number; pct: number; done: boolean };
+  expert: { left: number; pct: number; done: boolean; bonusSteps: number };
   nowN: number;
   nowKind: string;
   /** Текущий тур — 2-й тур вида, чья доля щита уже собрана в 1-м туре (Момент 28). */
@@ -168,8 +168,7 @@ export function journalView(school: School): JournalView {
   rows.push(blank('now', nowN));
   const lastShown = Math.max(MIN_ROWS, nowN + 2);
   for (let n = nowN + 1; n <= lastShown; n++) rows.push(blank('next', n));
-  const medals = medalTours(school);
-  const at = EXPERT_AT;
+  const exp = expertProgress(school);
   const openTactics = numbered
     .filter((t) => t.medal >= 1)
     .map((t) => tacticForTour(t.n))
@@ -186,7 +185,7 @@ export function journalView(school: School): JournalView {
     emblem: emblemN(school.emblem),
     parts: KINDS.map((k, i) => ({ kind: k.id, on: (school.emblem & (1 << i)) !== 0 })),
     tactics: { n: openUnique.length, of: TACTIC_TOURS.length, open: openUnique },
-    expert: { left: Math.max(0, at - medals), pct: Math.min(100, Math.round((medals / at) * 100)), done: medals >= at },
+    expert: { left: exp.left, pct: Math.min(100, Math.round((exp.steps / exp.target) * 100)), done: exp.done, bonusSteps: exp.bonusSteps },
     nowN,
     nowKind,
     nowPartTaken,

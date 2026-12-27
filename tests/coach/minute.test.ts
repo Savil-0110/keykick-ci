@@ -128,15 +128,36 @@ describe('К3: hardKeys — худшая точность, не число ош�
 });
 
 describe('К9: keyTile — % буквы, ранг пальца (067 Т24)', () => {
-  it('К9: «ж»: % и «ещё N %» — окно буквы; ранг — палец rp; «ё» без пальца — finger: null, rank: 0', () => {
+  it('К9: «ж»: % и «ещё N %» — окно буквы; ранг — палец rp; «q» вне jcuken-win — finger: null, rank: 0', () => {
     // Ловит: % и «ещё N %» на плитке расходятся (одно считано по букве, другое — по пальцу не того окна).
     const form = { fingers: { rp: { w: win(80, 20), max: 1, cand: { rank: 0, n: 0 } } } };
-    const c: CoachKeys = { keys: { ж: win(45, 5), ё: win(10, 0) } };
+    const c: CoachKeys = { keys: { ж: win(45, 5), q: win(10, 0) } };
     const t = keyTile(c, form, 'Ж');
     expect(t).toEqual({ ch: 'ж', finger: 'rp', permille: 900, rank: 1, next: { rank: 2, need: 50 } });
-    expect(keyTile(c, form, 'ё')).toEqual({ ch: 'ё', finger: null, permille: 1000, rank: 0, next: null });
+    expect(keyTile(c, form, 'q')).toEqual({ ch: 'q', finger: null, permille: 1000, rank: 0, next: null });
     expect(keyTile(emptyCoach(), { fingers: { rp: { w: '', max: 4, cand: { rank: 0, n: 0 } } } }, 'э')).toMatchObject({ permille: null, rank: 4, next: null });
     expect(keyTile(emptyCoach(), emptyForm(), 'ж')).toMatchObject({ permille: null, rank: 0, next: { rank: 1, need: 900 } });
+  });
+
+  it('К9 (076-Р3): «ё» в jcuken-win штатно относится к левому мизинцу lp', () => {
+    // Ловит: «ё» снова потеряла палец и вернула finger: null вместо Backquote → lp.
+    const form = { fingers: { lp: { w: win(80, 20), max: 1, cand: { rank: 0, n: 0 } } } };
+    const c: CoachKeys = { keys: { ё: win(10, 0) } };
+    expect(keyTile(c, form, 'Ё')).toEqual({ ch: 'ё', finger: 'lp', permille: 1000, rank: 1, next: { rank: 2, need: 0 } });
+  });
+
+  it('К9 (076-Р3): keyTile с qwerty-win — «q» на lp, «;» на rp, «ж» без пальца', () => {
+    // Ловит: зашитую раскладку jcuken-win в keyTile (английские клавиши теряют палец и ранг).
+    const form = {
+      fingers: {
+        lp: { w: win(80, 20), max: 1, cand: { rank: 0, n: 0 } },
+        rp: { w: win(95, 5), max: 2, cand: { rank: 0, n: 0 } },
+      },
+    };
+    const c: CoachKeys = { keys: { q: win(45, 5), ';': win(19, 1), ж: win(10, 0) } };
+    expect(keyTile(c, form, 'Q', undefined, 'qwerty-win')).toEqual({ ch: 'q', finger: 'lp', permille: 900, rank: 1, next: { rank: 2, need: 50 } });
+    expect(keyTile(c, form, ';', undefined, 'qwerty-win')).toEqual({ ch: ';', finger: 'rp', permille: 950, rank: 2, next: { rank: 3, need: 20 } });
+    expect(keyTile(c, form, 'ж', undefined, 'qwerty-win')).toEqual({ ch: 'ж', finger: null, permille: 1000, rank: 0, next: null });
   });
 });
 

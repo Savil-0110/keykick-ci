@@ -13,7 +13,7 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import StarIcon from '../../components/kit/StarIcon.vue';
 import MapFestive from './MapFestive.vue';
 import cfg from '../../content/map-yard.json';
-import { fill } from '../../app/home/texts';
+import { fill, regionAnnounceText } from '../../app/home/texts';
 import YardGround from '../../components/home/YardGround.vue';
 import YardClouds from '../../components/map/YardClouds.vue';
 import KitChip from '../../components/kit/KitChip.vue';
@@ -285,7 +285,7 @@ const hereAt = computed(() => (props.hideHere ? null : (yards.value.find((q) => 
       :class="{ open: region || end }"
       :style="{ left: `${gateX}px`, top: `${gate[1] - 84}px` }"
     >
-      <b><i v-if="region || end">←</i> {{ region || end ? t.gateOpen : t.gateBuilding }}</b><span>{{ t.gateAnnounce }}</span>
+      <b><i v-if="region || end">←</i> {{ region || end ? t.gateOpen : t.gateBuilding }}</b><span>{{ regionAnnounceText() }}</span>
     </div>
 
     <template v-if="bus">

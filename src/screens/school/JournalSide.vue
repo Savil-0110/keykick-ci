@@ -24,7 +24,11 @@ const pairs = computed(() => {
   return out;
 });
 const knowerHead = computed(() => fill(t.knower.head, { n: String(props.knower), word: plural(props.knower, t.knower.words) }));
-const knowerSub = computed(() => (props.view.expert.done ? fill(t.knower.doneSub, { n: String(props.knower) }) : fill(t.knower.left, { n: String(props.view.expert.left), tours: plural(props.view.expert.left, t.knower.tours) })));
+const knowerSub = computed(() => {
+  const e = props.view.expert;
+  if (e.done) return fill(t.knower.doneSub, { n: String(props.knower) });
+  return fill(e.bonusSteps > 0 ? t.knower.leftBonus : t.knower.left, { n: String(e.left), tours: plural(e.left, t.knower.tours), bonus: String(e.bonusSteps) });
+});
 </script>
 
 <template>

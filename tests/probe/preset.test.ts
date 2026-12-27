@@ -219,4 +219,24 @@ describe('069-Т2-К4: presetPatch', () => {
     // storyAt напрямую
     expect(storyAt('replay', 15, emptyCup(), 8).comics).toEqual({});
   });
+
+  it('К4 (076 Т4a, Момент 3 п. 2): presetPatch начисляет lesson - 1 паков за пройденные уроки через markShownTo вместе с паками Кубка', () => {
+    // Ловит: при постановке урока N в пульте «Проверка» альбом пуст (начислены только паки Кубка, без lesson - 1 паков уроков).
+    const a1 = presetPatch(input({ lesson: 1, cup: 'none' }), CTX).album as Album;
+    expect(a1).toEqual({ packs: 0, shown: 0, worn: null, prize: [], boots: null });
+
+    const a10 = presetPatch(input({ lesson: 10, cup: 'none' }), CTX).album as Album;
+    expect(a10).toMatchObject({ packs: 9, shown: 9 });
+    expect(a10.sources).toEqual(ORDER.slice(0, 9).map((id) => `lesson:${id}`));
+
+    const a10Cup = presetPatch(input({ lesson: 10, cup: 'tour1' }), CTX).album as Album;
+    expect(a10Cup).toMatchObject({ packs: 10, shown: 10 });
+    expect(a10Cup.sources).toEqual([...ORDER.slice(0, 9).map((id) => `lesson:${id}`), 'cup:g1']);
+
+    const full = presetPatch(input({ lesson: ORDER.length + 1, cup: 'title' }), CTX);
+    const aFull = full.album as Album;
+    expect(aFull).toMatchObject({ packs: 39, shown: 39 });
+    expect(aFull.sources).toHaveLength(39);
+    expect(envelopeProblems(envOf(full), SECTIONS)).toEqual([]);
+  });
 });

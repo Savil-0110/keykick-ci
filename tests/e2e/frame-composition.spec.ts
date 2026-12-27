@@ -50,9 +50,15 @@ test('Ловит: Э2.102 — наведение на золотой двор п
   await expect(card).toContainText('щелчок — уроки двора')
   await expectAssets(card, ['e2b-gold-1.webp'])
 
-  // Тот же общий компонент без DEV-постановки: настоящий mouseenter/mouseleave на первом дворе.
+  // До 70 ★ (Э2.13, map.view) наведение на «на Садовой» не показывает золотую карточку (металл).
   await page.goto('#/f/Э2.13')
-  const first = page.locator('[data-frame="map.view"]').getByRole('button', { name: /на Садовой/ })
+  await page.locator('[data-frame="map.view"]').getByRole('button', { name: /на Садовой/ }).hover()
+  await expect(page.locator('.board .goldcard')).toHaveCount(0)
+
+  // Тот же общий компонент без DEV-постановки на >= 70 ★ (96 ★ из Э2.83 → «На карту»): настоящий mouseenter/mouseleave.
+  await page.goto('#/f/Э2.83')
+  await page.getByRole('button', { name: 'На карту' }).click()
+  const first = page.locator('.mapscreen .board').getByRole('button', { name: /на Садовой/ })
   await first.hover()
   await expect(page.locator('.board .goldcard')).toContainText('Золотая ступень «ворота»')
   await page.mouse.move(0, 0)

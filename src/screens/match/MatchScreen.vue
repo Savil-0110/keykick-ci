@@ -339,6 +339,11 @@ const rivalTitle = computed(() => {
 const cupCity = computed(() => rivalName(rival.value.street));
 const cupScene = computed(() => cupInfo.value === null ? null : cupSceneProps(cupInfo.value.team, club.value.name, cupCity.value));
 const overlay = computed(() => run.value?.overlay ?? 'none');
+/** Текущая лига урока для чипа пенальти (076-Р1 Момент 5): `yard` — если лига ещё вне `ru.league.after`. */
+const league = computed<keyof typeof ru.league.after>(() => {
+  const id = run.value?.start.lesson.league;
+  return id !== undefined && Object.hasOwn(ru.league.after, id) ? (id as keyof typeof ru.league.after) : 'yard';
+});
 /** Под печать — только трибуны; вступление, перерыв и окна без печати — музыка перерыва (ТЗ-11.11). */
 const matchSound = computed(() => matchSoundScene({
   started: started.value,
@@ -391,6 +396,7 @@ const matchSound = computed(() => matchSoundScene({
         v-show="overlay === 'none'"
         :flow="flow"
         :total="view.score"
+        :league="league"
         :scroll-end="frame?.show?.scrollEnd"
         :autofocus="frame === undefined"
         @update:input="typeAnswer"

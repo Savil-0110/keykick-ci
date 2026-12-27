@@ -1,6 +1,6 @@
 /**
- * Открытие игр на интерес (ТЗ-7.10, 7.12, 10.1; 074 Момент 21): чистые функции, день и состояние игрока приходят снаружи.
- * После 1-го матча дня (`matchesToday >= 1`) все открытые по вехам игры на интерес доступны без суточного лимита на рекорд за 0 монет.
+ * Открытие игр на интерес (ТЗ-7.10, 7.12, 10.1; 074 Момент 21; 076-Р1 Момент 1): чистые функции, день и состояние игрока приходят снаружи.
+ * Все открытые по вехам игры на интерес доступны сразу (без ежедневного «после матча» и без суточного лимита) на рекорд за 0 монет.
  */
 import cfg from '../../content/base.json';
 import type { Learn } from '../learn/section';
@@ -29,14 +29,14 @@ export interface BaseCtx {
   cur: number;
   /** База открыта по замку (`systemOpen('base', …)`, ТЗ-1.9). */
   open: boolean;
-  /** Матчей сыграно сегодня: игры на интерес — после первого матча дня (ТЗ-7.10). */
+  /** Матчей сыграно сегодня (сохраняется в контексте; ежедневного замка у игр на интерес нет, 076-Р1 Момент 1). */
   matchesToday: number;
   /** Сыгран первый матч Кубка (Штрафной, ТЗ-7.12). */
   cupPlayed: boolean;
 }
 
-/** Почему игра закрыта: `later` — веха не достигнута (или База закрыта), `afterMatch` — после матча дня. */
-export type Wait = 'later' | 'afterMatch';
+/** Почему игра закрыта: `later` — веха не достигнута (или База закрыта). */
+export type Wait = 'later';
 
 export interface FunView {
   id: FunId;
@@ -68,7 +68,7 @@ export function milestone(g: FunGame, ctx: BaseCtx): boolean {
 export function baseView(base: Base, _learn: Learn, ctx: BaseCtx): BaseView {
   const fun = FUN_GAMES.map((g): FunView => {
     const reached = ctx.open && milestone(g, ctx);
-    const wait: Wait | null = !reached ? 'later' : ctx.matchesToday < 1 ? 'afterMatch' : null;
+    const wait: Wait | null = reached ? null : 'later';
     return { id: g.id, open: wait === null, newMark: reached && !base.seen.includes(g.id), record: base.records[g.id] ?? null, last: base.lastN[g.id] ?? null, lastRecord: lastIsRecord(base, g.id), played: base.day === ctx.day && base.played.includes(g.id), wait };
   });
   return { fun };

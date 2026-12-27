@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Меню игрока в шапке (068-Р82, владелец 19.11): кнопка «Саша ▾» рядом со звуком, по нажатию — «Сменить игрока», «Что нового · v2.0»
+ * Меню игрока в шапке (068-Р82, владелец 19.11): кнопка «Саша ▾» рядом со звуком, по нажатию — «Сменить игрока», «Что нового · v2.0 Бета»
  * (строка без действия, 063-Р67), «Старая версия», разделитель и «Взрослым: отзыв ↗ · форма ↗». Заменяет нижнюю строку «Игрок: …» и
  * ссылки Дома. Открывается мышью и с клавиатуры (Tab, Enter/Пробел), Esc и клик мимо закрывают; буквы набора кнопку не трогают
  * (в матче меню нет вовсе). Пока меню открыто, Esc гасится здесь и до окон экрана не доходит. Цвет — белый, фокус — белая обводка (ТАБУ).
@@ -26,7 +26,7 @@ const whoHref = computed(() => {
 });
 const menu = computed(() => playerMenu({ telegram: ru.system.telegram.url, form: ru.system.form.url, donate: cfg.donate.url }));
 const label = (k: ParentLinkKind): string => (k === 'telegram' ? ru.support.feedback : k === 'form' ? ru.support.form : ru.support.donate);
-const version = shortVersionOf(APP_VERSION);
+const versionLabel = ru.system.versionLabel.replace('{ver}', shortVersionOf(APP_VERSION));
 const oldUrl = computed(() => oldVersionUrl(import.meta.env.BASE_URL, name.value || undefined));
 
 const root = ref<HTMLElement | null>(null);
@@ -80,7 +80,7 @@ function onNews(): void {
           class="kb-who-item"
           @click="onNews"
         >
-          {{ ru.frame.footer.news }} · v{{ version }}
+          {{ ru.frame.footer.news }} · {{ versionLabel }}
         </button>
         <a
           v-else

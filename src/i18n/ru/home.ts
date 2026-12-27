@@ -23,7 +23,8 @@ export const home = {
   thenLesson: 'потом урок {n}',
   go: 'На матч',
   region: 'В Район',
-  regionWhere: 'Район: 12 новых букв и новые игры',
+  newLetters: { one: 'новая буква', few: 'новые буквы', many: 'новых букв' },
+  regionWhere: 'Район: {n} {letters} и новые игры',
   regionLead: 'Двор пройден{cup}',
   stars2: 'За звёздами',
   starsLead: 'Район строится · пока — за звёздами',
@@ -70,7 +71,7 @@ export const home = {
   /** Арка и Район. */
   regionBuilding: 'Район строится',
   regionOpen: 'Район открыт',
-  regionAnnounce: '12 новых букв и новые игры',
+  regionAnnounce: '{n} {letters} и новые игры',
   /** Табличка стадиона. */
   stadium: 'Стадион «Коробка»',
   next: 'дальше: {name} — после урока {n}',

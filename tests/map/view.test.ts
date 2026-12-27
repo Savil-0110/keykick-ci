@@ -153,17 +153,19 @@ describe('навигация ← → ↑ ↓', () => {
 });
 
 describe('золотая ступень при наведении (Э2.102)', () => {
-  it('Ловит: все уроки пройденного двора на ★★★ и порог 15★ дают золото; неполный двор, текущий и недобор — нет', () => {
-    // Ловит: карточка появляется по id кадра, без порога звёзд лиги, у текущего или не полностью золотого двора.
-    const stars = { 1: 3, 2: 3, 3: 2, 4: 1, 5: 2, 6: 1, 7: 2, 8: 1, 9: 0, 10: 1, 11: 2, 12: 1, 13: 0, 14: 1, 15: 2, 16: 1 };
-    const mid = mapView(input(17, { stars }));
-    expect(mid.nodes[0]).toMatchObject({ passed: true, full: 2, gold: true });
-    expect(mid.nodes[1]).toMatchObject({ passed: true, gold: false });
-    expect(mid.nodes[4]).toMatchObject({ passed: false, gold: false });
-    expect(mapView(input(3, { stars: { 1: 3, 2: 3 } })).nodes[0]?.gold).toBe(false);
-    expect(mapView(input(3, { stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } })).nodes[1]?.gold).toBe(false);
-    const enough = mapView(input(6, { stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } }));
-    expect(enough.nodes.slice(0, 2).map((n) => n.gold)).toEqual([true, true]);
+  it('Ловит: все уроки пройденного двора на ★★★ и порог 70★ дают золото; неполный двор, текущий и недобор — нет', () => {
+    // Ловит: карточка появляется по id кадра, без порога 70 ★, у текущего или не полностью золотого двора.
+    const stars69 = Object.fromEntries(Array.from({ length: 23 }, (_, k) => [k + 1, 3]));
+    const below = mapView(input(25, { stars: stars69 }));
+    expect(below.nodes[0]).toMatchObject({ passed: true, full: 2, gold: false });
+    expect(below.nodes.every((n) => !n.gold)).toBe(true);
+
+    const stars70 = { ...stars69, 24: 1 };
+    const at70 = mapView(input(25, { stars: stars70 }));
+    expect(at70.nodes.slice(0, 6).every((n) => n.passed && n.gold)).toBe(true);
+    expect(at70.nodes[6]).toMatchObject({ passed: true, gold: false }); // урок 24 на 1★ — двор 7 неполный
+    expect(at70.nodes[7]).toMatchObject({ passed: false, gold: false }); // текущий двор 8
+    expect(mapView(input(6, { stars: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3 } })).nodes[0]?.gold).toBe(false);
   });
 });
 

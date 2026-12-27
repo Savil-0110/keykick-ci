@@ -39,6 +39,8 @@ const props = defineProps<{
   photo?: boolean;
   /** Высота фото-рамки в базовых px (не задана — по пропорции `1120 : 644` от `width`). */
   photoHeight?: number | undefined;
+  /** Полная панорама сцены `1920×1072` в фото-рамке вместо обрезки `PHOTO_CROP` (фотоальбом Музея, 076-Р4b). */
+  photoFull?: boolean;
 }>();
 const emit = defineEmits<{ 'update:peek': [v: boolean]; grown: [] }>();
 const t = ru.home;
@@ -100,7 +102,7 @@ const sceneLeft = computed(() => sceneLeftOf(props.width));
 const inset = computed(() => stageInsetOf(props.width));
 const sceneStyle = computed(() => {
   if (!props.photo) return { left: `${sceneLeft.value}px`, transform: `scale(${K})` };
-  const box = photoTransformOf(props.width, props.photoHeight);
+  const box = photoTransformOf(props.width, props.photoHeight, Boolean(props.photoFull));
   return { left: `${box.left}px`, top: `${box.top}px`, transform: `scale(${box.k})` };
 });
 const tabloAt = yard.text.tablo;

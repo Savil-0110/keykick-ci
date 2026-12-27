@@ -37,7 +37,20 @@ const GL_MIN_VAL = cfg.goldLayer.minVal;
 const GL_CUTOFF = cfg.goldLayer.cutoff;
 const BRAND_GREEN = cfg.brandGreen.hue;
 const BRAND_GREEN_EPS = cfg.brandGreen.eps;
+/** Узкий диапазон зелёного и золота для непрозрачных сцен стадиона (`shopYardWhole*`, `awardFullStand*`, 076 Т4a, R1): пороги в `content/decor-repaint.json` (`scene`, `sceneGold`), не трогают газон, деревянные борта и сетку-рабицу. */
+const SCENE_GREEN_FROM = cfg.scene.from;
+const SCENE_GREEN_TO = cfg.scene.to;
+const SCENE_GREEN_MIN_SAT = cfg.scene.minSat;
+const DECOR_GOLD = { from: GOLD_FROM, to: GOLD_TO, minSat: GOLD_MIN_SAT, minVal: GOLD_MIN_VAL } as const;
+const SCENE_GOLD = { from: cfg.sceneGold.from, to: cfg.sceneGold.to, minSat: cfg.sceneGold.minSat, minVal: cfg.sceneGold.minVal } as const;
 const HEX = /^#[0-9a-f]{6}$/i;
+
+interface GoldRange {
+  readonly from: number;
+  readonly to: number;
+  readonly minSat: number;
+  readonly minVal: number;
+}
 
 /** Первый «цветной» оттенок формы (тело, второй цвет, рукава, окантовка); белое, серое и чёрное цвета не дают. */
 function kitHue(kit: ClubKit): number | null {
@@ -67,24 +80,58 @@ export const needsRepaint = (look: DecorLook): boolean => look.hue !== null || l
 /** Строка для ключа кэша перекрашенной картинки. */
 export const lookKey = (look: DecorLook): string => `${look.hue ?? '-'}|${look.metal}`;
 
-/**
- * Перекраска слоя на месте (байты RGBA): зелёное → оттенок клуба (вес — насыщенность, белое и тени не трогаются), золото → серебро
- * (яркость сохраняется, цвет — холодный серый). Вне диапазонов пиксели не меняются.
- */
-export function repaintDecor(data: Uint8ClampedArray, look: DecorLook): void {
-  repaintPixels(data, (r, g, b, h, s, v) => {
-    if (look.hue !== null && h >= GREEN_FROM && h <= GREEN_TO) {
-      const w = Math.max(0, Math.min(1, (s - GREEN_MIN_SAT) * GREEN_SLOPE));
+/** Общая перекраска RGBA на месте по заданным окнам зелёного и золота (`gold`) и опциональной маске пропуска пикселей (`skip`). */
+function repaintWith(
+  data: Uint8ClampedArray,
+  look: DecorLook,
+  gFrom: number,
+  gTo: number,
+  gMinSat: number,
+  gold: GoldRange,
+  skip?: (idx: number) => boolean,
+): void {
+  repaintPixels(data, (r, g, b, h, s, v, idx) => {
+    if (skip !== undefined && skip(idx)) return null;
+    if (look.hue !== null && h >= gFrom && h <= gTo && s >= gMinSat) {
+      const w = Math.max(0, Math.min(1, (s - gMinSat) * GREEN_SLOPE));
       const [nr, ng, nb] = rgbOf(look.hue, s * 0.92, Math.min(1, v * 1.05));
       return [nr, ng, nb, w];
     }
-    if (look.metal === 'silver' && h >= GOLD_FROM && h <= GOLD_TO && s >= GOLD_MIN_SAT && v >= GOLD_MIN_VAL) {
-      const w = Math.min(1, (s - GOLD_MIN_SAT) * 6 + 0.4);
+    if (look.metal === 'silver' && h >= gold.from && h <= gold.to && s >= gold.minSat && v >= gold.minVal) {
+      const w = Math.min(1, (s - gold.minSat) * 6 + 0.4);
       const y = 0.299 * r + 0.587 * g + 0.114 * b;
       return [y * 0.97, y * 0.99, Math.min(1, y * 1.05), w];
     }
     return null;
   });
+}
+
+/**
+ * Перекраска слоя на месте (байты RGBA): зелёное → оттенок клуба (вес — насыщенность, белое и тени не трогаются), золото → серебро
+ * (яркость сохраняется, цвет — холодный серый). Вне диапазонов пиксели не меняются.
+ */
+export function repaintDecor(data: Uint8ClampedArray, look: DecorLook): void {
+  repaintWith(data, look, GREEN_FROM, GREEN_TO, GREEN_MIN_SAT, DECOR_GOLD);
+}
+
+/**
+ * Перекраска непрозрачных сцен стадиона (`shopYardWhole*`, `awardFullStand*`, 076 Т4a, R1):
+ * узкий зелёный (`scene`) и узкое золото (`sceneGold`) перекрашивают формы болельщиков, сиденья и флажки,
+ * не трогая жёлто-зелёный/солнечный газон (`h 57..68°`), деревянные борта (`h < 28°`) и серую сетку-рабицу;
+ * при `skipBanner = true` сохраняет фирменный зелёный впечённого баннера `★★★` (`071-Р93`: без красного со звездой и синего с золотом).
+ */
+export function repaintSceneThumb(data: Uint8ClampedArray, look: DecorLook, width = 0, height = 0, skipBanner = false): void {
+  const skip = skipBanner && width > 0 && height > 0
+    ? (() => {
+        const [u0, u1] = width > height * 1.2 ? [0.36, 0.47] : [0.26, 0.44];
+        return (idx: number): boolean => {
+          const u = ((idx % width) + 0.5) / width;
+          const v = (Math.floor(idx / width) + 0.5) / height;
+          return u >= u0 && u <= u1 && v >= 0.44 && v <= 0.55;
+        };
+      })()
+    : undefined;
+  repaintWith(data, look, SCENE_GREEN_FROM, SCENE_GREEN_TO, SCENE_GREEN_MIN_SAT, SCENE_GOLD, skip);
 }
 
 /**

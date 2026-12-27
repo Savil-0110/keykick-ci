@@ -8,7 +8,6 @@
  */
 import { computed, ref, watch } from 'vue';
 import { headOf, NO_CLUB } from '../../app/head/useHead';
-import { PHOTO_CROP } from '../../app/home/scene';
 import { fill } from '../../app/home/texts';
 import { albumInputOf, albumKey, albumSceneOf, albumShopChipsOf, albumStepsOf, type AlbumShopChip } from '../../app/museum/provide';
 import HomeScene from '../../components/home/HomeScene.vue';
@@ -19,8 +18,10 @@ import type { ClubKit } from '../../engine/club/section';
 import type { HomeInput } from '../../engine/home';
 import { ru } from '../../i18n/ru';
 
-const PHOTO_W = 600;
-const PHOTO_H = Math.round((PHOTO_W * PHOTO_CROP.h) / PHOTO_CROP.w);
+const PHOTO_W = 784;
+const PHOTO_H = 438;
+const SCENE_W = PHOTO_W - 6;
+const SCENE_H = PHOTO_H - 6;
 
 const props = defineProps<{
   input: HomeInput;
@@ -140,11 +141,12 @@ useLayerKeys(onKey);
       >
         <HomeScene
           photo
+          photo-full
           :view="frameView"
           :input="frameInput"
           :scene="frameScene"
-          :width="PHOTO_W"
-          :photo-height="PHOTO_H"
+          :width="SCENE_W"
+          :photo-height="SCENE_H"
           :kit="kit"
           :team-kit="teamKit ?? null"
           :club-city="clubCity"
@@ -225,8 +227,8 @@ useLayerKeys(onKey);
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 8px 20px 10px;
+  gap: 4px;
+  padding: 5px 16px 6px;
   background: rgb(12 13 34 / 0.94);
   color: #fff;
 }
@@ -281,6 +283,7 @@ useLayerKeys(onKey);
 .nav-btn:disabled { opacity: 0.35; cursor: default; }
 .photo-frame {
   position: relative;
+  box-sizing: border-box;
   border: 3px solid #dcd3bb;
   border-radius: 8px;
   overflow: hidden;
@@ -312,12 +315,12 @@ useLayerKeys(onKey);
   max-width: 1040px;
 }
 .step-pill {
-  padding: 4px 8px;
+  padding: 3px 6px;
   border: 1px solid #48527d;
   border-radius: 8px;
   background: #1b1d44;
   color: #d6def7;
-  font: 700 12px / 1.15 var(--font);
+  font: 700 11.5px / 1.15 var(--font);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -328,24 +331,16 @@ useLayerKeys(onKey);
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 8px;
+  gap: 3px 5px;
   width: 100%;
   max-width: 1040px;
-  min-height: 36px;
-  padding: 5px 12px;
+  padding: 4px 10px;
   border: 1px solid #353b68;
   border-radius: 10px;
   background: rgb(24 26 62 / 0.85);
 }
 .shop-head { flex: none; font-size: 12.5px; color: #dce4ff; white-space: nowrap; }
-.shop-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 5px;
-  max-width: 100%;
-}
+.shop-chips { display: contents; }
 .shop-chip {
   padding: 3px 8px;
   border: 1px solid #556291;

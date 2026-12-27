@@ -6,6 +6,7 @@
  */
 import yard from '../../content/yard.json';
 import { markShownTo } from '../album/award';
+import { PACKS_YARD } from '../album/order';
 import { albumDef, type Album } from '../album/section';
 import { awardRound, cupMilestones, emptyCup, recordKo, recordTour } from '../cup';
 import type { Cup, RoundKey } from '../cup';
@@ -146,6 +147,19 @@ export function presetPatch(input: ProbeInput, ctx: ProbeCtx): Record<string, un
     lessons[ctx.order[n - 1]!] = { stars, best: 0, tries: 1, done: ctx.dayAgo(Math.max(0, Math.round((day - 1) * (1 - n / lesson)))), fails: 0 };
   }
   const sections = cupSectionsAt(input.cup, ctx.dayAgo(0));
+  // Паки за пройденные уроки курса (`lesson - 1`) плюс паки выигранных раундов Кубка (076 Т4a, Момент 3 п. 2); показ пройден (`markShownTo`).
+  const lessonPacks = lesson - 1;
+  const totalPacks = Math.min(PACKS_YARD, sections.album.packs + lessonPacks);
+  const album = lessonPacks > 0
+    ? markShownTo(
+        {
+          ...sections.album,
+          packs: totalPacks,
+          sources: [...ctx.order.slice(0, lessonPacks).map((id) => `lesson:${id}`), ...(sections.album.sources ?? [])].slice(0, totalPacks),
+        },
+        totalPacks,
+      )
+    : sections.album;
   // матчей сыграно: сегодняшние, по 1,5 на пройденный урок и каждый матч Кубка (образец — `club-model.mjs`); день без матчей не бывает — `played ≥ days`
   const seen = Math.max(todayN, Math.round((lesson - 1) * 1.5) + sections.matches);
   const played = seen > 0 ? Math.max(seen, day) : 0;
@@ -168,7 +182,7 @@ export function presetPatch(input: ProbeInput, ctx: ProbeCtx): Record<string, un
     },
     stadium: { fans: clamp(input.fans, 0, 9_999_999), goals: 0 },
     cup: sections.cup,
-    album: sections.album,
+    album,
     shop: { bought: input.bought ? yard.catalog.filter((c) => c.from <= lesson).map((c) => c.id) : [] },
     story: storyAt(input.story ?? 'by-lesson', lesson, sections.cup, played > 0 ? day : 0),
     ...(input.grade === undefined ? {} : { school: input.grade === null ? emptySchool() : setGrade(emptySchool(), input.grade) }),

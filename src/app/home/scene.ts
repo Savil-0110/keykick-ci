@@ -147,10 +147,14 @@ const FLAG_STAR_GOLD = 8;
 /** Симметричное кадрирование обоих ворот вокруг оси поля `x = 960` в сцене `1920×1072` (витрина, ТВ и фотоальбом Музея, 075-Р6). */
 export const PHOTO_CROP = { x: 400, y: 308, w: 1120, h: 644, cx: 960, cy: 630 } as const;
 
-/** Вписывание сцены `1920×1072` в фото-рамку `width × height` с центровкой обоих ворот вокруг `x = 960` без пустых полей. */
-export function photoTransformOf(width: number, height = (width * PHOTO_CROP.h) / PHOTO_CROP.w): { left: number; top: number; k: number } {
+/** Вписывание сцены `1920×1072` в фото-рамку `width × height`: при `fullScene = false` — центровка обоих ворот вокруг `x = 960`, при `true` — вся панорама Двора `1920×1072` целиком без пустых полей (076-Р4b). */
+export function photoTransformOf(width: number, height = (width * PHOTO_CROP.h) / PHOTO_CROP.w, fullScene = false): { left: number; top: number; k: number } {
   const w = Math.max(1, width);
   const h = Math.max(1, height);
+  if (fullScene) {
+    const k = Math.max(w / 1920, h / 1072);
+    return { left: (w - 1920 * k) / 2, top: (h - 1072 * k) / 2, k };
+  }
   const k = Math.max(w / PHOTO_CROP.w, h / 1072);
   const left = Math.min(0, Math.max(w - 1920 * k, w / 2 - PHOTO_CROP.cx * k));
   const top = Math.min(0, Math.max(h - 1072 * k, h / 2 - PHOTO_CROP.cy * k));

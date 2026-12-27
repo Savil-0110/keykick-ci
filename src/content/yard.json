@@ -32,7 +32,7 @@
     { "after": 30, "id": "paper-stand" }
   ],
   "stepsTotal": 10,
-  "gold": { "fromStars": 15, "maxStars": 96 },
+  "gold": { "fromStars": 70, "maxStars": 96 },
   "seats": { "stand": 40, "sector": 15, "figure": 400, "sectorFromStars": 45, "sectorAfterLesson": 18, "tabloFrom": 22 },
   "locks": { "school": { "day": 2, "matches": 4 }, "base": { "day": 3, "matches": 8 }, "newMarkDay": { "school": 2, "base": 3 } },
   "papers": { "firstCur": 6 },

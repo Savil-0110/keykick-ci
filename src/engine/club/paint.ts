@@ -12,6 +12,7 @@ import {
   blendMarkPixel,
   hexToRgb,
   hasRed,
+  isBluish,
   kantTrim,
   kantVein,
   lightness,
@@ -272,8 +273,9 @@ const edge = (d: number, r: number): number => Math.max(0, Math.min(1, r - d + 0
 
 /**
  * Отделка поверх готовой ткани `out` (меняет её на месте): звёзды «stars» и «champ» (цвет `alt` умножается на ткань — складки остаются)
- * и золотая полоса «champ»; шеврон «chevron» — белая «V» с тонким кантом, только спереди; блик `deco.sheen` (у шеврона слабее) — только
- * спереди; знаки вех (`milestoneMarks`, Момент 5 от 17.12 — с локальной проверкой ткани и вышитым ободком ~1.5 px).
+ * и золотая полоса «champ»; шеврон «chevron» — белая «V» с тонким кантом, только спереди; двойной шёлковый луч `deco.sheen` на всех
+ * ракурсах (`front`, `back`, `hang`, 076-Р4b: на синих формах — строго белый/платиновый, на светлой ткани — с мягкой оттеняющей кромкой);
+ * у шеврона без `deco.sheen` — мягкий блик только спереди; знаки вех (`milestoneMarks`, Момент 5 от 17.12, 076-Р4b).
  */
 export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit, box: BodyBox, deco: KitDeco): void {
   const { width: w, height: h, zones, shade } = layers;
@@ -291,6 +293,7 @@ export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit
   const half = bw * 0.1;
   const rim = Math.max(2, bw * 0.022);
   const gain = kit.pattern === 'chevron' ? 0.6 : 1;
+  const bluish = isBluish(kit);
   const rimPx = Math.max(1.5, bh * 0.006);
   const marks = [
     ...milestoneMarks(kit, deco, front).map((s) => prepareMark(box.x0 + bw * s.u, box.y0 + bh * s.v, bh * s.r, rimPx, s.shield, markStyle(kit, s, !front))),
@@ -312,14 +315,49 @@ export function decorate(out: Uint8ClampedArray, layers: KitLayers, kit: ClubKit
         const d = Math.min(segDist(x + 0.5, y + 0.5, arms[0][0], arms[0][1], tip[0], tip[1]), segDist(x + 0.5, y + 0.5, arms[1][0], arms[1][1], tip[0], tip[1]));
         blendChevron(out, i, edge(d, half + rim) * body, edge(d, half) * body, dark, white);
       }
-      if (front && (deco.sheen === true || chevron) && body > 0) {
+      if ((deco.sheen === true || chevron) && body > 0) {
         const t = ((x - 0.25 * w) * 0.5 * w + y * h) / ((0.5 * w) ** 2 + h * h);
-        const a = (t < 0.3 || t > 0.7 ? 0 : t < 0.46 ? ((t - 0.3) / 0.16) * 0.55 : t < 0.5 ? 0.55 + ((t - 0.46) / 0.04) * 0.25 : t < 0.54 ? 0.8 - ((t - 0.5) / 0.04) * 0.25 : 0.55 - ((t - 0.54) / 0.16) * 0.55) * gain * body;
-        for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] ?? 0) * (1 - a) + 255 * a);
+        if (deco.sheen === true) blendSheen(out, i, t, gain, body, bluish);
+        else blendChevronSheen(out, i, t, gain, body);
       }
       const dim = (shade[i] ?? 0) / 255;
       for (const m of marks) blendMarkPixel(out, i, x, y, m, dim);
     }
+  }
+}
+
+/** Прежний мягкий косой блик только спереди для шеврона без `deco.sheen` (вынесено под max-depth: 4). */
+function blendChevronSheen(out: Uint8ClampedArray, i: number, t: number, gain: number, body: number): void {
+  const a = (t < 0.3 || t > 0.7 ? 0 : t < 0.46 ? ((t - 0.3) / 0.16) * 0.55 : t < 0.5 ? 0.55 + ((t - 0.46) / 0.04) * 0.25 : t < 0.54 ? 0.8 - ((t - 0.5) / 0.04) * 0.25 : 0.55 - ((t - 0.54) / 0.16) * 0.55) * gain * body;
+  for (let c = 0; c < 3; c++) out[i + c] = Math.round((out[i + c] ?? 0) * (1 - a) + 255 * a);
+}
+
+/** Сила полосы с плавными краями вокруг центра `center` полуширины `half`. */
+const sheenBand = (u: number, center: number, half: number, peak: number): number => {
+  const d = Math.abs(u - center);
+  return d >= half ? 0 : (1 - d / half) ** 1.4 * peak;
+};
+
+/** Профиль двойного шёлкового луча `deco.sheen` (076-Р4b): основной и тонкий спутник с зазором + кромка для светлой ткани. */
+function sheenProfile(t: number): { ray: number; edge: number } {
+  const ray = Math.max(sheenBand(t, 0.44, 0.085, 0.78), sheenBand(t, 0.61, 0.048, 0.56));
+  const trough = Math.max(sheenBand(t, 0.34, 0.045, 0.34), sheenBand(t, 0.535, 0.038, 0.36), sheenBand(t, 0.675, 0.04, 0.28));
+  return { ray, edge: trough };
+}
+
+/** Смешивание двойного луча `deco.sheen`: на синих (ТАБУ) — строго белый/платиновый свет и холодная серебристая кромка. */
+function blendSheen(out: Uint8ClampedArray, i: number, t: number, gain: number, body: number, bluish: boolean): void {
+  const { ray, edge: edgeA } = sheenProfile(t);
+  if (ray <= 0 && edgeA <= 0) return;
+  const lum = (0.2126 * (out[i] ?? 0) + 0.7152 * (out[i + 1] ?? 0) + 0.0722 * (out[i + 2] ?? 0)) / 255;
+  const lightK = Math.max(0, Math.min(1, (lum - 0.55) / 0.35));
+  const sa = edgeA * lightK * gain * body;
+  const ra = ray * gain * body;
+  const edgeRgb: readonly [number, number, number] = bluish ? [146, 164, 196] : [170, 176, 188];
+  const rayRgb: readonly [number, number, number] = bluish ? [250, 253, 255] : [255, 255, 255];
+  for (let c = 0; c < 3; c++) {
+    const shaded = (out[i + c] ?? 0) * (1 - sa) + (edgeRgb[c] ?? 0) * sa;
+    out[i + c] = Math.round(shaded * (1 - ra) + (rayRgb[c] ?? 0) * ra);
   }
 }
 

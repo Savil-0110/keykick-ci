@@ -157,7 +157,7 @@ describe('К6 (075 Т6): живая витрина стадиона и фото�
     expect(keysOf(noShop8)).toContain('gold1');
   });
 
-  it('К13 / К6: photoTransformOf симметрично держит оба ворота вокруг оси поля x = 960 в витрине, ТВ .tvs и фотоальбоме', () => {
+  it('К13 / К6: photoTransformOf симметрично держит оба ворота вокруг оси поля x = 960 в витрине, ТВ .tvs и при fullScene = false', () => {
     // Ловит: старый сдвиг вправо (593…1479), срезавший левые ворота x = 535, или пустые поля на экране ТВ 4:3.
     for (const [w, h] of [[226.36, 130.16], [58.93, 45.01], [640, 368]] as const) {
       const { left, top, k } = photoTransformOf(w, h);
@@ -170,6 +170,19 @@ describe('К6 (075 Т6): живая витрина стадиона и фото�
       expect(top).toBeLessThanOrEqual(0);
       expect(top + 1072 * k).toBeGreaterThanOrEqual(h - 1e-6);
     }
+  });
+
+  it('К4 (076 Т4b): photoTransformOf(778, 432, true) показывает всю ширину панорамы 1920×1072 без боковой обрезки', () => {
+    // Ловит: обрезку Раздевалки, Школы, Базы и Музея в фотоальбоме по узкому PHOTO_CROP или пустые поля.
+    const { left, top, k } = photoTransformOf(778, 432, true);
+    expect(k).toBeCloseTo(Math.max(778 / 1920, 432 / 1072), 6);
+    expect(left).toBeCloseTo(0, 6);
+    expect(left + 1920 * k).toBeCloseTo(778, 4);
+    expect(top).toBeCloseTo((432 - 1072 * k) / 2, 6);
+    expect(top).toBeLessThanOrEqual(0);
+    expect(top + 1072 * k).toBeGreaterThanOrEqual(432 - 1e-6);
+    // по умолчанию остаётся крупный план ворот для MuseumStadium и ТВ
+    expect(photoTransformOf(778, 432).k).toBeGreaterThan(k);
   });
 
   it('К13 / К6: лента вех 0…built, чипы покупок Лавки, навигация ← / → и защита Esc при открытом фотоальбоме', () => {
@@ -210,16 +223,35 @@ describe('К6 (075 Т6): живая витрина стадиона и фото�
     expect(styleLineCount(homeSceneSrc)).toBeLessThanOrEqual(177);
   });
 
-  it('К13 / К6 (075 Т6): перенос 11 вех и 11 чипов в фотоальбоме, сжатая шапка витрины и защита Esc от удержания', () => {
-    // Ловит: обрезку .milestones и .shop-bar при flex-wrap: nowrap на 1024×640, выступ чипа «Фотоальбом ›» за доску и выход в Дом при зажатом Esc.
+  it('К13 / К6 / К4 (075 Т6, 076 Т4b): крупная панорама 784×438 с photo-full, перенос 11 вех и 11 чипов и потолок CSS ≤ 180', () => {
+    // Ловит: откат рамки к 600 px, потерю photo-full / photoFull, обрезку .milestones/.shop-bar, рост CSS HomeScene или выход в Дом при зажатом Esc.
     const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
     const modal = src('src/screens/museum/MuseumAlbumModal.vue');
-    expect(modal).toContain('const PHOTO_W = 600;');
-    for (const sel of ['.milestones', '.shop-bar', '.shop-chips']) {
+    expect(modal).toContain('const PHOTO_W = 784;');
+    expect(modal).toContain('const PHOTO_H = 438;');
+    expect(modal).toContain('const SCENE_W = PHOTO_W - 6;');
+    expect(modal).toContain('const SCENE_H = PHOTO_H - 6;');
+    expect(modal).toContain('photo-full');
+    expect(styleLineCount(modal)).toBeLessThanOrEqual(180);
+    expect(modal.match(/\.photo-frame\s*\{[\s\S]*?\}/)?.[0] ?? '').toContain('box-sizing: border-box');
+    expect(modal.match(/\.album-modal\s*\{[\s\S]*?\}/)?.[0] ?? '').toMatch(/padding:\s*5px 16px 6px/);
+    expect(modal.match(/\.album-modal\s*\{[\s\S]*?\}/)?.[0] ?? '').toMatch(/gap:\s*4px/);
+    expect(modal.match(/\.step-pill\s*\{[\s\S]*?\}/)?.[0] ?? '').toContain('padding: 3px 6px');
+    expect(modal.match(/\.step-pill\s*\{[\s\S]*?\}/)?.[0] ?? '').toContain('11.5px');
+    expect(modal.match(/\.shop-chips\s*\{[\s\S]*?\}/)?.[0] ?? '').toContain('display: contents');
+    for (const sel of ['.milestones', '.shop-bar']) {
       const rule = modal.match(new RegExp(`\\${sel}\\s*\\{[\\s\\S]*?\\}`))?.[0] ?? '';
       expect(rule).toContain('flex-wrap: wrap');
       expect(rule).toContain('justify-content: center');
     }
+    const shopBarRule = modal.match(/\.shop-bar\s*\{[\s\S]*?\}/)?.[0] ?? '';
+    expect(shopBarRule).not.toContain('min-height:');
+    expect(shopBarRule).toContain('gap: 3px 5px');
+    expect(shopBarRule).toContain('padding: 4px 10px');
+    const homeScene = src('src/components/home/HomeScene.vue');
+    expect(homeScene).toContain('photoFull?: boolean;');
+    expect(homeScene).toContain('photoTransformOf(props.width, props.photoHeight, Boolean(props.photoFull))');
+    expect(styleLineCount(homeScene)).toBeLessThanOrEqual(177);
     const stadium = src('src/screens/museum/MuseumStadium.vue');
     const bhBold = stadium.match(/\.bh b\s*\{[\s\S]*?\}/)?.[0] ?? '';
     const chipRule = stadium.match(/\.chip\s*\{[\s\S]*?\}/)?.[0] ?? '';

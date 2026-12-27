@@ -165,16 +165,16 @@ describe('К5 · Б-З1…Б-З3: запись итога через сеанс 
     expect(recordFun(secs(done), () => ({ ok: true }), { id: 'keepy', score: 3, run: 'x' }, day.day)).toBeNull();
   });
 
-  it('К4 Момент 21: после 2+ партий за день и игры на интерес, и учебные остаются открытыми; без матча дня — только учебные', () => {
+  it('К4 / К1 Момент 1 и 21: после 2+ партий за день и утром без матча (mt=0) игры на интерес и учебные открыты', () => {
     const playedMany: Base = { ...empty(), day: day.day, today: 5, played: ['keepy', 'mini'] };
     const v = view(playedMany);
     expect(v.fun.filter((f) => f.open).map((f) => f.id)).toContain('keepy');
     expect(v.learn.filter((r) => r.open).length).toBeGreaterThan(0);
     expect(firstOpen(v)).toBe('keepy');
     const beforeMatch = view(playedMany, { matchesToday: 0 });
-    expect(beforeMatch.fun.filter((f) => f.open)).toHaveLength(0);
-    expect(beforeMatch.fun.find((f) => f.id === 'keepy')?.wait).toBe('afterMatch');
-    expect(firstOpen(beforeMatch)).toBeNull();
+    expect(beforeMatch.fun.filter((f) => f.open).map((f) => f.id)).toContain('keepy');
+    expect(beforeMatch.fun.find((f) => f.id === 'keepy')?.wait).toBeNull();
+    expect(firstOpen(beforeMatch)).toBe('keepy');
   });
 
   it('К5 Э4.06: «Играть, Enter» — на новой игре («Новое»), а не на первой по порядку', () => {
@@ -196,7 +196,7 @@ describe('К5 · охрана /base/:game (Б-З4)', () => {
     expect(gameGate('nope', v, lctx())).toEqual({ kind: 'base' });
     const playedMany = view({ ...empty(), day: day.day, today: 2, played: ['keepy', 'mini'] }, { cur: 20 });
     expect(gameGate('keepy', playedMany, lctx())).toEqual({ kind: 'fun', id: 'keepy' });
-    expect(gameGate('keepy', view(empty(), { matchesToday: 0 }), lctx())).toEqual({ kind: 'base' });
+    expect(gameGate('keepy', view(empty(), { matchesToday: 0 }), lctx())).toEqual({ kind: 'fun', id: 'keepy' });
   });
 
   it('К21 Р18: у входа Дома по умолчанию Кубок не сыгран — Штрафной на уроке 15 закрыт и охрана уводит на Базу', () => {
