@@ -130,7 +130,7 @@ describe('К13 (078 М8): GameCountdown и подключение к играм 
       ...rawVue,
       transform(code, id, options) {
         const fn = typeof rawVue.transform === 'function' ? rawVue.transform : rawVue.transform?.handler;
-        return fn?.call(this, code, id, { ...options, ssr: false });
+        return fn?.call(this, code, id, { ...options, moduleType: options?.moduleType ?? 'js', ssr: false });
       },
     };
     server = await createServer({
